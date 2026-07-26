@@ -1,0 +1,1327 @@
+import React, { useState } from 'react';
+import { JobApplication, UpcomingInterview, Role } from '../../types';
+import { 
+  Briefcase, 
+  Users, 
+  Plus, 
+  Search, 
+  Filter, 
+  Star, 
+  Calendar, 
+  Clock, 
+  Trash2, 
+  Edit2, 
+  Video, 
+  CheckCircle2, 
+  XCircle, 
+  UserCheck, 
+  Mail, 
+  Phone, 
+  ExternalLink,
+  PlusCircle,
+  FileText,
+  ChevronRight,
+  TrendingUp,
+  Award,
+  X,
+  UserPlus
+} from 'lucide-react';
+
+interface RecruitmentModuleProps {
+  jobApplications: JobApplication[];
+  upcomingInterviews: UpcomingInterview[];
+  currentRole: Role;
+  onUpdateJobApplications: (apps: JobApplication[]) => void;
+  onUpdateUpcomingInterviews: (ints: UpcomingInterview[]) => void;
+}
+
+export default function RecruitmentModule({
+  jobApplications,
+  upcomingInterviews,
+  currentRole,
+  onUpdateJobApplications,
+  onUpdateUpcomingInterviews
+}: RecruitmentModuleProps) {
+  const [activeSubTab, setActiveSubTab] = useState<'applications' | 'interviews'>('applications');
+  
+  // Search and Filter States
+  const [appSearch, setAppSearch] = useState('');
+  const [appStageFilter, setAppStageFilter] = useState<string>('All');
+  const [appRatingFilter, setAppRatingFilter] = useState<number | 'All'>('All');
+  
+  const [intSearch, setIntSearch] = useState('');
+  const [intStatusFilter, setIntStatusFilter] = useState<string>('All');
+
+  // Modal States: Job Application CRUD
+  const [isAddAppOpen, setIsAddAppOpen] = useState(false);
+  const [isEditAppOpen, setIsEditAppOpen] = useState(false);
+  const [editingApp, setEditingApp] = useState<JobApplication | null>(null);
+
+  // Form Fields: Job Application
+  const [appCandidateName, setAppCandidateName] = useState('');
+  const [appEmail, setAppEmail] = useState('');
+  const [appPhone, setAppPhone] = useState('');
+  const [appRoleApplied, setAppRoleApplied] = useState('');
+  const [appStage, setAppStage] = useState<JobApplication['stage']>('Applied');
+  const [appExperience, setAppExperience] = useState(3);
+  const [appRating, setAppRating] = useState(3);
+  const [appSource, setAppSource] = useState('LinkedIn');
+  const [appNotes, setAppNotes] = useState('');
+
+  // Modal States: Upcoming Interview CRUD
+  const [isAddIntOpen, setIsAddIntOpen] = useState(false);
+  const [isEditIntOpen, setIsEditIntOpen] = useState(false);
+  const [editingInt, setEditingInt] = useState<UpcomingInterview | null>(null);
+
+  // Form Fields: Upcoming Interview
+  const [intAppId, setIntAppId] = useState('');
+  const [intDate, setIntDate] = useState('2026-07-17');
+  const [intTime, setIntTime] = useState('09:00');
+  const [intType, setIntType] = useState<UpcomingInterview['interviewType']>('Technical Coding');
+  const [intInterviewers, setIntInterviewers] = useState('');
+  const [intMeetingLink, setIntMeetingLink] = useState('https://meet.google.com/xyz-pdqr-abc');
+  const [intStatus, setIntStatus] = useState<UpcomingInterview['status']>('Scheduled');
+  const [intNotes, setIntNotes] = useState('');
+
+  // Count Variables for Stats Highlights
+  const totalAppsCount = jobApplications.length;
+  const hiredCount = jobApplications.filter(a => a.stage === 'Hired').length;
+  const activeInterviewsCount = upcomingInterviews.filter(i => i.status === 'Scheduled').length;
+  const pendingReviewCount = jobApplications.filter(a => ['Applied', 'Screening'].includes(a.stage)).length;
+
+  // -------------------------------------------------------------
+  // HANDLERS: JOB APPLICATIONS
+  // -------------------------------------------------------------
+  const handleOpenAddApp = () => {
+    setAppCandidateName('');
+    setAppEmail('');
+    setAppPhone('');
+    setAppRoleApplied('');
+    setAppStage('Applied');
+    setAppExperience(3);
+    setAppRating(4);
+    setAppSource('LinkedIn');
+    setAppNotes('');
+    setIsAddAppOpen(true);
+  };
+
+  const handleAddAppSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!appCandidateName.trim() || !appEmail.trim() || !appRoleApplied.trim()) return;
+
+    const newApp: JobApplication = {
+      id: `app-${Date.now()}`,
+      candidateName: appCandidateName,
+      email: appEmail,
+      phone: appPhone,
+      roleApplied: appRoleApplied,
+      stage: appStage,
+      experienceYears: Number(appExperience),
+      appliedDate: new Date().toISOString().split('T')[0],
+      rating: appRating,
+      source: appSource,
+      notes: appNotes
+    };
+
+    onUpdateJobApplications([newApp, ...jobApplications]);
+    setIsAddAppOpen(false);
+  };
+
+  const handleOpenEditApp = (app: JobApplication) => {
+    setEditingApp(app);
+    setAppCandidateName(app.candidateName);
+    setAppEmail(app.email);
+    setAppPhone(app.phone);
+    setAppRoleApplied(app.roleApplied);
+    setAppStage(app.stage);
+    setAppExperience(app.experienceYears);
+    setAppRating(app.rating);
+    setAppSource(app.source);
+    setAppNotes(app.notes || '');
+    setIsEditAppOpen(true);
+  };
+
+  const handleEditAppSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingApp || !appCandidateName.trim() || !appEmail.trim()) return;
+
+    const updated = jobApplications.map(a => {
+      if (a.id === editingApp.id) {
+        return {
+          ...a,
+          candidateName: appCandidateName,
+          email: appEmail,
+          phone: appPhone,
+          roleApplied: appRoleApplied,
+          stage: appStage,
+          experienceYears: Number(appExperience),
+          rating: appRating,
+          source: appSource,
+          notes: appNotes
+        };
+      }
+      return a;
+    });
+
+    onUpdateJobApplications(updated);
+    setIsEditAppOpen(false);
+    setEditingApp(null);
+  };
+
+  const handleDeleteApp = (appId: string) => {
+    if (confirm('Are you sure you want to remove this candidate application? All scheduled interviews for this candidate will remain or can be rescheduled.')) {
+      onUpdateJobApplications(jobApplications.filter(a => a.id !== appId));
+    }
+  };
+
+  // -------------------------------------------------------------
+  // HANDLERS: UPCOMING INTERVIEWS
+  // -------------------------------------------------------------
+  const handleOpenAddInt = () => {
+    setIntAppId(jobApplications[0]?.id || '');
+    setIntDate('2026-07-17');
+    setIntTime('10:00');
+    setIntType('Technical Coding');
+    setIntInterviewers('Alex Rivera, Michael Chang');
+    setIntMeetingLink('https://meet.google.com/xyz-qwer-asd');
+    setIntStatus('Scheduled');
+    setIntNotes('');
+    setIsAddIntOpen(true);
+  };
+
+  const handleAddIntSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    
+    // Find candidate details
+    const selectedApp = jobApplications.find(a => a.id === intAppId);
+    if (!selectedApp) {
+      alert('Please register at least one Candidate Application before scheduling interviews.');
+      return;
+    }
+
+    const newInt: UpcomingInterview = {
+      id: `int-${Date.now()}`,
+      applicationId: intAppId,
+      candidateName: selectedApp.candidateName,
+      roleApplied: selectedApp.roleApplied,
+      interviewDate: intDate,
+      interviewTime: intTime,
+      interviewType: intType,
+      interviewers: intInterviewers.split(',').map(s => s.trim()).filter(Boolean),
+      meetingLink: intMeetingLink,
+      status: intStatus,
+      notes: intNotes
+    };
+
+    onUpdateUpcomingInterviews([newInt, ...upcomingInterviews]);
+    setIsAddIntOpen(false);
+  };
+
+  const handleOpenEditInt = (int: UpcomingInterview) => {
+    setEditingInt(int);
+    setIntAppId(int.applicationId);
+    setIntDate(int.interviewDate);
+    setIntTime(int.interviewTime);
+    setIntType(int.interviewType);
+    setIntInterviewers(int.interviewers.join(', '));
+    setIntMeetingLink(int.meetingLink || '');
+    setIntStatus(int.status);
+    setIntNotes(int.notes || '');
+    setIsEditIntOpen(true);
+  };
+
+  const handleEditIntSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingInt) return;
+
+    const selectedApp = jobApplications.find(a => a.id === intAppId);
+
+    const updated = upcomingInterviews.map(i => {
+      if (i.id === editingInt.id) {
+        return {
+          ...i,
+          applicationId: intAppId,
+          candidateName: selectedApp ? selectedApp.candidateName : i.candidateName,
+          roleApplied: selectedApp ? selectedApp.roleApplied : i.roleApplied,
+          interviewDate: intDate,
+          interviewTime: intTime,
+          interviewType: intType,
+          interviewers: intInterviewers.split(',').map(s => s.trim()).filter(Boolean),
+          meetingLink: intMeetingLink,
+          status: intStatus,
+          notes: intNotes
+        };
+      }
+      return i;
+    });
+
+    onUpdateUpcomingInterviews(updated);
+    setIsEditIntOpen(false);
+    setEditingInt(null);
+  };
+
+  const handleDeleteInt = (intId: string) => {
+    if (confirm('Are you sure you want to cancel and delete this interview slot?')) {
+      onUpdateUpcomingInterviews(upcomingInterviews.filter(i => i.id !== intId));
+    }
+  };
+
+  // -------------------------------------------------------------
+  // FILTERS IMPLEMENTATION
+  // -------------------------------------------------------------
+  const filteredApps = jobApplications.filter(a => {
+    const matchesSearch = a.candidateName.toLowerCase().includes(appSearch.toLowerCase()) || 
+                          a.roleApplied.toLowerCase().includes(appSearch.toLowerCase()) || 
+                          a.email.toLowerCase().includes(appSearch.toLowerCase());
+    const matchesStage = appStageFilter === 'All' || a.stage === appStageFilter;
+    const matchesRating = appRatingFilter === 'All' || a.rating === Number(appRatingFilter);
+    return matchesSearch && matchesStage && matchesRating;
+  });
+
+  const filteredInterviews = upcomingInterviews.filter(i => {
+    const matchesSearch = i.candidateName.toLowerCase().includes(intSearch.toLowerCase()) || 
+                          i.roleApplied.toLowerCase().includes(intSearch.toLowerCase()) || 
+                          i.interviewers.some(person => person.toLowerCase().includes(intSearch.toLowerCase()));
+    const matchesStatus = intStatusFilter === 'All' || i.status === intStatusFilter;
+    return matchesSearch && matchesStatus;
+  });
+
+  // Stage Styles Mapper
+  const getStageStyle = (stage: JobApplication['stage']) => {
+    switch (stage) {
+      case 'Hired':
+        return 'bg-emerald-50 text-emerald-700 border-emerald-200';
+      case 'Rejected':
+        return 'bg-rose-50 text-rose-700 border-rose-200';
+      case 'Offer Extended':
+        return 'bg-amber-50 text-amber-700 border-amber-200';
+      case 'Technical Round':
+      case 'Manager Round':
+      case 'HR Round':
+        return 'bg-purple-50 text-purple-700 border-purple-200';
+      case 'Screening':
+        return 'bg-blue-50 text-blue-700 border-blue-200';
+      default:
+        return 'bg-slate-50 text-slate-700 border-slate-200';
+    }
+  };
+
+  // Interview Type Styles Mapper
+  const getIntTypeStyle = (type: UpcomingInterview['interviewType']) => {
+    switch (type) {
+      case 'Technical Coding':
+        return 'bg-teal-50 text-teal-700 border-teal-200';
+      case 'System Design':
+        return 'bg-indigo-50 text-indigo-700 border-indigo-200';
+      case 'Executive Loop':
+        return 'bg-fuchsia-50 text-fuchsia-700 border-fuchsia-200';
+      default:
+        return 'bg-slate-50 text-slate-700 border-slate-100';
+    }
+  };
+
+  return (
+    <div className="space-y-6 text-slate-800 animate-fadeIn">
+      
+      {/* Overview stats cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        
+        <div className="bg-white border border-slate-100 rounded-2xl p-4 shadow-2xs flex items-center gap-4">
+          <div className="h-10 w-10 bg-rose-50 rounded-xl flex items-center justify-center text-rose-600">
+            <Briefcase className="w-5 h-5" />
+          </div>
+          <div>
+            <p className="text-sm font-semibold text-slate-400 uppercase tracking-wider text-[10px]">Total Applications</p>
+            <p className="text-xl font-black text-slate-900">{totalAppsCount}</p>
+          </div>
+        </div>
+
+        <div className="bg-white border border-slate-100 rounded-2xl p-4 shadow-2xs flex items-center gap-4">
+          <div className="h-10 w-10 bg-teal-50 rounded-xl flex items-center justify-center text-teal-600">
+            <UserCheck className="w-5 h-5" />
+          </div>
+          <div>
+            <p className="text-sm font-semibold text-slate-400 uppercase tracking-wider text-[10px]">Offers Hired</p>
+            <p className="text-xl font-black text-slate-900">{hiredCount}</p>
+          </div>
+        </div>
+
+        <div className="bg-white border border-slate-100 rounded-2xl p-4 shadow-2xs flex items-center gap-4">
+          <div className="h-10 w-10 bg-blue-50 rounded-xl flex items-center justify-center text-blue-600">
+            <Calendar className="w-5 h-5" />
+          </div>
+          <div>
+            <p className="text-sm font-semibold text-slate-400 uppercase tracking-wider text-[10px]">Active Interviews</p>
+            <p className="text-xl font-black text-slate-900">{activeInterviewsCount}</p>
+          </div>
+        </div>
+
+        <div className="bg-white border border-slate-100 rounded-2xl p-4 shadow-2xs flex items-center gap-4">
+          <div className="h-10 w-10 bg-amber-50 rounded-xl flex items-center justify-center text-amber-600">
+            <Users className="w-5 h-5" />
+          </div>
+          <div>
+            <p className="text-sm font-semibold text-slate-400 uppercase tracking-wider text-[10px]">Under Review</p>
+            <p className="text-xl font-black text-slate-900">{pendingReviewCount}</p>
+          </div>
+        </div>
+
+      </div>
+
+      {/* Primary Sub-Tabs Controller */}
+      <div className="bg-white border border-slate-100 rounded-2xl p-4 shadow-2xs">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-slate-100 pb-4">
+          <div className="flex bg-slate-50 p-1 rounded-xl w-fit">
+            <button
+              onClick={() => setActiveSubTab('applications')}
+              className={`px-4 py-2 rounded-lg text-xs font-black transition cursor-pointer flex items-center gap-2 ${
+                activeSubTab === 'applications'
+                  ? 'bg-white text-slate-900 shadow-xs'
+                  : 'text-slate-500 hover:text-slate-950'
+              }`}
+            >
+              <Users className="w-3.5 h-3.5 text-rose-500" />
+              <span>Candidate Applications ({filteredApps.length})</span>
+            </button>
+            <button
+              onClick={() => setActiveSubTab('interviews')}
+              className={`px-4 py-2 rounded-lg text-xs font-black transition cursor-pointer flex items-center gap-2 ${
+                activeSubTab === 'interviews'
+                  ? 'bg-white text-slate-900 shadow-xs'
+                  : 'text-slate-500 hover:text-slate-950'
+              }`}
+            >
+              <Calendar className="w-3.5 h-3.5 text-blue-500" />
+              <span>Upcoming Interviews ({filteredInterviews.length})</span>
+            </button>
+          </div>
+
+          <div className="flex items-center gap-2">
+            {activeSubTab === 'applications' ? (
+              <button
+                onClick={handleOpenAddApp}
+                className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-black transition flex items-center gap-1.5 shadow-xs cursor-pointer"
+              >
+                <Plus className="w-4 h-4 stroke-[2.5px]" />
+                <span>Add Candidate</span>
+              </button>
+            ) : (
+              <button
+                onClick={handleOpenAddInt}
+                className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-black transition flex items-center gap-1.5 shadow-xs cursor-pointer"
+              >
+                <Calendar className="w-4 h-4" />
+                <span>Schedule Interview</span>
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* -------------------------------------------------------------
+            TAB CONTENT: CANDIDATE APPLICATIONS CRUD
+            ------------------------------------------------------------- */}
+        {activeSubTab === 'applications' && (
+          <div className="pt-4 space-y-4 animate-fadeIn">
+            
+            {/* Filter Panel */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="relative">
+                <Search className="absolute left-3 top-2.5 w-3.5 h-3.5 text-slate-400" />
+                <input
+                  type="text"
+                  placeholder="Search by candidate, role..."
+                  value={appSearch}
+                  onChange={(e) => setAppSearch(e.target.value)}
+                  className="w-full bg-slate-50 border border-slate-100 pl-9 pr-4 py-2 rounded-xl text-xs font-bold text-slate-700 focus:outline-none focus:bg-white focus:border-rose-300"
+                />
+              </div>
+
+              <div>
+                <select
+                  value={appStageFilter}
+                  onChange={(e) => setAppStageFilter(e.target.value)}
+                  className="w-full bg-slate-50 border border-slate-100 px-3 py-2 rounded-xl text-xs font-bold text-slate-600 focus:outline-none"
+                >
+                  <option value="All">All Stages</option>
+                  <option value="Applied">Applied</option>
+                  <option value="Screening">Screening</option>
+                  <option value="Technical Round">Technical Round</option>
+                  <option value="Manager Round">Manager Round</option>
+                  <option value="HR Round">HR Round</option>
+                  <option value="Offer Extended">Offer Extended</option>
+                  <option value="Hired">Hired</option>
+                  <option value="Rejected">Rejected</option>
+                </select>
+              </div>
+
+              <div>
+                <select
+                  value={appRatingFilter}
+                  onChange={(e) => setAppRatingFilter(e.target.value === 'All' ? 'All' : Number(e.target.value))}
+                  className="w-full bg-slate-50 border border-slate-100 px-3 py-2 rounded-xl text-xs font-bold text-slate-600 focus:outline-none"
+                >
+                  <option value="All">All Ratings</option>
+                  <option value="5">5 Stars (Excellent)</option>
+                  <option value="4">4 Stars (Good)</option>
+                  <option value="3">3 Stars (Average)</option>
+                  <option value="2">2 Stars (Fair)</option>
+                  <option value="1">1 Star (Poor)</option>
+                </select>
+              </div>
+            </div>
+
+            {/* Candidates Table */}
+            <div className="overflow-x-auto border border-slate-100 rounded-xl">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="bg-slate-50 text-[10px] font-black text-slate-400 uppercase tracking-wider border-b border-slate-100">
+                    <th className="p-4">Candidate / Contact</th>
+                    <th className="p-4">Role Applied</th>
+                    <th className="p-4">Experience</th>
+                    <th className="p-4">Applied Date</th>
+                    <th className="p-4">Rating</th>
+                    <th className="p-4">Stage</th>
+                    <th className="p-4 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-50 text-xs">
+                  {filteredApps.length === 0 ? (
+                    <tr>
+                      <td colSpan={7} className="text-center py-8 text-slate-400 font-semibold">
+                        No candidate applications found matching the filter.
+                      </td>
+                    </tr>
+                  ) : (
+                    filteredApps.map((app) => (
+                      <tr key={app.id} className="hover:bg-slate-50/50 transition">
+                        <td className="p-4">
+                          <div className="font-extrabold text-slate-800">{app.candidateName}</div>
+                          <div className="text-[10px] text-slate-400 font-semibold flex items-center gap-1.5 mt-0.5">
+                            <span className="flex items-center gap-1"><Mail className="w-3 h-3" /> {app.email}</span>
+                            {app.phone && <span className="flex items-center gap-1"><Phone className="w-3 h-3" /> {app.phone}</span>}
+                          </div>
+                        </td>
+                        <td className="p-4">
+                          <div className="font-bold text-slate-700 flex items-center gap-1.5">
+                            <Briefcase className="w-3.5 h-3.5 text-slate-400" />
+                            <span>{app.roleApplied}</span>
+                          </div>
+                          <div className="text-[10px] text-slate-400 font-bold mt-0.5">Via {app.source}</div>
+                        </td>
+                        <td className="p-4 font-bold text-slate-600">
+                          {app.experienceYears} Years
+                        </td>
+                        <td className="p-4 text-slate-500 font-medium">
+                          {app.appliedDate}
+                        </td>
+                        <td className="p-4">
+                          <div className="flex items-center gap-0.5">
+                            {Array.from({ length: 5 }).map((_, idx) => (
+                              <Star
+                                key={idx}
+                                className={`w-3.5 h-3.5 ${
+                                  idx < app.rating 
+                                    ? 'fill-amber-400 text-amber-400' 
+                                    : 'text-slate-200'
+                                }`}
+                              />
+                            ))}
+                          </div>
+                        </td>
+                        <td className="p-4">
+                          <span className={`px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider border ${getStageStyle(app.stage)}`}>
+                            {app.stage}
+                          </span>
+                        </td>
+                        <td className="p-4 text-right">
+                          <div className="flex items-center gap-1.5 justify-end">
+                            <button
+                              onClick={() => handleOpenEditApp(app)}
+                              className="p-1.5 bg-white hover:bg-slate-100 text-slate-500 hover:text-rose-600 rounded-lg border border-slate-100 transition shrink-0 cursor-pointer"
+                              title="Edit candidate profile"
+                            >
+                              <Edit2 className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              onClick={() => handleDeleteApp(app.id)}
+                              className="p-1.5 bg-white hover:bg-rose-50 hover:border-rose-150 text-slate-400 hover:text-rose-600 rounded-lg border border-slate-100 transition shrink-0 cursor-pointer"
+                              title="Delete candidate"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+
+          </div>
+        )}
+
+        {/* -------------------------------------------------------------
+            TAB CONTENT: UPCOMING INTERVIEWS CRUD
+            ------------------------------------------------------------- */}
+        {activeSubTab === 'interviews' && (
+          <div className="pt-4 space-y-4 animate-fadeIn">
+            
+            {/* Filter Panel */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="relative">
+                <Search className="absolute left-3 top-2.5 w-3.5 h-3.5 text-slate-400" />
+                <input
+                  type="text"
+                  placeholder="Search by candidate, interviewer, role..."
+                  value={intSearch}
+                  onChange={(e) => setIntSearch(e.target.value)}
+                  className="w-full bg-slate-50 border border-slate-100 pl-9 pr-4 py-2 rounded-xl text-xs font-bold text-slate-700 focus:outline-none focus:bg-white focus:border-blue-300"
+                />
+              </div>
+
+              <div>
+                <select
+                  value={intStatusFilter}
+                  onChange={(e) => setIntStatusFilter(e.target.value)}
+                  className="w-full bg-slate-50 border border-slate-100 px-3 py-2 rounded-xl text-xs font-bold text-slate-600 focus:outline-none"
+                >
+                  <option value="All">All Interview Statuses</option>
+                  <option value="Scheduled">Scheduled</option>
+                  <option value="Completed">Completed</option>
+                  <option value="Cancelled">Cancelled</option>
+                  <option value="No Show">No Show</option>
+                </select>
+              </div>
+            </div>
+
+            {/* Interviews Queue Grid */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {filteredInterviews.length === 0 ? (
+                <div className="col-span-2 text-center py-8 text-slate-400 font-semibold bg-slate-50/50 border border-dashed border-slate-150 rounded-xl">
+                  No upcoming interviews scheduled.
+                </div>
+              ) : (
+                filteredInterviews.map((int) => (
+                  <div key={int.id} className="bg-slate-50/30 border border-slate-100 rounded-xl p-4 space-y-4 flex flex-col justify-between hover:border-slate-200 transition">
+                    
+                    <div className="space-y-2">
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <span className={`px-2 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wider border ${getIntTypeStyle(int.interviewType)}`}>
+                            {int.interviewType}
+                          </span>
+                          <h4 className="text-sm font-black text-slate-900 mt-1.5">{int.candidateName}</h4>
+                          <p className="text-[11px] text-slate-400 font-bold uppercase tracking-wide">{int.roleApplied}</p>
+                        </div>
+                        
+                        <span className={`px-2 py-0.5 rounded-lg text-[9px] font-black uppercase tracking-widest border ${
+                          int.status === 'Scheduled' 
+                            ? 'bg-blue-50 text-blue-700 border-blue-100'
+                            : int.status === 'Completed'
+                            ? 'bg-emerald-50 text-emerald-700 border-emerald-100'
+                            : 'bg-rose-50 text-rose-600 border-rose-100'
+                        }`}>
+                          {int.status}
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2 text-xs font-semibold pt-1">
+                        <div className="flex items-center gap-1.5 text-slate-600">
+                          <Calendar className="w-3.5 h-3.5 text-slate-400" />
+                          <span>{int.interviewDate}</span>
+                        </div>
+                        <div className="flex items-center gap-1.5 text-slate-600">
+                          <Clock className="w-3.5 h-3.5 text-slate-400" />
+                          <span>{int.interviewTime}</span>
+                        </div>
+                      </div>
+
+                      {int.interviewers.length > 0 && (
+                        <div className="pt-2 border-t border-slate-100/60">
+                          <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest block mb-1">Interview panel</span>
+                          <div className="flex flex-wrap gap-1">
+                            {int.interviewers.map((panelist, index) => (
+                              <span key={index} className="px-2 py-0.5 bg-slate-100 text-slate-600 rounded-md text-[10px] font-bold">
+                                {panelist}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      {int.notes && (
+                        <p className="text-[11px] text-slate-500 italic bg-white/70 px-2.5 py-1.5 rounded-lg border border-slate-100">
+                          "{int.notes}"
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="pt-3 border-t border-slate-100/60 flex items-center justify-between gap-2">
+                      <div>
+                        {int.meetingLink && (
+                          <a 
+                            href={int.meetingLink}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="text-[10px] font-black text-blue-600 hover:text-blue-700 flex items-center gap-1 bg-blue-50 hover:bg-blue-100/80 px-2.5 py-1.5 rounded-lg transition"
+                          >
+                            <Video className="w-3 h-3" />
+                            <span>Launch Google Meet</span>
+                            <ExternalLink className="w-2.5 h-2.5" />
+                          </a>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          onClick={() => handleOpenEditInt(int)}
+                          className="p-1.5 bg-white hover:bg-slate-100 text-slate-500 hover:text-blue-600 rounded-lg border border-slate-100 transition shrink-0 cursor-pointer"
+                          title="Reschedule / Edit Interview"
+                        >
+                          <Edit2 className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          onClick={() => handleDeleteInt(int.id)}
+                          className="p-1.5 bg-white hover:bg-rose-50 hover:border-rose-100 text-slate-400 hover:text-rose-600 rounded-lg border border-slate-100 transition shrink-0 cursor-pointer"
+                          title="Cancel Interview"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+
+                  </div>
+                ))
+              )}
+            </div>
+
+          </div>
+        )}
+
+      </div>
+
+      {/* -------------------------------------------------------------
+          MODAL: ADD CANDIDATE APPLICATION
+          ------------------------------------------------------------- */}
+      {isAddAppOpen && (
+        <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl border border-slate-150 shadow-xl max-w-lg w-full overflow-hidden animate-fadeIn text-left">
+            <div className="p-5 border-b border-slate-100 flex items-center justify-between">
+              <h3 className="text-sm font-black text-slate-900 uppercase tracking-tight flex items-center gap-2">
+                <UserPlus className="w-4 h-4 text-rose-500" />
+                <span>Add Candidate Application</span>
+              </h3>
+              <button 
+                onClick={() => setIsAddAppOpen(false)}
+                className="text-slate-400 hover:text-slate-600 hover:bg-slate-50 p-1.5 rounded-lg transition cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleAddAppSubmit} className="p-5 space-y-4">
+              
+              <div className="space-y-1">
+                <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Candidate Full Name</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. Dianne Russell"
+                  value={appCandidateName}
+                  onChange={(e) => setAppCandidateName(e.target.value)}
+                  className="w-full bg-slate-50 border border-slate-150 px-3.5 py-2 rounded-xl text-xs font-bold text-slate-700 focus:outline-none"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-1">
+                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Email Address</label>
+                  <input
+                    type="email"
+                    required
+                    placeholder="dianne@example.com"
+                    value={appEmail}
+                    onChange={(e) => setAppEmail(e.target.value)}
+                    className="w-full bg-slate-50 border border-slate-150 px-3.5 py-2 rounded-xl text-xs font-bold text-slate-700 focus:outline-none"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Phone Number</label>
+                  <input
+                    type="text"
+                    placeholder="+1 (555) 000-0000"
+                    value={appPhone}
+                    onChange={(e) => setAppPhone(e.target.value)}
+                    className="w-full bg-slate-50 border border-slate-150 px-3.5 py-2 rounded-xl text-xs font-bold text-slate-700 focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-1">
+                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Role Applied For</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. Senior Frontend Engineer"
+                    value={appRoleApplied}
+                    onChange={(e) => setAppRoleApplied(e.target.value)}
+                    className="w-full bg-slate-50 border border-slate-150 px-3.5 py-2 rounded-xl text-xs font-bold text-slate-700 focus:outline-none"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Hiring Source</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. LinkedIn, Referral, Indeed"
+                    value={appSource}
+                    onChange={(e) => setAppSource(e.target.value)}
+                    className="w-full bg-slate-50 border border-slate-150 px-3.5 py-2 rounded-xl text-xs font-bold text-slate-700 focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-3 gap-4">
+                <div className="space-y-1">
+                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Yrs of Experience</label>
+                  <input
+                    type="number"
+                    min="0"
+                    max="40"
+                    value={appExperience}
+                    onChange={(e) => setAppExperience(Number(e.target.value))}
+                    className="w-full bg-slate-50 border border-slate-150 px-3.5 py-2 rounded-xl text-xs font-bold text-slate-700 focus:outline-none"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Hiring Stage</label>
+                  <select
+                    value={appStage}
+                    onChange={(e) => setAppStage(e.target.value as any)}
+                    className="w-full bg-slate-50 border border-slate-150 px-3 py-2 rounded-xl text-xs font-bold text-slate-700 focus:outline-none"
+                  >
+                    <option value="Applied">Applied</option>
+                    <option value="Screening">Screening</option>
+                    <option value="Technical Round">Technical Round</option>
+                    <option value="Manager Round">Manager Round</option>
+                    <option value="HR Round">HR Round</option>
+                    <option value="Offer Extended">Offer Extended</option>
+                    <option value="Hired">Hired</option>
+                    <option value="Rejected">Rejected</option>
+                  </select>
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Candidate Rating</label>
+                  <select
+                    value={appRating}
+                    onChange={(e) => setAppRating(Number(e.target.value))}
+                    className="w-full bg-slate-50 border border-slate-150 px-3 py-2 rounded-xl text-xs font-bold text-slate-700 focus:outline-none"
+                  >
+                    <option value="5">5 - Excellent</option>
+                    <option value="4">4 - Good</option>
+                    <option value="3">3 - Average</option>
+                    <option value="2">2 - Fair</option>
+                    <option value="1">1 - Poor</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Internal Candidate Notes</label>
+                <textarea
+                  placeholder="Feedback, salary expectations, noticeable strengths..."
+                  value={appNotes}
+                  onChange={(e) => setAppNotes(e.target.value)}
+                  rows={3}
+                  className="w-full bg-slate-50 border border-slate-150 p-3 rounded-xl text-xs font-bold text-slate-700 focus:outline-none focus:bg-white focus:border-rose-300"
+                />
+              </div>
+
+              <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsAddAppOpen(false)}
+                  className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-xl text-xs font-bold transition cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-5 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer"
+                >
+                  Register Application
+                </button>
+              </div>
+
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* -------------------------------------------------------------
+          MODAL: EDIT CANDIDATE APPLICATION
+          ------------------------------------------------------------- */}
+      {isEditAppOpen && editingApp && (
+        <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl border border-slate-150 shadow-xl max-w-lg w-full overflow-hidden animate-fadeIn text-left">
+            <div className="p-5 border-b border-slate-100 flex items-center justify-between">
+              <h3 className="text-sm font-black text-slate-900 uppercase tracking-tight flex items-center gap-2">
+                <Edit2 className="w-4 h-4 text-rose-500" />
+                <span>Modify Candidate Profile</span>
+              </h3>
+              <button 
+                onClick={() => {
+                  setIsEditAppOpen(false);
+                  setEditingApp(null);
+                }}
+                className="text-slate-400 hover:text-slate-600 hover:bg-slate-50 p-1.5 rounded-lg transition cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleEditAppSubmit} className="p-5 space-y-4">
+              
+              <div className="space-y-1">
+                <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Candidate Full Name</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. Dianne Russell"
+                  value={appCandidateName}
+                  onChange={(e) => setAppCandidateName(e.target.value)}
+                  className="w-full bg-slate-50 border border-slate-150 px-3.5 py-2 rounded-xl text-xs font-bold text-slate-700 focus:outline-none"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-1">
+                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Email Address</label>
+                  <input
+                    type="email"
+                    required
+                    placeholder="dianne@example.com"
+                    value={appEmail}
+                    onChange={(e) => setAppEmail(e.target.value)}
+                    className="w-full bg-slate-50 border border-slate-150 px-3.5 py-2 rounded-xl text-xs font-bold text-slate-700 focus:outline-none"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Phone Number</label>
+                  <input
+                    type="text"
+                    placeholder="+1 (555) 000-0000"
+                    value={appPhone}
+                    onChange={(e) => setAppPhone(e.target.value)}
+                    className="w-full bg-slate-50 border border-slate-150 px-3.5 py-2 rounded-xl text-xs font-bold text-slate-700 focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-1">
+                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Role Applied For</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. Senior Frontend Engineer"
+                    value={appRoleApplied}
+                    onChange={(e) => setAppRoleApplied(e.target.value)}
+                    className="w-full bg-slate-50 border border-slate-150 px-3.5 py-2 rounded-xl text-xs font-bold text-slate-700 focus:outline-none"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Hiring Source</label>
+                  <input
+                    type="text"
+                    placeholder="LinkedIn"
+                    value={appSource}
+                    onChange={(e) => setAppSource(e.target.value)}
+                    className="w-full bg-slate-50 border border-slate-150 px-3.5 py-2 rounded-xl text-xs font-bold text-slate-700 focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-3 gap-4">
+                <div className="space-y-1">
+                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Yrs of Experience</label>
+                  <input
+                    type="number"
+                    min="0"
+                    max="40"
+                    value={appExperience}
+                    onChange={(e) => setAppExperience(Number(e.target.value))}
+                    className="w-full bg-slate-50 border border-slate-150 px-3.5 py-2 rounded-xl text-xs font-bold text-slate-700 focus:outline-none"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Hiring Stage</label>
+                  <select
+                    value={appStage}
+                    onChange={(e) => setAppStage(e.target.value as any)}
+                    className="w-full bg-slate-50 border border-slate-150 px-3 py-2 rounded-xl text-xs font-bold text-slate-700 focus:outline-none"
+                  >
+                    <option value="Applied">Applied</option>
+                    <option value="Screening">Screening</option>
+                    <option value="Technical Round">Technical Round</option>
+                    <option value="Manager Round">Manager Round</option>
+                    <option value="HR Round">HR Round</option>
+                    <option value="Offer Extended">Offer Extended</option>
+                    <option value="Hired">Hired</option>
+                    <option value="Rejected">Rejected</option>
+                  </select>
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Candidate Rating</label>
+                  <select
+                    value={appRating}
+                    onChange={(e) => setAppRating(Number(e.target.value))}
+                    className="w-full bg-slate-50 border border-slate-150 px-3 py-2 rounded-xl text-xs font-bold text-slate-700 focus:outline-none"
+                  >
+                    <option value="5">5 - Excellent</option>
+                    <option value="4">4 - Good</option>
+                    <option value="3">3 - Average</option>
+                    <option value="2">2 - Fair</option>
+                    <option value="1">1 - Poor</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Internal Recruiter Notes</label>
+                <textarea
+                  placeholder="Feedback, salary expectations, strengths..."
+                  value={appNotes}
+                  onChange={(e) => setAppNotes(e.target.value)}
+                  rows={3}
+                  className="w-full bg-slate-50 border border-slate-150 p-3 rounded-xl text-xs font-bold text-slate-700 focus:outline-none focus:bg-white focus:border-rose-300"
+                />
+              </div>
+
+              <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsEditAppOpen(false);
+                    setEditingApp(null);
+                  }}
+                  className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-xl text-xs font-bold transition cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-5 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer"
+                >
+                  Save Changes
+                </button>
+              </div>
+
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* -------------------------------------------------------------
+          MODAL: SCHEDULE INTERVIEW (ADD)
+          ------------------------------------------------------------- */}
+      {isAddIntOpen && (
+        <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl border border-slate-150 shadow-xl max-w-lg w-full overflow-hidden animate-fadeIn text-left">
+            <div className="p-5 border-b border-slate-100 flex items-center justify-between">
+              <h3 className="text-sm font-black text-slate-900 uppercase tracking-tight flex items-center gap-2">
+                <Calendar className="w-4 h-4 text-blue-500" />
+                <span>Schedule New Interview</span>
+              </h3>
+              <button 
+                onClick={() => setIsAddIntOpen(false)}
+                className="text-slate-400 hover:text-slate-600 hover:bg-slate-50 p-1.5 rounded-lg transition cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleAddIntSubmit} className="p-5 space-y-4">
+              
+              <div className="space-y-1">
+                <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Link Candidate Application</label>
+                {jobApplications.length === 0 ? (
+                  <p className="text-xs text-rose-600 font-bold">Please add a Candidate Profile first before scheduling.</p>
+                ) : (
+                  <select
+                    value={intAppId}
+                    onChange={(e) => setIntAppId(e.target.value)}
+                    className="w-full bg-slate-50 border border-slate-150 px-3 py-2 rounded-xl text-xs font-bold text-slate-700 focus:outline-none"
+                  >
+                    {jobApplications.map((app) => (
+                      <option key={app.id} value={app.id}>
+                        {app.candidateName} — {app.roleApplied}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-1">
+                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Date</label>
+                  <input
+                    type="date"
+                    required
+                    value={intDate}
+                    onChange={(e) => setIntDate(e.target.value)}
+                    className="w-full bg-slate-50 border border-slate-150 px-3.5 py-2 rounded-xl text-xs font-bold text-slate-700 focus:outline-none"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Time</label>
+                  <input
+                    type="time"
+                    required
+                    value={intTime}
+                    onChange={(e) => setIntTime(e.target.value)}
+                    className="w-full bg-slate-50 border border-slate-150 px-3.5 py-2 rounded-xl text-xs font-bold text-slate-700 focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-1">
+                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Interview Type</label>
+                  <select
+                    value={intType}
+                    onChange={(e) => setIntType(e.target.value as any)}
+                    className="w-full bg-slate-50 border border-slate-150 px-3 py-2 rounded-xl text-xs font-bold text-slate-700 focus:outline-none"
+                  >
+                    <option value="Screening">Screening</option>
+                    <option value="Technical Coding">Technical Coding</option>
+                    <option value="System Design">System Design</option>
+                    <option value="Cultural Fit">Cultural Fit</option>
+                    <option value="HR Round">HR Round</option>
+                    <option value="Executive Loop">Executive Loop</option>
+                  </select>
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Interview Status</label>
+                  <select
+                    value={intStatus}
+                    onChange={(e) => setIntStatus(e.target.value as any)}
+                    className="w-full bg-slate-50 border border-slate-150 px-3 py-2 rounded-xl text-xs font-bold text-slate-700 focus:outline-none"
+                  >
+                    <option value="Scheduled">Scheduled</option>
+                    <option value="Completed">Completed</option>
+                    <option value="Cancelled">Cancelled</option>
+                    <option value="No Show">No Show</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Interviewers (comma separated)</label>
+                <input
+                  type="text"
+                  placeholder="e.g. Alex Rivera, Michael Chang"
+                  value={intInterviewers}
+                  onChange={(e) => setIntInterviewers(e.target.value)}
+                  className="w-full bg-slate-50 border border-slate-150 px-3.5 py-2 rounded-xl text-xs font-bold text-slate-700 focus:outline-none"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Meeting URL (Google Meet, Zoom, etc.)</label>
+                <input
+                  type="url"
+                  placeholder="https://meet.google.com/xyz-abc-qwe"
+                  value={intMeetingLink}
+                  onChange={(e) => setIntMeetingLink(e.target.value)}
+                  className="w-full bg-slate-50 border border-slate-150 px-3.5 py-2 rounded-xl text-xs font-bold text-slate-700 focus:outline-none"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Notes / Topics</label>
+                <input
+                  type="text"
+                  placeholder="Focus areas (e.g., frontend frameworks deep dive, system design scaling issues)"
+                  value={intNotes}
+                  onChange={(e) => setIntNotes(e.target.value)}
+                  className="w-full bg-slate-50 border border-slate-150 px-3.5 py-2.5 rounded-xl text-xs font-bold text-slate-700 focus:outline-none focus:bg-white focus:border-blue-300"
+                />
+              </div>
+
+              <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsAddIntOpen(false)}
+                  className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-xl text-xs font-bold transition cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={jobApplications.length === 0}
+                  className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  Schedule Slot
+                </button>
+              </div>
+
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* -------------------------------------------------------------
+          MODAL: EDIT/RESCHEDULE INTERVIEW
+          ------------------------------------------------------------- */}
+      {isEditIntOpen && editingInt && (
+        <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl border border-slate-150 shadow-xl max-w-lg w-full overflow-hidden animate-fadeIn text-left">
+            <div className="p-5 border-b border-slate-100 flex items-center justify-between">
+              <h3 className="text-sm font-black text-slate-900 uppercase tracking-tight flex items-center gap-2">
+                <Edit2 className="w-4 h-4 text-blue-500" />
+                <span>Reschedule / Edit Interview Details</span>
+              </h3>
+              <button 
+                onClick={() => {
+                  setIsEditIntOpen(false);
+                  setEditingInt(null);
+                }}
+                className="text-slate-400 hover:text-slate-600 hover:bg-slate-50 p-1.5 rounded-lg transition cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleEditIntSubmit} className="p-5 space-y-4">
+              
+              <div className="space-y-1">
+                <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Candidate Application</label>
+                <select
+                  value={intAppId}
+                  onChange={(e) => setIntAppId(e.target.value)}
+                  className="w-full bg-slate-50 border border-slate-150 px-3 py-2 rounded-xl text-xs font-bold text-slate-700 focus:outline-none"
+                >
+                  {jobApplications.map((app) => (
+                    <option key={app.id} value={app.id}>
+                      {app.candidateName} — {app.roleApplied}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-1">
+                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Date</label>
+                  <input
+                    type="date"
+                    required
+                    value={intDate}
+                    onChange={(e) => setIntDate(e.target.value)}
+                    className="w-full bg-slate-50 border border-slate-150 px-3.5 py-2 rounded-xl text-xs font-bold text-slate-700 focus:outline-none"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Time</label>
+                  <input
+                    type="time"
+                    required
+                    value={intTime}
+                    onChange={(e) => setIntTime(e.target.value)}
+                    className="w-full bg-slate-50 border border-slate-150 px-3.5 py-2 rounded-xl text-xs font-bold text-slate-700 focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-1">
+                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Interview Type</label>
+                  <select
+                    value={intType}
+                    onChange={(e) => setIntType(e.target.value as any)}
+                    className="w-full bg-slate-50 border border-slate-150 px-3 py-2 rounded-xl text-xs font-bold text-slate-700 focus:outline-none"
+                  >
+                    <option value="Screening">Screening</option>
+                    <option value="Technical Coding">Technical Coding</option>
+                    <option value="System Design">System Design</option>
+                    <option value="Cultural Fit">Cultural Fit</option>
+                    <option value="HR Round">HR Round</option>
+                    <option value="Executive Loop">Executive Loop</option>
+                  </select>
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Interview Status</label>
+                  <select
+                    value={intStatus}
+                    onChange={(e) => setIntStatus(e.target.value as any)}
+                    className="w-full bg-slate-50 border border-slate-150 px-3 py-2 rounded-xl text-xs font-bold text-slate-700 focus:outline-none"
+                  >
+                    <option value="Scheduled">Scheduled</option>
+                    <option value="Completed">Completed</option>
+                    <option value="Cancelled">Cancelled</option>
+                    <option value="No Show">No Show</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Interviewers (comma separated)</label>
+                <input
+                  type="text"
+                  placeholder="e.g. Alex Rivera, Michael Chang"
+                  value={intInterviewers}
+                  onChange={(e) => setIntInterviewers(e.target.value)}
+                  className="w-full bg-slate-50 border border-slate-150 px-3.5 py-2 rounded-xl text-xs font-bold text-slate-700 focus:outline-none"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Meeting URL (Google Meet, Zoom, etc.)</label>
+                <input
+                  type="url"
+                  placeholder="https://meet.google.com/xyz-abc-qwe"
+                  value={intMeetingLink}
+                  onChange={(e) => setIntMeetingLink(e.target.value)}
+                  className="w-full bg-slate-50 border border-slate-150 px-3.5 py-2 rounded-xl text-xs font-bold text-slate-700 focus:outline-none"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Notes / Topics</label>
+                <input
+                  type="text"
+                  placeholder="Focus areas"
+                  value={intNotes}
+                  onChange={(e) => setIntNotes(e.target.value)}
+                  className="w-full bg-slate-50 border border-slate-150 px-3.5 py-2.5 rounded-xl text-xs font-bold text-slate-700 focus:outline-none focus:bg-white focus:border-blue-300"
+                />
+              </div>
+
+              <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsEditIntOpen(false);
+                    setEditingInt(null);
+                  }}
+                  className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-xl text-xs font-bold transition cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer"
+                >
+                  Save Reschedule
+                </button>
+              </div>
+
+            </form>
+          </div>
+        </div>
+      )}
+
+    </div>
+  );
+}
