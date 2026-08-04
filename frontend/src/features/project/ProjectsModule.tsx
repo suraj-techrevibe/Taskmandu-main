@@ -32,6 +32,40 @@ import {
 } from 'lucide-react';
 import { Employee, Role, Task } from '../../types';
 import RichTextEditor from '../../components/RichTextEditor';
+import * as projectApi from '../../services/project';
+import type { ProjectDoc } from '../../services/project';
+
+function toLocalProject(doc: ProjectDoc): Project {
+  return {
+    id: doc._id,
+    name: doc.name,
+    description: doc.description,
+    status: doc.status,
+    manager: doc.manager,
+    startDate: doc.startDate ?? '',
+    endDate: doc.endDate ?? '',
+    color: doc.color,
+    documents: doc.documents.map((d) => ({
+      id: d._id,
+      name: d.name,
+      size: d.size,
+      uploadedBy: d.uploadedBy,
+      uploadedAt: d.uploadedAt ?? '',
+      description: d.description,
+    })),
+    sharedVariables: doc.sharedVariables.map((v) => ({
+      id: v._id,
+      key: v.key,
+      value: v.value,
+      isSecret: v.isSecret,
+      type: v.type,
+      description: v.description,
+      updatedBy: v.updatedBy,
+      updatedAt: v.updatedAt ?? '',
+    })),
+    tasks: doc.tasks,
+  };
+}
 
 export interface ProjectDocument {
   id: string;
@@ -376,6 +410,22 @@ export default function ProjectsModule({
     localStorage.setItem('wms_projects_v2', JSON.stringify(projects));
   }, [projects]);
 
+  // Load real projects from the backend when reachable
+  useEffect(() => {
+    projectApi.listProjects()
+      .then((list) => {
+        if (list.length === 0) return;
+        setProjects(list.map(toLocalProject));
+        setActiveProjectId(list[0]._id);
+      })
+      .catch(() => {});
+  }, []);
+
+  // Replace a project with the server's authoritative version
+  const replaceProject = (server: ProjectDoc) => {
+    setProjects(prev => prev.map(p => p.id === server._id ? toLocalProject(server) : p));
+  };
+
   const isAdminRole = true; // Allowed for all roles to facilitate complete Project CRUD testing
 
   const handleCreateProject = (e: React.FormEvent) => {
@@ -406,6 +456,21 @@ export default function ProjectsModule({
     setNewProjStart('2026-07-10');
     setNewProjEnd('2026-10-31');
 
+    projectApi.createProject({
+      name: newProject.name,
+      description: newProject.description,
+      status: newProject.status,
+      manager: newProject.manager,
+      startDate: newProject.startDate || null,
+      endDate: newProject.endDate || null,
+      color: newProject.color,
+    })
+      .then(created => {
+        setProjects(prev => [toLocalProject(created), ...prev.filter(p => p.id !== newProject.id)]);
+        setActiveProjectId(created._id);
+      })
+      .catch(() => {});
+
     onAddNotification(
       'New Project Initiated',
       `Project "${newProject.name}" has been established under ${newProject.manager}'s coordination.`,
@@ -435,6 +500,16 @@ export default function ProjectsModule({
 
     setIsEditProjOpen(false);
 
+    projectApi.updateProject(activeProject.id, {
+      name: editProjName,
+      description: editProjDesc,
+      status: editProjStatus,
+      manager: editProjManager,
+      startDate: editProjStart || null,
+      endDate: editProjEnd || null,
+      color: editProjColor,
+    }).then(replaceProject).catch(() => {});
+
     onAddNotification(
       'Project Workspace Updated',
       `Project "${editProjName}" has been successfully updated.`,
@@ -450,6 +525,8 @@ export default function ProjectsModule({
     if (activeProjectId === id && remaining.length > 0) {
       setActiveProjectId(remaining[0].id);
     }
+
+    projectApi.deleteProject(id).catch(() => {});
   };
 
   const handleAddDocument = (e: React.FormEvent) => {
@@ -479,6 +556,13 @@ export default function ProjectsModule({
     setNewDocDesc('');
     setIsAddDocOpen(false);
 
+    projectApi.addDocument(activeProject.id, {
+      name: newDoc.name,
+      size: newDoc.size,
+      uploadedBy: newDoc.uploadedBy,
+      description: newDoc.description,
+    }).then(replaceProject).catch(() => {});
+
     onAddNotification(
       'Document Uploaded',
       `File "${newDoc.name}" has been pinned to the ${activeProject.name} document workspace.`,
@@ -496,6 +580,8 @@ export default function ProjectsModule({
       }
       return p;
     }));
+
+    projectApi.deleteDocument(activeProject.id, docId).then(replaceProject).catch(() => {});
   };
 
   const handleAddVariable = (e: React.FormEvent) => {
@@ -527,6 +613,15 @@ export default function ProjectsModule({
     setNewVarVal('');
     setNewVarDesc('');
     setIsAddVarOpen(false);
+
+    projectApi.addVariable(activeProject.id, {
+      key: newVar.key,
+      value: newVar.value,
+      isSecret: newVar.isSecret,
+      type: newVar.type,
+      description: newVar.description,
+      updatedBy: newVar.updatedBy,
+    }).then(replaceProject).catch(() => {});
   };
 
   const handleUpdateVariable = (e: React.FormEvent) => {
@@ -559,6 +654,15 @@ export default function ProjectsModule({
 
     setIsEditVarOpen(false);
     setEditingVariable(null);
+
+    projectApi.updateVariable(activeProject.id, editingVariable.id, {
+      key: editVarKey.toUpperCase().replace(/\s+/g, '_'),
+      value: editVarVal,
+      isSecret: editVarSecret,
+      type: editVarType,
+      description: editVarDesc,
+      updatedBy: currentUserName,
+    }).then(replaceProject).catch(() => {});
   };
 
   const handleDeleteVariable = (varId: string) => {
@@ -571,6 +675,8 @@ export default function ProjectsModule({
       }
       return p;
     }));
+
+    projectApi.deleteVariable(activeProject.id, varId).then(replaceProject).catch(() => {});
   };
 
   const handleToggleSecretMask = (varId: string) => {
@@ -616,6 +722,19 @@ export default function ProjectsModule({
     setNewTaskTagString('Feature, Code');
     setIsAddTaskOpen(false);
 
+    projectApi.addProjectTask(activeProject.id, {
+      title: newTask.title,
+      description: newTask.description,
+      assignedToId: newTask.assignedToId,
+      assignedByName: employees.find(emp => emp.id === newTaskAssigneeId)
+        ? `${employees.find(emp => emp.id === newTaskAssigneeId)!.firstName} ${employees.find(emp => emp.id === newTaskAssigneeId)!.lastName}`
+        : '',
+      priority: newTask.priority,
+      dueDate: newTask.dueDate,
+      estimatedHours: newTask.estimatedHours,
+      tags: newTask.tags,
+    }).then(replaceProject).catch(() => {});
+
     // Notification trigger
     const assignee = employees.find(emp => emp.id === newTaskAssigneeId);
     onAddNotification(
@@ -638,6 +757,8 @@ export default function ProjectsModule({
       }
       return p;
     }));
+
+    projectApi.updateProjectTask(activeProject.id, taskId, { status: newStatus }).then(replaceProject).catch(() => {});
   };
 
   const handleAddCommentToTask = (e: React.FormEvent, taskId: string) => {
@@ -671,6 +792,10 @@ export default function ProjectsModule({
     }));
 
     setNewTaskComment('');
+
+    projectApi.addTaskComment(activeProject.id, taskId, newTaskComment)
+      .then(replaceProject)
+      .catch(() => {});
   };
 
   const getStatusBadgeColor = (status: Project['status']) => {

@@ -1,0 +1,155 @@
+import { apiGet, apiPost, apiPatch, apiDelete, unwrapItems } from './http';
+import type { Task } from '../types';
+
+export interface ProjectDocumentDoc {
+  _id: string;
+  name: string;
+  size: string;
+  uploadedBy: string;
+  uploadedAt: string | null;
+  description?: string;
+}
+
+export interface SharedVariableDoc {
+  _id: string;
+  key: string;
+  value: string;
+  isSecret: boolean;
+  type: 'Environment' | 'Server Creds' | 'Database' | 'Other';
+  description: string;
+  updatedBy: string;
+  updatedAt: string | null;
+}
+
+export interface ProjectDoc {
+  _id: string;
+  name: string;
+  description: string;
+  status: 'Planning' | 'Active' | 'Blocked' | 'On Hold' | 'Completed';
+  manager: string;
+  startDate: string | null;
+  endDate: string | null;
+  color: string;
+  documents: ProjectDocumentDoc[];
+  sharedVariables: SharedVariableDoc[];
+  tasks: Task[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateProjectInput {
+  name: string;
+  description: string;
+  status: ProjectDoc['status'];
+  manager: string;
+  startDate: string | null;
+  endDate: string | null;
+  color: string;
+}
+
+function mapProject(doc: Record<string, any>): ProjectDoc {
+  const tasks: Task[] = (doc.tasks ?? []).map((t: Record<string, any>) => ({
+    id: t._id ?? t.id,
+    title: t.title,
+    description: t.description ?? '',
+    assignedToId: t.assignedToId,
+    priority: t.priority ?? 'Medium',
+    dueDate: t.dueDate,
+    estimatedHours: t.estimatedHours ?? 0,
+    status: t.status ?? 'Assigned',
+    attachments: t.attachments ?? [],
+    tags: t.tags ?? [],
+    comments: (t.comments ?? []).map((c: Record<string, any>) => ({
+      id: c._id ?? c.id ?? `${c.authorId}-${c.createdAt ?? Date.now()}`,
+      authorName: c.authorName ?? '',
+      authorRole: c.authorRole ?? '',
+      text: c.text ?? '',
+      createdAt: c.createdAt,
+    })),
+  }));
+
+  return {
+    _id: doc._id ?? doc.id,
+    name: doc.name,
+    description: doc.description ?? '',
+    status: doc.status ?? 'Planning',
+    manager: doc.manager ?? '',
+    startDate: doc.startDate ?? null,
+    endDate: doc.endDate ?? null,
+    color: doc.color ?? '',
+    documents: doc.documents ?? [],
+    sharedVariables: doc.sharedVariables ?? [],
+    tasks,
+    createdAt: doc.createdAt,
+    updatedAt: doc.updatedAt,
+  };
+}
+
+export async function listProjects(limit = 100): Promise<ProjectDoc[]> {
+  const data = await apiGet<ProjectDoc[]>(`/projects?limit=${limit}`);
+  return unwrapItems<ProjectDoc>(data).map(mapProject);
+}
+
+export async function createProject(input: CreateProjectInput): Promise<ProjectDoc> {
+  const data = await apiPost<Record<string, any>>('/projects', input);
+  return mapProject(data);
+}
+
+export async function updateProject(id: string, patch: Partial<CreateProjectInput>): Promise<ProjectDoc> {
+  const data = await apiPatch<Record<string, any>>(`/projects/${id}`, patch);
+  return mapProject(data);
+}
+
+export async function deleteProject(id: string): Promise<void> {
+  await apiDelete(`/projects/${id}`);
+}
+
+export async function addDocument(id: string, doc: { name: string; size: string; uploadedBy: string; description?: string }): Promise<ProjectDoc> {
+  const data = await apiPost<Record<string, any>>(`/projects/${id}/documents`, doc);
+  return mapProject(data);
+}
+
+export async function deleteDocument(id: string, docId: string): Promise<ProjectDoc> {
+  const data = await apiDelete<Record<string, any>>(`/projects/${id}/documents/${docId}`);
+  return mapProject(data);
+}
+
+export async function addVariable(id: string, variable: Omit<SharedVariableDoc, '_id' | 'updatedAt'>): Promise<ProjectDoc> {
+  const data = await apiPost<Record<string, any>>(`/projects/${id}/variables`, variable);
+  return mapProject(data);
+}
+
+export async function updateVariable(id: string, varId: string, patch: Partial<Omit<SharedVariableDoc, '_id'>>): Promise<ProjectDoc> {
+  const data = await apiPatch<Record<string, any>>(`/projects/${id}/variables/${varId}`, patch);
+  return mapProject(data);
+}
+
+export async function deleteVariable(id: string, varId: string): Promise<ProjectDoc> {
+  const data = await apiDelete<Record<string, any>>(`/projects/${id}/variables/${varId}`);
+  return mapProject(data);
+}
+
+export interface AddProjectTaskInput extends Omit<Task, 'id' | 'comments' | 'attachments' | 'status'> {
+  assignedByName: string;
+  status?: Task['status'];
+}
+
+export async function addProjectTask(id: string, task: AddProjectTaskInput): Promise<ProjectDoc> {
+  const data = await apiPost<Record<string, any>>(`/projects/${id}/tasks`, task);
+  return mapProject(data);
+}
+
+export async function updateProjectTask(id: string, taskId: string, patch: Partial<Task>): Promise<ProjectDoc> {
+  const data = await apiPatch<Record<string, any>>(`/projects/${id}/tasks/${taskId}`, patch);
+  return mapProject(data);
+}
+
+export async function addTaskComment(id: string, taskId: string, text: string): Promise<ProjectDoc> {
+  const data = await apiPost<Record<string, any>>(`/projects/${id}/tasks/${taskId}/comments`, { text });
+  return mapProject(data);
+}
+
+export async function deleteProjectTask(id: string, taskId: string): Promise<ProjectDoc> {
+  const data = await apiDelete<Record<string, any>>(`/projects/${id}/tasks/${taskId}`);
+  return mapProject(data);
+}

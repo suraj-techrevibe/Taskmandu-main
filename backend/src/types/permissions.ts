@@ -38,6 +38,10 @@ export const PERMISSION_CATALOG: Permission[] = [
   { id: 'notes:manage', label: 'Manage Notes', module: 'Notes' },
   { id: 'chat:manage', label: 'Manage Group Chat', module: 'Group Chat' },
   { id: 'notifications:manage', label: 'Manage Notifications', module: 'Notifications' },
+  { id: 'projects:view', label: 'View Projects', module: 'Projects' },
+  { id: 'projects:create', label: 'Create Projects', module: 'Projects' },
+  { id: 'projects:update', label: 'Update Projects', module: 'Projects' },
+  { id: 'projects:delete', label: 'Delete Projects', module: 'Projects' },
 ];
 
 export const ALL_PERMISSIONS: string[] = PERMISSION_CATALOG.map((p) => p.id);

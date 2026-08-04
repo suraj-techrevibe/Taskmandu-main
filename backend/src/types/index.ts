@@ -95,3 +95,9 @@ export const NOTE_CATEGORIES = [
   'Technical Docs',
 ] as const;
 export type NoteCategory = (typeof NOTE_CATEGORIES)[number];
+
+export const PROJECT_STATUSES = ['Planning', 'Active', 'Blocked', 'On Hold', 'Completed'] as const;
+export type ProjectStatus = (typeof PROJECT_STATUSES)[number];
+
+export const VARIABLE_TYPES = ['Environment', 'Server Creds', 'Database', 'Other'] as const;
+export type VariableType = (typeof VARIABLE_TYPES)[number];

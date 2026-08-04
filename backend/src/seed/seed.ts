@@ -16,6 +16,7 @@ import { JobApplication, UpcomingInterview } from '../features/recruitment/recru
 import { Notification } from '../features/notification/notification.model';
 import { Note } from '../features/note/note.model';
 import { ChatGroup, ChatMessage } from '../features/chat/chat.model';
+import { Project } from '../features/project/project.model';
 
 const DEMO_PASSWORD = 'Techmandu@123';
 
@@ -49,6 +50,7 @@ async function seed() {
     Note.deleteMany({}),
     ChatGroup.deleteMany({}),
     ChatMessage.deleteMany({}),
+    Project.deleteMany({}),
   ]);
   logger.info('Cleared existing collections');
 
@@ -81,6 +83,10 @@ async function seed() {
     'notes:manage',
     'chat:manage',
     'notifications:manage',
+    'projects:view',
+    'projects:create',
+    'projects:update',
+    'projects:delete',
   ];
 
   const EMPLOYEE_PERMISSIONS = [
@@ -97,6 +103,7 @@ async function seed() {
     'notes:view',
     'notes:manage',
     'chat:manage',
+    'projects:view',
   ];
 
   await Role.insertMany([
@@ -887,6 +894,201 @@ async function seed() {
     },
   ]);
   logger.info('✅ Seeded 6 chat messages');
+
+  // ---------- Projects ----------
+  await Project.insertMany([
+    {
+      name: 'Figma Design System',
+      description: 'Establish the core component UI kit, color guidelines, responsive layouts, and modern typography tokens.',
+      status: 'Active',
+      manager: 'David Vance',
+      startDate: dateStr(-64),
+      endDate: dateStr(27),
+      color: 'bg-indigo-500',
+      documents: [
+        {
+          name: 'Design_Guidelines_v2.pdf',
+          size: '4.8 MB',
+          uploadedBy: 'Elena Rodriguez',
+          uploadedAt: isoStr(-50, '11:00'),
+          description: 'Typography scales, palette tokens, and border radius rules.',
+        },
+        {
+          name: 'Figma_Sync_Tokens.json',
+          size: '124 KB',
+          uploadedBy: 'Alex Rivera',
+          uploadedAt: isoStr(-37, '14:30'),
+          description: 'Exported JSON variables for Vite build configurations.',
+        },
+      ],
+      sharedVariables: [
+        {
+          key: 'FIGMA_DEV_TOKEN',
+          value: 'fig_d843n7f198h3f9h8a1h37f918g3',
+          isSecret: true,
+          type: 'Environment',
+          description: 'Figma REST API connection credential.',
+          updatedBy: 'David Vance',
+          updatedAt: isoStr(-63, '09:00'),
+        },
+        {
+          key: 'THEME_COLOR_PRIMARY',
+          value: '#0EA5E9',
+          isSecret: false,
+          type: 'Other',
+          description: 'Primary Sky Tailwind theme color.',
+          updatedBy: 'Elena Rodriguez',
+          updatedAt: isoStr(-53, '10:00'),
+        },
+      ],
+      tasks: [
+        {
+          title: 'Review Brand Guide compliance',
+          description: 'Ensure color token mappings fully align with new corporate palette guidelines.',
+          assignedToId: idByKey.get('emp-101'),
+          assignedByName: 'Alex Rivera',
+          priority: 'High',
+          dueDate: dateStr(-15),
+          estimatedHours: 5,
+          status: 'In Progress',
+          attachments: [],
+          tags: ['Design', 'Review'],
+          comments: [],
+        },
+        {
+          title: 'Export Vector SVG assets',
+          description: 'Compile and optimize icons as standalone inline components.',
+          assignedToId: idByKey.get('emp-106'),
+          assignedByName: "Liam O'Connor",
+          priority: 'Low',
+          dueDate: dateStr(-10),
+          estimatedHours: 8,
+          status: 'Assigned',
+          attachments: [],
+          tags: ['Assets'],
+          comments: [],
+        },
+      ],
+    },
+    {
+      name: 'Keep React Framework',
+      description: 'Port older component assets into modern functional typescript modules with built-in Tailwind parameters.',
+      status: 'Active',
+      manager: 'Michael Chang',
+      startDate: dateStr(-86),
+      endDate: dateStr(42),
+      color: 'bg-emerald-500',
+      documents: [
+        {
+          name: 'Technical_Spec_v1.md',
+          size: '18 KB',
+          uploadedBy: 'Michael Chang',
+          uploadedAt: isoStr(-84, '08:30'),
+          description: 'Architectural specifications and framework dependencies.',
+        },
+      ],
+      sharedVariables: [
+        {
+          key: 'NPM_PUBLISH_SECRET',
+          value: 'npm_sh71f28b713bf7821cde098711efab72',
+          isSecret: true,
+          type: 'Server Creds',
+          description: 'Token to publish component library to company repository.',
+          updatedBy: 'Michael Chang',
+          updatedAt: isoStr(-85, '16:00'),
+        },
+        {
+          key: 'REPO_STAGING_URL',
+          value: 'https://staging.registry.company.com',
+          isSecret: false,
+          type: 'Database',
+          description: 'Internal docker registry mirror.',
+          updatedBy: 'Daniel Craig',
+          updatedAt: isoStr(-81, '09:44'),
+        },
+      ],
+      tasks: [
+        {
+          title: 'Implement dynamic portal tooltips',
+          description: 'Ensure tooltips render relative to overlay elements using popper calculations.',
+          assignedToId: idByKey.get('emp-101'),
+          assignedByName: 'Alex Rivera',
+          priority: 'Medium',
+          dueDate: dateStr(-20),
+          estimatedHours: 4,
+          status: 'In Progress',
+          attachments: [],
+          tags: ['React', 'Feature'],
+          comments: [
+            {
+              authorId: idByKey.get('emp-105'),
+              authorName: 'Michael Chang',
+              authorRole: 'Team Lead',
+              text: 'Ensure keyboard accessibility (ESC key to close) is supported.',
+            },
+          ],
+        },
+        {
+          title: 'Write Jest accessibility test specs',
+          description: 'Verify screen readers can register dropdown states dynamically.',
+          assignedToId: idByKey.get('emp-107'),
+          assignedByName: 'Sophia Martinez',
+          priority: 'High',
+          dueDate: dateStr(-17),
+          estimatedHours: 6,
+          status: 'Blocked',
+          attachments: [],
+          tags: ['QA', 'A11y'],
+          comments: [],
+        },
+      ],
+    },
+    {
+      name: 'Static Mania Assets',
+      description: 'Develop optimized static landing pages, high contrast layouts, and conversion templates.',
+      status: 'Completed',
+      manager: 'Sarah Jenkins',
+      startDate: dateStr(-184),
+      endDate: dateStr(-35),
+      color: 'bg-amber-500',
+      documents: [
+        {
+          name: 'SEO_Performance_Report.pdf',
+          size: '1.2 MB',
+          uploadedBy: "Liam O'Connor",
+          uploadedAt: isoStr(-36, '10:00'),
+          description: 'Lighthouse scoring audit showing 100/100 performance results.',
+        },
+      ],
+      sharedVariables: [
+        {
+          key: 'ANALYTICS_MEASUREMENT_ID',
+          value: 'G-7F918F9182',
+          isSecret: false,
+          type: 'Environment',
+          description: 'Google Analytics public verification tag.',
+          updatedBy: 'Sarah Jenkins',
+          updatedAt: isoStr(-175, '11:00'),
+        },
+      ],
+      tasks: [
+        {
+          title: 'Optimize hero images compression',
+          description: 'Convert raw splash screen photos into high fidelity WebP extensions.',
+          assignedToId: idByKey.get('emp-106'),
+          assignedByName: "Liam O'Connor",
+          priority: 'Low',
+          dueDate: dateStr(-40),
+          estimatedHours: 3,
+          status: 'Completed',
+          attachments: [],
+          tags: ['SEO', 'Media'],
+          comments: [],
+        },
+      ],
+    },
+  ]);
+  logger.info('✅ Seeded 3 projects');
 
   logger.info('🎉 Seeding complete!');
 }

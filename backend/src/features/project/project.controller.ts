@@ -1,0 +1,90 @@
+import type { Request, Response } from 'express';
+import { StatusCodes } from 'http-status-codes';
+import { ApiResponse } from '../../utils/ApiResponse';
+import { catchAsync } from '../../utils/catchAsync';
+import * as projectService from './project.service';
+
+export const createProject = catchAsync(async (req: Request, res: Response) => {
+  const project = await projectService.createProject(req.body);
+  res.status(StatusCodes.CREATED).json(new ApiResponse(StatusCodes.CREATED, 'Project created', project));
+});
+
+export const getProjects = catchAsync(async (req: Request, res: Response) => {
+  const options = projectService.buildListOptions(req.query);
+  const result = await projectService.listProjects(options);
+  res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Projects fetched', result.items, result));
+});
+
+export const getProject = catchAsync(async (req: Request, res: Response) => {
+  const project = await projectService.getProjectById(req.params.id);
+  res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Project fetched', project));
+});
+
+export const updateProject = catchAsync(async (req: Request, res: Response) => {
+  const project = await projectService.updateProject(req.params.id, req.body);
+  res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Project updated', project));
+});
+
+export const deleteProject = catchAsync(async (req: Request, res: Response) => {
+  await projectService.deleteProject(req.params.id);
+  res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Project deleted'));
+});
+
+export const addDocument = catchAsync(async (req: Request, res: Response) => {
+  const project = await projectService.addDocument(req.params.id, {
+    ...req.body,
+    uploadedAt: new Date().toISOString(),
+  });
+  res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Document added', project));
+});
+
+export const deleteDocument = catchAsync(async (req: Request, res: Response) => {
+  const project = await projectService.deleteDocument(req.params.id, req.params.subId);
+  res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Document removed', project));
+});
+
+export const addVariable = catchAsync(async (req: Request, res: Response) => {
+  const project = await projectService.addVariable(req.params.id, {
+    ...req.body,
+    updatedAt: new Date().toISOString(),
+  });
+  res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Variable added', project));
+});
+
+export const updateVariable = catchAsync(async (req: Request, res: Response) => {
+  const project = await projectService.updateVariable(req.params.id, req.params.subId, {
+    ...req.body,
+    updatedAt: new Date().toISOString(),
+  });
+  res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Variable updated', project));
+});
+
+export const deleteVariable = catchAsync(async (req: Request, res: Response) => {
+  const project = await projectService.deleteVariable(req.params.id, req.params.subId);
+  res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Variable removed', project));
+});
+
+export const addTask = catchAsync(async (req: Request, res: Response) => {
+  const project = await projectService.addTask(req.params.id, req.body);
+  res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Task added', project));
+});
+
+export const updateTask = catchAsync(async (req: Request, res: Response) => {
+  const project = await projectService.updateTask(req.params.id, req.params.subId, req.body);
+  res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Task updated', project));
+});
+
+export const deleteTask = catchAsync(async (req: Request, res: Response) => {
+  const project = await projectService.deleteTask(req.params.id, req.params.subId);
+  res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Task removed', project));
+});
+
+export const addComment = catchAsync(async (req: Request, res: Response) => {
+  const project = await projectService.addComment(
+    req.params.id,
+    req.params.subId,
+    req.body.text,
+    { id: req.user!.id, name: req.user!.name, role: req.user!.role },
+  );
+  res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Comment added', project));
+});
