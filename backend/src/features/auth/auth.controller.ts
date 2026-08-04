@@ -1,0 +1,107 @@
+import type { Request, Response } from 'express';
+import { StatusCodes } from 'http-status-codes';
+import { env } from '../../config/env';
+import { ApiResponse } from '../../utils/ApiResponse';
+import { ApiError } from '../../utils/ApiError';
+import { catchAsync } from '../../utils/catchAsync';
+import {
+  changeUserPassword,
+  getUserProfile,
+  listUsers,
+  loginUser,
+  logoutUser,
+  refreshTokens,
+  registerUser,
+  updateUser,
+  type TokenPair,
+} from './auth.service';
+import { CookieNames } from '../../constants/cookies';
+
+const REFRESH_COOKIE_OPTIONS = {
+  httpOnly: true,
+  secure: env.isProduction,
+  sameSite: 'lax' as const,
+  maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
+  path: '/api/v1/auth',
+};
+
+function setRefreshCookie(res: Response, token: string): void {
+  res.cookie(CookieNames.REFRESH_TOKEN, token, REFRESH_COOKIE_OPTIONS);
+}
+
+function clearRefreshCookie(res: Response): void {
+  res.clearCookie(CookieNames.REFRESH_TOKEN, { ...REFRESH_COOKIE_OPTIONS, maxAge: 0 });
+}
+
+export const register = catchAsync(async (req: Request, res: Response) => {
+  const { user, tokens } = await registerUser(req.body);
+  setRefreshCookie(res, tokens.refreshToken);
+  res
+    .status(StatusCodes.CREATED)
+    .json(new ApiResponse(StatusCodes.CREATED, 'Account created successfully', { user, tokens }));
+});
+
+export const login = catchAsync(async (req: Request, res: Response) => {
+  const { email, password } = req.body as { email: string; password: string };
+  const { user, tokens } = await loginUser(email, password);
+  setRefreshCookie(res, tokens.refreshToken);
+  res
+    .status(StatusCodes.OK)
+    .json(new ApiResponse(StatusCodes.OK, 'Login successful', { user, tokens }));
+});
+
+export const refresh = catchAsync(async (req: Request, res: Response) => {
+  const bodyToken = (req.body as { refreshToken?: string }).refreshToken;
+  const cookieToken = (req.cookies as Record<string, string | undefined>)[CookieNames.REFRESH_TOKEN];
+  const refreshToken = bodyToken ?? cookieToken;
+
+  if (!refreshToken) {
+    throw ApiError.unauthorized('Refresh token missing');
+  }
+
+  const { user, tokens } = await refreshTokens(refreshToken);
+  setRefreshCookie(res, tokens.refreshToken);
+  res
+    .status(StatusCodes.OK)
+    .json(new ApiResponse(StatusCodes.OK, 'Tokens refreshed', { user, tokens }));
+});
+
+export const logout = catchAsync(async (req: Request, res: Response) => {
+  if (req.user?.id) {
+    await logoutUser(req.user.id);
+  }
+  clearRefreshCookie(res);
+  res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Logged out successfully'));
+});
+
+export const me = catchAsync(async (req: Request, res: Response) => {
+  const user = await getUserProfile(req.user!.id);
+  if (!user) {
+    throw ApiError.notFound('User not found');
+  }
+  res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Profile fetched', user));
+});
+
+export const changePassword = catchAsync(async (req: Request, res: Response) => {
+  const { currentPassword, newPassword } = req.body as {
+    currentPassword: string;
+    newPassword: string;
+  };
+  await changeUserPassword(req.user!.id, currentPassword, newPassword);
+  clearRefreshCookie(res);
+  res
+    .status(StatusCodes.OK)
+    .json(new ApiResponse(StatusCodes.OK, 'Password changed successfully. Please log in again.'));
+});
+
+export const getUsers = catchAsync(async (_req: Request, res: Response) => {
+  const users = await listUsers();
+  res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Users fetched successfully', { users }));
+});
+
+export const patchUser = catchAsync(async (req: Request, res: Response) => {
+  const user = await updateUser(req.params.id, req.body);
+  res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'User updated successfully', { user }));
+});
+
+export const tokensResponse = (tokens: TokenPair): TokenPair => tokens;

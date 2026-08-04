@@ -1,0 +1,87 @@
+import { apiGet, apiPost, unwrapItems } from './http';
+import type { Attendance } from '../types';
+
+export interface GpsInput {
+  lat: number;
+  lng: number;
+  address: string;
+}
+
+export interface CheckInInput {
+  notes?: string;
+  photo?: string;
+  gps?: GpsInput;
+}
+
+export interface CheckOutInput {
+  notes?: string;
+  gps?: GpsInput;
+}
+
+export interface AttendanceDoc {
+  _id: string;
+  employeeId: string;
+  checkInTime: string;
+  checkInGps?: GpsInput | null;
+  checkInPhoto?: string | null;
+  checkInNotes?: string | null;
+  checkOutTime?: string | null;
+  checkOutGps?: GpsInput | null;
+  checkOutNotes?: string | null;
+  date: string;
+  status: Attendance['status'];
+  workingHours?: number;
+}
+
+function mapAttendance(doc: AttendanceDoc): Attendance {
+  return {
+    id: doc._id,
+    employeeId: doc.employeeId,
+    checkInTime: doc.checkInTime,
+    checkInGps: doc.checkInGps ?? undefined,
+    checkInPhoto: doc.checkInPhoto ?? undefined,
+    checkInNotes: doc.checkInNotes ?? undefined,
+    checkOutTime: doc.checkOutTime ?? undefined,
+    checkOutGps: doc.checkOutGps ?? undefined,
+    checkOutNotes: doc.checkOutNotes ?? undefined,
+    date: doc.date,
+    status: doc.status,
+    workingHours: doc.workingHours,
+  };
+}
+
+export async function checkIn(input: CheckInInput): Promise<Attendance> {
+  const res = await apiPost<AttendanceDoc>('/attendance/check-in', input);
+  return mapAttendance(res);
+}
+
+export async function checkOut(input: CheckOutInput): Promise<Attendance> {
+  const res = await apiPost<AttendanceDoc>('/attendance/check-out', input);
+  return mapAttendance(res);
+}
+
+export async function getMyAttendance(
+  params: { from?: string; to?: string; limit?: number } = {},
+): Promise<Attendance[]> {
+  const query = new URLSearchParams();
+  query.set('limit', String(params.limit ?? 30));
+  if (params.from) query.set('from', params.from);
+  if (params.to) query.set('to', params.to);
+  const res = await apiGet<AttendanceDoc[]>(`/attendance/my?${query.toString()}`);
+  return res.map(mapAttendance);
+}
+
+export async function listAttendances(
+  params: { limit?: number; date?: string; from?: string; to?: string; status?: string } = {},
+): Promise<Attendance[]> {
+  const query = new URLSearchParams();
+  query.set('limit', String(params.limit ?? 100));
+  query.set('sortBy', 'date');
+  query.set('sortOrder', 'desc');
+  if (params.date) query.set('date', params.date);
+  if (params.from) query.set('from', params.from);
+  if (params.to) query.set('to', params.to);
+  if (params.status) query.set('status', params.status);
+  const res = await apiGet<{ items: AttendanceDoc[] }>(`/attendance?${query.toString()}`);
+  return unwrapItems(res).map(mapAttendance);
+}
