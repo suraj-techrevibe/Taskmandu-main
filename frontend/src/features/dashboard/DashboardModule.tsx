@@ -55,18 +55,23 @@ export default function DashboardModule({
   onCheckOut
 }: DashboardModuleProps) {
   const [selectedTimeFilter, setSelectedTimeFilter] = useState<'1d' | '7d' | '1m' | '1y' | 'All'>('7d');
-  const [selectedDate, setSelectedDate] = useState('2026-07-08'); // Center on Wednesday July 8th, 2026 (the standard pre-seeded date)
   const [isAddNewOpen, setIsAddNewOpen] = useState(false);
   const [activePerformerId, setActivePerformerId] = useState<string | null>(null);
   const [performerActionMessage, setPerformerActionMessage] = useState<string | null>(null);
+
+  // Real "today" (UTC, matching the seeded demo dataset)
+  const realToday = new Date();
+  const today = realToday.toISOString().slice(0, 10);
+  const [selectedDate, setSelectedDate] = useState(today);
 
   // Quick Attendance states and handlers
   const [quickNotes, setQuickNotes] = useState('');
   const [quickLocation, setQuickLocation] = useState<'hq' | 'remote'>('hq');
 
-  // Find user's today log (simulated to be 2026-07-08 for 'emp-101')
+  // Find the current user's employee record + today's log from real data
+  const myEmployee = employees.find((e) => `${e.firstName} ${e.lastName}` === currentUserName);
   const myTodayLog = attendances.find(
-    (att) => att.employeeId === 'emp-101' && att.date === '2026-07-08'
+    (att) => att.employeeId === myEmployee?.id && att.date === today
   );
 
   const handleQuickCheckIn = () => {
@@ -98,25 +103,27 @@ export default function DashboardModule({
   const activeStaffCount = employees.filter(e => e.status === 'Active').length;
   
   // Calculate stats based on actual data
-  const todayAttendances = attendances.filter(a => a.date === '2026-07-08');
+  const todayAttendances = attendances.filter(a => a.date === today);
   const presentCount = todayAttendances.filter(a => ['Present', 'Late', 'Half Day'].includes(a.status)).length;
+  const onLeaveCount = todayAttendances.filter(a => a.status === 'Leave').length;
   
-  // Roster stats for July 8
+  // Roster stats for today
   const rosteredEmployeeIds = rosters
-    .filter(r => r.date === '2026-07-08')
+    .filter(r => r.date === today)
     .reduce((acc, r) => [...acc, ...r.employeeIds], [] as string[]);
   const uniqueRosteredCount = Array.from(new Set(rosteredEmployeeIds)).length;
 
-  const displayAttendance = presentCount > 0 ? presentCount : 8;
-  const displayAbsent = Math.max(0, uniqueRosteredCount > 0 ? Math.max(0, uniqueRosteredCount - presentCount) : 2);
-  const displayLeaveApply = leaveRequests.filter(l => l.status === 'Pending').length || 3;
+  const displayAttendance = presentCount;
+  const displayAbsent = Math.max(0, uniqueRosteredCount - presentCount);
+  const displayLeaveApply = leaveRequests.filter(l => l.status === 'Pending').length;
 
   // We map performers dynamically from our actual employees state for high usability
-  // Fallback to presets if we have fewer employees than needed
   const performerEmployees = employees.slice(0, 6);
   const PERFORMERS = performerEmployees.map((emp, idx) => {
     const initials = `${emp.firstName[0]}${emp.lastName[0]}`;
-    const score = 100 - (idx * 3); // realistic dynamic metric
+    const assignedTasks = tasks.filter(t => t.assignedToId === emp.id);
+    const completedTasks = assignedTasks.filter(t => t.status === 'Completed').length;
+    const score = assignedTasks.length > 0 ? Math.round((completedTasks / assignedTasks.length) * 100) : 0;
     const colors = [
       'bg-teal-50 text-teal-750 text-teal-800',
       'bg-indigo-50 text-indigo-750 text-indigo-800',
@@ -136,168 +143,47 @@ export default function DashboardModule({
     };
   });
 
-  // Calendar dates mapping matching actual days around Wednesday July 8th, 2026
-  const WEEK_DAYS = [
-    { day: 'Mon', num: '06', dateStr: '2026-07-06' },
-    { day: 'Tue', num: '07', dateStr: '2026-07-07' },
-    { day: 'Wed', num: '08', dateStr: '2026-07-08' },
-    { day: 'Thu', num: '09', dateStr: '2026-07-09' },
-    { day: 'Fri', num: '10', dateStr: '2026-07-10' },
-    { day: 'Sat', num: '11', dateStr: '2026-07-11' },
-    { day: 'Sun', num: '12', dateStr: '2026-07-12' },
-  ];
+  // Real calendar week (Mon-Sun) containing today
+  const dayOfWeek = (realToday.getDay() + 6) % 7;
+  const monday = new Date(realToday);
+  monday.setDate(realToday.getDate() - dayOfWeek);
+  const WEEK_DAYS = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(monday);
+    d.setDate(monday.getDate() + i);
+    const iso = d.toISOString().slice(0, 10);
+    return {
+      day: d.toLocaleDateString('en-US', { weekday: 'short' }).slice(0, 3),
+      num: String(d.getDate()).padStart(2, '0'),
+      dateStr: iso
+    };
+  });
+  const sunday = new Date(monday);
+  sunday.setDate(monday.getDate() + 6);
+  const weekPeriodLabel = `${monday.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} - ${sunday.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}`;
+  const monthLabel = monday.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
 
   // Dynamically query rosters for selectedDate
   const dayRosters = rosters.filter(r => r.date === selectedDate);
 
-  // Chart configs based on time filters
-  const getChartConfig = (filter: '1d' | '7d' | '1m' | '1y' | 'All') => {
-    switch (filter) {
-      case '1d':
-        return {
-          title: "Today's Recruitment Sourcing",
-          period: "Hourly Updates - July 8, 2026",
-          steadyText: "Live Funnel Activity",
-          pathArea: "M 80,140 C 140,135 180,95 220,115 C 260,125 300,85 340,70 C 380,65 410,135 460,105 C 510,85 540,95 580,95 L 580,160 L 80,160 Z",
-          pathLine: "M 80,140 C 140,135 180,95 220,115 C 260,125 300,85 340,70 C 380,65 410,135 460,105 C 510,85 540,95 580,95",
-          points: [
-            { cx: 80, cy: 140, label: "09:00 AM" },
-            { cx: 220, cy: 115, label: "12:00 PM" },
-            { cx: 340, cy: 70, label: "03:00 PM" },
-            { cx: 460, cy: 105, label: "06:00 PM" },
-          ],
-          tooltipX: 345,
-          tooltipY: 55,
-          tooltipTitle: "Sourcing Activity Today",
-          tooltipLines: [
-            "04 Candidates Sourced",
-            "02 Screenings Conducted",
-            "01 Manager Interview Scheduled"
-          ],
-          xAxisStart: "09:00 AM",
-          xAxisEnd: "06:00 PM",
-          guideText1: "15 Sourced",
-          guideText2: "10 Sourced",
-          guideText3: "5 Sourced",
-          guideText4: "0 Sourced"
-        };
-      case '1m':
-        return {
-          title: "Monthly Application Flow",
-          period: "July 01 - July 31, 2026",
-          steadyText: "High Candidate Interest",
-          pathArea: "M 80,110 C 140,90 180,60 220,80 C 260,95 300,50 340,45 C 380,40 410,100 460,70 C 510,50 540,65 580,65 L 580,160 L 80,160 Z",
-          pathLine: "M 80,110 C 140,90 180,60 220,80 C 260,95 300,50 340,45 C 380,40 410,100 460,70 C 510,50 540,65 580,65",
-          points: [
-            { cx: 80, cy: 110, label: "Week 1" },
-            { cx: 220, cy: 80, label: "Week 2" },
-            { cx: 340, cy: 45, label: "Week 3" },
-            { cx: 460, cy: 70, label: "Week 4" },
-          ],
-          tooltipX: 345,
-          tooltipY: 35,
-          tooltipTitle: "Week 3 Performance",
-          tooltipLines: [
-            "42 Referrals & Direct Apps",
-            "18 LinkedIn Candidates",
-            "05 Agency Submissions"
-          ],
-          xAxisStart: "Week 1",
-          xAxisEnd: "Week 4",
-          guideText1: "60 Candidates",
-          guideText2: "40 Candidates",
-          guideText3: "20 Candidates",
-          guideText4: "0 Candidates"
-        };
-      case '1y':
-        return {
-          title: "Annual Sourcing Metrics",
-          period: "Fiscal Year 2026 Overview",
-          steadyText: "Year-on-Year Growth",
-          pathArea: "M 80,150 C 140,120 180,100 220,90 C 260,80 300,40 340,35 C 380,30 410,80 460,60 C 510,40 540,50 580,50 L 580,160 L 80,160 Z",
-          pathLine: "M 80,150 C 140,120 180,100 220,90 C 260,80 300,40 340,35 C 380,30 410,80 460,60 C 510,40 540,50 580,50",
-          points: [
-            { cx: 80, cy: 150, label: "Q1" },
-            { cx: 220, cy: 90, label: "Q2" },
-            { cx: 340, cy: 35, label: "Q3" },
-            { cx: 460, cy: 60, label: "Q4" },
-          ],
-          tooltipX: 345,
-          tooltipY: 25,
-          tooltipTitle: "Q3 2026 Talent Metrics",
-          tooltipLines: [
-            "125 Engineering Hires",
-            "45 Marketing Associates",
-            "18 Corporate Leaders"
-          ],
-          xAxisStart: "Q1 2026",
-          xAxisEnd: "Q4 2026",
-          guideText1: "200 Hires",
-          guideText2: "150 Hires",
-          guideText3: "100 Hires",
-          guideText4: "50 Hires"
-        };
-      case 'All':
-        return {
-          title: "All-Time Candidate Onboarding",
-          period: "Enterprise Launch - Present (2026)",
-          steadyText: "Global Talent Pool",
-          pathArea: "M 80,120 C 140,100 180,70 220,60 C 260,50 300,30 340,25 C 380,20 410,60 460,50 C 510,35 540,40 580,40 L 580,160 L 80,160 Z",
-          pathLine: "M 80,120 C 140,100 180,70 220,60 C 260,50 300,30 340,25 C 380,20 410,60 460,50 C 510,35 540,40 580,40",
-          points: [
-            { cx: 80, cy: 120, label: "2023" },
-            { cx: 220, cy: 60, label: "2024" },
-            { cx: 340, cy: 25, label: "2025" },
-            { cx: 460, cy: 50, label: "2026" },
-          ],
-          tooltipX: 345,
-          tooltipY: 20,
-          tooltipTitle: "Cumulative Records",
-          tooltipLines: [
-            "1,245 Corporate Hires",
-            "342 Freelance Contracts",
-            "18 Regional Office Hubs"
-          ],
-          xAxisStart: "Inception",
-          xAxisEnd: "Today (2026)",
-          guideText1: "1,500 Hires",
-          guideText2: "1,000 Hires",
-          guideText3: "500 Hires",
-          guideText4: "0 Hires"
-        };
-      case '7d':
-      default:
-        return {
-          title: "Top Hiring Sources",
-          period: "Aug 01, 2024 - Aug 31, 2024",
-          steadyText: "Steady Stream",
-          pathArea: "M 80,130 C 140,110 180,75 220,105 C 260,115 300,70 340,65 C 380,60 410,120 460,90 C 510,65 540,80 580,80 L 580,160 L 80,160 Z",
-          pathLine: "M 80,130 C 140,110 180,75 220,105 C 260,115 300,70 340,65 C 380,60 410,120 460,90 C 510,65 540,80 580,80",
-          points: [
-            { cx: 80, cy: 130, label: "Aug 01" },
-            { cx: 220, cy: 105, label: "Aug 10" },
-            { cx: 340, cy: 65, label: "Aug 20" },
-            { cx: 460, cy: 90, label: "Aug 31" },
-          ],
-          tooltipX: 345,
-          tooltipY: 50,
-          tooltipTitle: "Aug 20 Sourcing Cycle",
-          tooltipLines: [
-            "10 Ui/Ux Designers",
-            "08 Product Designers",
-            "02 New Interns"
-          ],
-          xAxisStart: "Aug 01, 2024",
-          xAxisEnd: "Aug 31, 2024",
-          guideText1: "$25K Sourced",
-          guideText2: "$20K Sourced",
-          guideText3: "$15K Sourced",
-          guideText4: "$10K Sourced"
-        };
-    }
+  // Real recruitment pipeline for the selected period filter
+  const PERIOD_LABELS: Record<string, string> = {
+    '1d': 'Today',
+    '7d': 'Last 7 days',
+    '1m': 'Last 30 days',
+    '1y': 'Last 12 months',
+    'All': 'All time'
   };
-
-  const activeChart = getChartConfig(selectedTimeFilter);
+  const PERIOD_DAYS: Record<string, number> = { '1d': 1, '7d': 7, '1m': 30, '1y': 365, 'All': Infinity };
+  const periodDays = PERIOD_DAYS[selectedTimeFilter];
+  const periodMs = periodDays * 86400000;
+  const periodApps = jobApplications.filter(a => periodDays === Infinity || (Date.now() - new Date(a.appliedDate).getTime()) < periodMs);
+  const PIPELINE_STAGES = ['Applied', 'Screening', 'Technical Round', 'Manager Round', 'HR Round', 'Offer Extended', 'Hired', 'Rejected'];
+  const stageCounts = PIPELINE_STAGES.map(stage => ({
+    stage,
+    count: periodApps.filter(a => a.stage === stage).length
+  }));
+  const maxStageCount = Math.max(1, ...stageCounts.map(s => s.count));
+  const periodLabel = PERIOD_LABELS[selectedTimeFilter];
 
   const handleActionClick = (performerName: string, actionType: string, tabId: string) => {
     setActivePerformerId(null);
@@ -336,7 +222,7 @@ export default function DashboardModule({
         <div className="flex items-center gap-2.5 relative">
           <div className="bg-white border border-slate-150 px-3.5 py-2 rounded-xl flex items-center gap-2 shadow-xs">
             <CalendarIcon className="w-4 h-4 text-slate-400" />
-            <span className="text-xs font-bold text-slate-650 text-slate-600">July 6 - July 12, 2026</span>
+            <span className="text-xs font-bold text-slate-650 text-slate-600">{weekPeriodLabel}</span>
           </div>
 
           <div className="relative">
@@ -479,90 +365,40 @@ export default function DashboardModule({
         {/* Left Column: Line Chart and Top Performers (Col Span 2) */}
         <div className="lg:col-span-2 space-y-6">
           
-          {/* Top Hiring Sources Curve Graph Card */}
+          {/* Recruitment Pipeline Card - real data by stage */}
           <div className="bg-white border border-slate-100 rounded-2xl p-6 shadow-xs relative overflow-hidden">
             <div className="flex items-center justify-between mb-4">
               <div>
-                <h3 className="text-sm font-black text-slate-900 uppercase tracking-tight">{activeChart.title}</h3>
-                <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest mt-0.5">{activeChart.period}</p>
+                <h3 className="text-sm font-black text-slate-900 uppercase tracking-tight">Recruitment Pipeline</h3>
+                <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest mt-0.5">
+                  {periodLabel} &bull; {periodApps.length} applications
+                </p>
               </div>
               <div className="flex items-center gap-1 text-[11px] font-extrabold text-teal-600 bg-teal-50 px-2 py-1 rounded-md">
                 <TrendingUp className="w-3 h-3" />
-                <span>{activeChart.steadyText}</span>
+                <span>{periodApps.filter(a => a.stage === 'Hired').length} Hired</span>
               </div>
             </div>
 
-            {/* Premium Aesthetic Recharts Replacement SVG with custom curve, gradient fills, and tooltips */}
-            <div className="relative pt-4">
-              <svg viewBox="0 0 600 200" className="w-full h-52 overflow-visible">
-                <defs>
-                  <linearGradient id="chartTealGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#0D9488" stopOpacity="0.12" />
-                    <stop offset="100%" stopColor="#0D9488" stopOpacity="0" />
-                  </linearGradient>
-                </defs>
-
-                {/* Vertical dotted grid lines matching mockup */}
-                <line x1="80" y1="10" x2="80" y2="160" stroke="#E2E8F0" strokeWidth="1" strokeDasharray="4 4" />
-                <line x1="180" y1="10" x2="180" y2="160" stroke="#E2E8F0" strokeWidth="1" strokeDasharray="4 4" />
-                <line x1="280" y1="10" x2="280" y2="160" stroke="#E2E8F0" strokeWidth="1" strokeDasharray="4 4" />
-                <line x1="380" y1="10" x2="380" y2="160" stroke="#E2E8F0" strokeWidth="1" strokeDasharray="4 4" />
-                <line x1="480" y1="10" x2="480" y2="160" stroke="#E2E8F0" strokeWidth="1" strokeDasharray="4 4" />
-
-                {/* Horizontal guide values */}
-                <text x="10" y="24" className="text-[9px] font-black fill-slate-400">{activeChart.guideText1}</text>
-                <text x="10" y="70" className="text-[9px] font-black fill-slate-400">{activeChart.guideText2}</text>
-                <text x="10" y="115" className="text-[9px] font-black fill-slate-400">{activeChart.guideText3}</text>
-                <text x="10" y="160" className="text-[9px] font-black fill-slate-400">{activeChart.guideText4}</text>
-
-                {/* Smooth Area Path under curve */}
-                <path
-                  d={`${activeChart.pathArea}`}
-                  fill="url(#chartTealGrad)"
-                  className="transition-all duration-500"
-                />
-
-                {/* Soft teal line curve exactly matching design */}
-                <path
-                  d={`${activeChart.pathLine}`}
-                  fill="none"
-                  stroke="#0D9488"
-                  strokeWidth="3"
-                  strokeLinecap="round"
-                  className="transition-all duration-500"
-                />
-
-                {/* Points on lines */}
-                {activeChart.points.map((p, idx) => (
-                  <g key={idx}>
-                    <circle 
-                      cx={p.cx} 
-                      cy={p.cy} 
-                      r="4.5" 
-                      fill="#0D9488" 
-                      stroke="#ffffff" 
-                      strokeWidth="2" 
-                      className="transition-all duration-500"
-                    />
-                    <text x={p.cx} y="180" textAnchor="middle" className="text-[9px] font-black fill-slate-400">{p.label}</text>
-                  </g>
-                ))}
-
-                {/* Dynamic floating tooltip exactly matching the visual mockup style */}
-                <g transform={`translate(${activeChart.tooltipX}, ${activeChart.tooltipY})`} className="transition-all duration-550">
-                  {/* Tooltip Card background */}
-                  <rect width="135" height="70" rx="10" fill="#ffffff" stroke="#E2E8F0" strokeWidth="1" className="shadow-lg" />
-                  
-                  {/* Content inside tooltip */}
-                  <text x="12" y="18" className="text-[9px] font-black fill-slate-450 fill-slate-400 uppercase tracking-wider">{activeChart.tooltipTitle}</text>
-                  {activeChart.tooltipLines.map((line, lIdx) => (
-                    <text key={lIdx} x="12" y={32 + (lIdx * 12)} className={`text-[10px] ${lIdx === 0 ? 'font-black fill-slate-800' : 'font-semibold fill-slate-600'}`}>{line}</text>
-                  ))}
-                </g>
-
-                {/* Highlight vertical guide at tooltip marker */}
-                <line x1="340" y1="10" x2="340" y2="160" stroke="#0D9488" strokeWidth="1.5" strokeDasharray="3 3" />
-              </svg>
+            {/* Real stage-wise breakdown bars */}
+            <div className="space-y-3 pt-2">
+              {stageCounts.map(({ stage, count }) => {
+                const pct = Math.round((count / maxStageCount) * 100);
+                return (
+                  <div key={stage} className="flex items-center gap-3">
+                    <span className="text-[10px] font-black text-slate-500 uppercase tracking-wider w-28 shrink-0">{stage}</span>
+                    <div className="flex-1 h-3 bg-slate-100 rounded-full overflow-hidden">
+                      <div
+                        className={`h-full rounded-full transition-all duration-500 ${
+                          stage === 'Hired' ? 'bg-teal-700' : stage === 'Rejected' ? 'bg-rose-400' : 'bg-teal-500/80'
+                        }`}
+                        style={{ width: `${count > 0 ? Math.max(pct, 6) : 0}%` }}
+                      />
+                    </div>
+                    <span className="text-[11px] font-black text-slate-700 w-8 text-right">{count}</span>
+                  </div>
+                );
+              })}
             </div>
           </div>
 
@@ -571,7 +407,7 @@ export default function DashboardModule({
             <div className="flex items-center justify-between mb-5">
               <div>
                 <h3 className="text-sm font-black text-slate-900 uppercase tracking-tight">Top Performers</h3>
-                <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest mt-0.5">Workforce Quality & Contribution Index</p>
+                <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest mt-0.5">Task delivery completion per employee</p>
               </div>
               
               {/* Time pill selector filters */}
@@ -603,7 +439,7 @@ export default function DashboardModule({
                     <div className="text-left">
                       <div className="flex items-center gap-1.5">
                         <p className="text-xs font-extrabold text-slate-900 leading-none">{perf.name}</p>
-                        <span className="text-[9px] font-black text-teal-600 bg-teal-50 px-1.5 py-0.2 rounded">Score {perf.score}%</span>
+                        <span className="text-[9px] font-black text-teal-600 bg-teal-50 px-1.5 py-0.2 rounded">{perf.score}% completion</span>
                       </div>
                       <p className="text-[10px] text-slate-400 font-semibold mt-1">{perf.designation} &bull; {perf.email}</p>
                     </div>
@@ -789,7 +625,7 @@ export default function DashboardModule({
           {/* Mini Calendar Widget */}
           <div className="bg-white border border-slate-100 rounded-2xl p-5 shadow-xs">
             <div className="flex items-center justify-between mb-4">
-              <span className="text-xs font-black text-slate-900 uppercase tracking-tight">July 2026</span>
+              <span className="text-xs font-black text-slate-900 uppercase tracking-tight">{monthLabel}</span>
               <div className="flex items-center gap-1">
                 <button className="p-1 hover:bg-slate-100 rounded-lg text-slate-400 hover:text-slate-800 transition">
                   <ChevronLeft className="w-4 h-4" />
@@ -829,7 +665,7 @@ export default function DashboardModule({
             
             <div className="flex items-center justify-between">
               <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest block">
-                {selectedDate === '2026-07-08' ? 'Schedules (Today)' : `Schedules (${selectedDate})`}
+                {selectedDate === today ? 'Schedules (Today)' : `Schedules (${selectedDate})`}
               </span>
               <span className="text-[10px] font-extrabold text-teal-600 bg-teal-50 px-2 py-0.5 rounded">
                 {dayRosters.length} Shifts

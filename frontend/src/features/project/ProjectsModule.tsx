@@ -1218,8 +1218,8 @@ export default function ProjectsModule({
                     ))}
 
                     {activeProject.documents.length === 0 && (
-                      <div className="p-8 text-center border border-dashed border-slate-200 rounded-xl text-slate-400 text-xs font-semibold">
-                        No documents have been uploaded to this project yet. Use the upload button above to add specs.
+                      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 p-4 border border-dashed border-slate-200 rounded-xl">
+                        <p className="text-slate-400 text-xs font-semibold">No documents have been uploaded to this project yet.</p>
                       </div>
                     )}
                   </div>
@@ -1333,8 +1333,8 @@ export default function ProjectsModule({
                     })}
 
                     {activeProject.sharedVariables.length === 0 && (
-                      <div className="p-8 text-center border border-dashed border-slate-200 rounded-xl text-slate-400 text-xs font-semibold">
-                        No environment credentials or keys are registered under this project.
+                      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 p-4 border border-dashed border-slate-200 rounded-xl">
+                        <p className="text-slate-400 text-xs font-semibold">No environment credentials or keys are registered under this project.</p>
                       </div>
                     )}
                   </div>
@@ -1463,8 +1463,8 @@ export default function ProjectsModule({
                     })}
 
                     {activeProject.tasks.length === 0 && (
-                      <div className="col-span-2 p-8 text-center border border-dashed border-slate-200 rounded-xl text-slate-400 text-xs font-semibold">
-                        No tasks are scoped specifically to this project yet. Click Create Task above to assign work.
+                      <div className="col-span-2 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 p-4 border border-dashed border-slate-200 rounded-xl">
+                        <p className="text-slate-400 text-xs font-semibold">No tasks are scoped specifically to this project yet.</p>
                       </div>
                     )}
                   </div>

@@ -1,0 +1,27 @@
+export interface AppRouteInfo {
+  id: string;
+  path: string;
+  label: string;
+  permissions: string[];
+}
+
+export const APP_ROUTES: AppRouteInfo[] = [
+  { id: 'dashboard', path: '/dashboard', label: 'Dashboard', permissions: ['dashboard:view'] },
+  { id: 'projects', path: '/projects', label: 'Projects', permissions: ['tasks:view'] },
+  { id: 'notes', path: '/notes', label: 'Notes', permissions: ['notes:view'] },
+  { id: 'chat', path: '/chat', label: 'Group Chat', permissions: ['chat:manage'] },
+  { id: 'reports', path: '/reports', label: 'Reports', permissions: ['reports:view'] },
+  { id: 'roster', path: '/roster', label: 'Employee Roster', permissions: ['rosters:view'] },
+  { id: 'attendance', path: '/attendance', label: 'Attendance Check-In', permissions: ['attendance:view'] },
+  { id: 'leave', path: '/leave', label: 'Leave Management', permissions: ['leaves:view'] },
+  { id: 'onboarding', path: '/onboarding', label: 'Employee Onboarding', permissions: ['onboarding:manage'] },
+  { id: 'offboarding', path: '/offboarding', label: 'Exit / Offboarding', permissions: ['offboarding:view'] },
+  { id: 'recruitment', path: '/recruitment', label: 'Recruitment & Job Apps', permissions: ['recruitment:view'] },
+  { id: 'team', path: '/users', label: 'User Management', permissions: ['users:view'] },
+  { id: 'roles', path: '/roles', label: 'Roles & Permissions', permissions: ['roles:view'] },
+  { id: 'permissions', path: '/permissions', label: 'Permission Catalog', permissions: ['roles:view'] },
+];
+
+export const routeByTab: Record<string, AppRouteInfo> = Object.fromEntries(
+  APP_ROUTES.map((r) => [r.id, r]),
+);

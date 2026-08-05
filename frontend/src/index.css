@@ -25,6 +25,11 @@
   --color-slate-800: #1E293B;
   --color-slate-900: #0F172A;
 
+  /* Green (Teal) ramp — defines the app's green accent used by action buttons */
+  --color-teal-150: #B3F0E0;
+  --color-teal-750: #0F7A68;
+  --color-teal-850: #0E5B4C;
+
   /* Remap Indigo to the Accent Blue to support standard template button highlighting */
   --color-indigo-50: #ECFDF5; /* Match badge success/light accents */
   --color-indigo-100: #EFF6FF;

@@ -15,7 +15,8 @@ import {
   FileText,
   AlertCircle,
   ShieldCheck,
-  Zap
+  Zap,
+  ArrowLeft
 } from 'lucide-react';
 import { Employee, Role } from '../../types';
 import * as chatApi from '../../services/chat';
@@ -411,10 +412,10 @@ export default function ChatModule({ employees, currentRole, currentUserId, curr
   };
 
   return (
-    <div className="bg-white border border-slate-100 rounded-2xl shadow-xs min-h-[580px] flex flex-col lg:flex-row overflow-hidden text-slate-800 animate-fadeIn">
+    <div className="bg-white border border-slate-100 rounded-2xl shadow-xs h-[70vh] lg:h-[calc(100vh-10rem)] min-h-[540px] flex flex-col lg:flex-row overflow-hidden text-slate-800 animate-fadeIn">
       
       {/* LEFT COLUMN: Channels / Group chats list */}
-      <div className="w-full lg:w-72 border-r border-slate-100/90 bg-slate-50/50 flex flex-col h-[580px]">
+      <div className={`${activeGroupId ? 'hidden lg:flex' : 'flex'} w-full lg:w-72 h-full border-r border-slate-100/90 bg-slate-50/50 flex-col shrink-0`}>
         
         {/* Header with Invite/Create Operations */}
         <div className="p-4 border-b border-slate-100 flex items-center justify-between">
@@ -495,13 +496,20 @@ export default function ChatModule({ employees, currentRole, currentUserId, curr
       </div>
 
       {/* RIGHT COLUMN: Active Chat Panel */}
-      <div className="flex-1 flex flex-col h-[580px] bg-white">
+      <div className={`${activeGroupId ? 'flex' : 'hidden lg:flex'} flex-1 flex-col h-full bg-white min-h-0`}>
         {activeGroup ? (
           <div className="flex-1 flex flex-col min-h-0 text-left">
             
             {/* 1. Header showing details & Invites */}
             <div className="p-4 border-b border-slate-100 bg-slate-50/20 flex items-center justify-between gap-4 shrink-0">
               <div className="flex items-center gap-2 min-w-0">
+                <button
+                  onClick={() => setActiveGroupId('')}
+                  className="lg:hidden p-1.5 -ml-1 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition cursor-pointer shrink-0"
+                  title="Back to channels"
+                >
+                  <ArrowLeft className="w-4 h-4" />
+                </button>
                 <span className="text-xl text-slate-400 shrink-0">#</span>
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
