@@ -65,7 +65,7 @@ const NAV_GROUPS: {
     items: [
       { id: 'team', label: 'User Management', icon: <UserCog className="w-4 h-4" />, permissions: ['users:view'] },
       { id: 'roles', label: 'Roles & Permissions', icon: <ShieldCheck className="w-4 h-4" />, permissions: ['roles:view'] },
-      { id: 'permissions', label: 'Permissions', icon: <Shield className="w-4 h-4" />, permissions: ['roles:view'] },
+      { id: 'permissions', label: 'Permission Catalog', icon: <Shield className="w-4 h-4" />, permissions: ['roles:view'] },
     ],
   },
 ];
