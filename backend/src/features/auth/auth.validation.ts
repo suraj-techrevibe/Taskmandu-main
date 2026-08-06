@@ -78,6 +78,33 @@ export const changePasswordSchema = {
   headers: commonHeadersSchema,
 };
 
+export const forgotPasswordSchema = {
+  body: z.object({
+    email: z
+      .string({ required_error: 'Email is required' })
+      .trim()
+      .email('A valid email is required'),
+  }),
+  query: z.object({}),
+  params: z.object({}),
+  headers: commonHeadersSchema,
+};
+
+export const resetPasswordSchema = {
+  body: z.object({
+    token: z.string({ required_error: 'Reset token is required' }).min(1, 'Reset token is required'),
+    newPassword: z
+      .string({ required_error: 'New password is required' })
+      .min(8, 'New password must be at least 8 characters')
+      .max(72)
+      .regex(/[A-Z]/, 'New password must contain at least one uppercase letter')
+      .regex(/[0-9]/, 'New password must contain at least one number'),
+  }),
+  query: z.object({}),
+  params: z.object({}),
+  headers: commonHeadersSchema,
+};
+
 export const getUsersSchema = {
   query: z.object({}),
   params: z.object({}),
@@ -93,6 +120,13 @@ export const updateUserSchema = {
     .refine((data) => data.role !== undefined || data.isActive !== undefined, {
       message: 'Provide at least one field to update (role or isActive)',
     }),
+  params: z.object({ id: z.string().min(1) }),
+  query: z.object({}),
+  headers: commonHeadersSchema,
+};
+
+export const deleteUserSchema = {
+  body: z.object({}),
   params: z.object({ id: z.string().min(1) }),
   query: z.object({}),
   headers: commonHeadersSchema,

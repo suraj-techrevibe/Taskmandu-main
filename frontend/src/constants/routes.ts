@@ -13,6 +13,7 @@ export const APP_ROUTES: AppRouteInfo[] = [
   { id: 'reports', path: '/reports', label: 'Reports', permissions: ['reports:view'] },
   { id: 'roster', path: '/roster', label: 'Employee Roster', permissions: ['rosters:view'] },
   { id: 'attendance', path: '/attendance', label: 'Attendance Check-In', permissions: ['attendance:view'] },
+  { id: 'departments', path: '/departments', label: 'Departments', permissions: ['departments:view'] },
   { id: 'leave', path: '/leave', label: 'Leave Management', permissions: ['leaves:view'] },
   { id: 'onboarding', path: '/onboarding', label: 'Employee Onboarding', permissions: ['onboarding:manage'] },
   { id: 'offboarding', path: '/offboarding', label: 'Exit / Offboarding', permissions: ['offboarding:view'] },

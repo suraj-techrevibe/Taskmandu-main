@@ -6,6 +6,7 @@ interface OffboardingModuleProps {
   offboardings: OffboardingProfile[];
   employees: Employee[];
   currentRole: Role;
+  currentEmployeeId?: string | null;
   onUpdateOffboarding: (id: string, updated: Partial<OffboardingProfile>) => void;
   onAddOffboarding: (profile: Omit<OffboardingProfile, 'id' | 'currentStep' | 'isCompleted'>) => void;
   onArchiveEmployee: (id: string) => void;
@@ -15,6 +16,7 @@ export default function OffboardingModule({
   offboardings,
   employees,
   currentRole,
+  currentEmployeeId,
   onUpdateOffboarding,
   onAddOffboarding,
   onArchiveEmployee
@@ -23,7 +25,10 @@ export default function OffboardingModule({
   
   // Submit resignation form (Employee)
   const [showResignForm, setShowResignForm] = useState(false);
-  const [lastDay, setLastDay] = useState('2026-07-31');
+  const now = new Date();
+  const in30Days = new Date(now.getTime() + 30 * 86400000);
+  const defaultLastDay = `${in30Days.getFullYear()}-${String(in30Days.getMonth() + 1).padStart(2, '0')}-${String(in30Days.getDate()).padStart(2, '0')}`;
+  const [lastDay, setLastDay] = useState(defaultLastDay);
   const [reason, setReason] = useState('');
   const [notice, setNotice] = useState(14);
   const [feedback, setFeedback] = useState('');
@@ -41,7 +46,7 @@ export default function OffboardingModule({
 
   const onAddOnboardingExit = () => {
     onAddOffboarding({
-      employeeId: 'emp-101', // alex Rivera
+      employeeId: currentEmployeeId ?? '',
       lastWorkingDay: lastDay,
       reason,
       noticePeriod: notice,
@@ -64,7 +69,6 @@ export default function OffboardingModule({
         rehireEligibility: 'Conditional'
       }
     });
-    alert('Resignation request successfully submitted to HR & Manager!');
     setShowResignForm(false);
   };
 
@@ -96,7 +100,6 @@ export default function OffboardingModule({
     onUpdateOffboarding(activeProfile.id, {
       exitInterview: { companyFeedback, suggestions, rehireEligibility: rehire }
     });
-    alert('Exit interview questionnaire saved successfully.');
   };
 
   const handleNextStep = () => {
@@ -116,7 +119,7 @@ export default function OffboardingModule({
   // If Employee, show personal exit portal
   if (currentRole === 'Employee') {
     // Check if employee has pending exit requests
-    const myExitRequest = offboardings.find(o => o.employeeId === 'emp-101');
+    const myExitRequest = offboardings.find(o => o.employeeId === currentEmployeeId);
 
     return (
       <div className="space-y-6">

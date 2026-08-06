@@ -1,6 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { Attendance, Employee, Role } from '../../types';
-import { Clock, MapPin, Camera, AlertCircle, CheckCircle2, UserCheck, Play, Power, Calendar, Search, Filter } from 'lucide-react';
+import { Clock, MapPin, Camera, AlertCircle, CheckCircle2, UserCheck, Play, Power, Calendar, Search, Loader2 } from 'lucide-react';
+import { useServerList } from '../../hooks/useServerList';
+import Pager from '../../components/list/Pager';
+import { listAttendancePage } from '../../services/attendance';
 
 interface AttendanceModuleProps {
   attendances: Attendance[];
@@ -24,10 +27,8 @@ export default function AttendanceModule({
   const [notes, setNotes] = useState('');
   const [selfieOption, setSelfieOption] = useState('selfie_office.jpg');
   const [gpsSimIndex, setGpsSimIndex] = useState(0);
-  const [searchText, setSearchText] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'All' | 'Present' | 'Late' | 'Absent' | 'Leave'>('All');
 
-  // GPS Simulation presets
+  // Location presets for check-in / check-out
   const gpsPresets = [
     { name: 'San Francisco Headquarters', lat: 37.7749, lng: -122.4194, address: 'San Francisco Office HQ, 1st Floor' },
     { name: 'Oakland Branch Office', lat: 37.8044, lng: -122.2711, address: 'Oakland Tech Center, Floor 4' },
@@ -42,16 +43,37 @@ export default function AttendanceModule({
     { id: 'selfie_site.jpg', label: 'On-site Vest', url: 'https://images.unsplash.com/photo-1560250097-0b93528c311a?auto=format&fit=crop&q=80&w=200&h=200' }
   ];
 
-  // Simulated live clock for employee checking in
+  // Live clock for the logging terminal
   const [liveTime, setLiveTime] = useState(new Date());
   useEffect(() => {
     const timer = setInterval(() => setLiveTime(new Date()), 1000);
     return () => clearInterval(timer);
   }, []);
 
-  // Current logged-in employee identity (Mongo id from the API)
-  const myEmployeeId = currentEmployeeId ?? 'emp-101';
+  // Current logged-in employee identity (employee id from the API)
+  const myEmployeeId = currentEmployeeId ?? '';
   const today = todayDate ?? new Date().toISOString().slice(0, 10);
+
+  // Manager logs table — server-driven (employee, status, date range, pagination)
+  const logs = useServerList({
+    fetcher: ({ page, limit, sortBy, sortOrder, filters }) =>
+      listAttendancePage({
+        page,
+        limit,
+        sortBy,
+        sortOrder,
+        employeeId: filters.employeeId || undefined,
+        status: filters.status || undefined,
+        from: filters.from || undefined,
+        to: filters.to || undefined,
+      }),
+    defaultLimit: 10,
+    defaultSortBy: 'date',
+    defaultSortOrder: 'desc',
+    initialFilters: { from: today, to: today },
+  });
+
+  const logRows = logs.items.map((att) => ({ ...att, emp: employees.find((e) => e.id === att.employeeId) }));
 
   // Find employee's today check-in log
   const myTodayLog = attendances.find(
@@ -74,7 +96,7 @@ export default function AttendanceModule({
   const myLateCount = myLogs.filter((log) => log.status === 'Late').length;
   const attendancePercentage = myLogs.length === 0
     ? 0
-    : Math.min(100, Math.round((myLogs.length / 3) * 100)); // simulated for 3 active shifts
+    : Math.round((myLogs.filter((log) => log.status !== 'Leave').length / myLogs.length) * 100);
 
   const handleCheckInSubmit = () => {
     const chosenGps = gpsPresets[gpsSimIndex];
@@ -89,18 +111,7 @@ export default function AttendanceModule({
     setNotes('');
   };
 
-  // Filter list of logs for managers
-  const allLogsWithDetails = attendances
-    .map((att) => {
-      const emp = employees.find((e) => e.id === att.employeeId);
-      return { ...att, emp };
-    })
-    .filter((log) => {
-      if (!log.emp) return false;
-      const nameMatch = `${log.emp.firstName} ${log.emp.lastName}`.toLowerCase().includes(searchText.toLowerCase());
-      const statusMatch = statusFilter === 'All' || log.status === statusFilter;
-      return nameMatch && statusMatch;
-    });
+  const allLogsWithDetails = logRows;
 
   return (
     <div className="space-y-6">
@@ -111,7 +122,16 @@ export default function AttendanceModule({
       </div>
 
       {/* 1. Employee View */}
-      {currentRole === 'Employee' && (
+      {currentRole === 'Employee' && !myEmployeeId && (
+        <div className="bg-white border border-gray-150 rounded-2xl shadow-xs p-8 text-center">
+          <AlertCircle className="w-10 h-10 mx-auto mb-2 text-amber-400" />
+          <p className="text-sm font-bold text-gray-900">No employee profile linked</p>
+          <p className="text-xs text-gray-500 mt-1">
+            Check-in is available once an employee profile is linked to your account. Contact an administrator.
+          </p>
+        </div>
+      )}
+      {myEmployeeId && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Active Terminal */}
           <div className="lg:col-span-1 bg-white border border-gray-150 rounded-2xl shadow-xs overflow-hidden flex flex-col justify-between">
@@ -133,7 +153,9 @@ export default function AttendanceModule({
                 <p className="text-4xl font-mono font-bold text-gray-900 mt-2 tracking-tight">
                   {liveTime.toLocaleTimeString('en-US', { hour12: false })}
                 </p>
-                <span className="text-[10px] text-gray-500 font-medium">UTC Offset: -07:00 (Pacific Daylight Time)</span>
+                <span className="text-[10px] text-gray-500 font-medium">
+                  {Intl.DateTimeFormat().resolvedOptions().timeZone} (UTC{liveTime.getTimezoneOffset() === 0 ? '' : `${liveTime.getTimezoneOffset() > 0 ? '-' : '+'}${Math.abs(liveTime.getTimezoneOffset() / 60)}`})
+                </span>
               </div>
 
               {/* Status Badge */}
@@ -179,14 +201,13 @@ export default function AttendanceModule({
               {!myTodayLog ? (
                 /* CHECK IN PROCESS */
                 <div className="space-y-4">
-                  {/* Select Photo Simulation */}
+                  {/* Select Photo */}
                   <div className="space-y-2">
                     <div className="flex items-center justify-between">
                       <label className="text-xs font-semibold text-gray-700 flex items-center gap-1.5">
                         <Camera className="w-4 h-4 text-gray-400" />
                         <span>Selfie Verification</span>
                       </label>
-                      <span className="text-[10px] text-gray-400 italic">Optional (Simulated)</span>
                     </div>
                     <div className="grid grid-cols-3 gap-2">
                       {selfies.map((s) => (
@@ -204,11 +225,11 @@ export default function AttendanceModule({
                     </div>
                   </div>
 
-                  {/* GPS Coordinates Simulation */}
+                  {/* GPS Coordinates */}
                   <div className="space-y-1.5">
                     <label className="text-xs font-semibold text-gray-700 flex items-center gap-1.5">
                       <MapPin className="w-4 h-4 text-gray-400" />
-                      <span>GPS Geolocation Simulation</span>
+                      <span>GPS Geolocation</span>
                     </label>
                     <select
                       value={gpsSimIndex}
@@ -236,7 +257,7 @@ export default function AttendanceModule({
               ) : !myTodayLog.checkOutTime ? (
                 /* CHECK OUT PROCESS */
                 <div className="space-y-4">
-                  {/* GPS Coordinates Simulation */}
+                  {/* GPS Coordinates */}
                   <div className="space-y-1.5">
                     <label className="text-xs font-semibold text-gray-700 flex items-center gap-1.5">
                       <MapPin className="w-4 h-4 text-gray-400" />
@@ -290,12 +311,12 @@ export default function AttendanceModule({
               <div className="bg-white border border-gray-150 p-4 rounded-2xl shadow-xs">
                 <span className="text-[10px] uppercase font-bold text-gray-400 tracking-wider">Attendance Rate</span>
                 <p className="text-2xl font-bold text-gray-900 mt-1">{attendancePercentage}%</p>
-                <span className="text-[10px] text-emerald-600 font-medium">98% KPI target reached</span>
+                <span className="text-[10px] text-emerald-600 font-medium">Present days of all logged shifts</span>
               </div>
               <div className="bg-white border border-gray-150 p-4 rounded-2xl shadow-xs">
                 <span className="text-[10px] uppercase font-bold text-gray-400 tracking-wider">Total Work Hours</span>
                 <p className="text-2xl font-bold text-indigo-600 mt-1">{myTotalWorkingHours.toFixed(2)} h</p>
-                <span className="text-[10px] text-gray-500">Recorded across 3 shifts</span>
+                <span className="text-[10px] text-gray-500">Recorded across {myLogs.length} shift{myLogs.length === 1 ? '' : 's'}</span>
               </div>
               <div className="bg-white border border-gray-150 p-4 rounded-2xl shadow-xs">
                 <span className="text-[10px] uppercase font-bold text-gray-400 tracking-wider">Late Arrivals</span>
@@ -401,28 +422,49 @@ export default function AttendanceModule({
             <div className="p-5 border-b border-gray-100 bg-gray-50 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
               <h3 className="text-sm font-bold text-gray-900 flex items-center gap-1.5">
                 <UserCheck className="w-5 h-5 text-indigo-600" />
-                <span>Roster Compliance & Check-In Logs ({today})</span>
+                <span>Roster Compliance & Check-In Logs</span>
               </h3>
 
-              <div className="flex flex-col sm:flex-row items-center gap-2">
-                <div className="relative w-full sm:w-48">
-                  <Search className="w-3.5 h-3.5 absolute left-2.5 top-3 text-gray-400" />
+              <div className="flex flex-col lg:flex-row items-stretch lg:items-center gap-2">
+                <select
+                  value={logs.filters.employeeId ?? ''}
+                  onChange={(e) => logs.setFilter('employeeId', e.target.value)}
+                  className="text-xs border border-gray-200 px-2.5 py-2 bg-white rounded-lg cursor-pointer"
+                  title="Filter by employee"
+                >
+                  <option value="">All employees</option>
+                  {employees.map((emp) => (
+                    <option key={emp.id} value={emp.id}>
+                      {emp.firstName} {emp.lastName}
+                    </option>
+                  ))}
+                </select>
+
+                <div className="flex items-center gap-1.5">
                   <input
-                    type="text"
-                    value={searchText}
-                    onChange={(e) => setSearchText(e.target.value)}
-                    placeholder="Search staff..."
-                    className="w-full text-xs border border-gray-200 pl-8 pr-3 py-2 bg-white rounded-lg"
+                    type="date"
+                    value={logs.filters.from ?? ''}
+                    onChange={(e) => logs.setFilter('from', e.target.value)}
+                    className="text-xs border border-gray-200 px-2 py-2 bg-white rounded-lg"
+                    title="From date"
+                  />
+                  <span className="text-[10px] text-gray-400">to</span>
+                  <input
+                    type="date"
+                    value={logs.filters.to ?? ''}
+                    onChange={(e) => logs.setFilter('to', e.target.value)}
+                    className="text-xs border border-gray-200 px-2 py-2 bg-white rounded-lg"
+                    title="To date"
                   />
                 </div>
 
                 <div className="flex bg-white border border-gray-200 rounded-lg p-0.5 w-full sm:w-auto">
-                  {(['All', 'Present', 'Late'] as const).map((status) => (
+                  {(['All', 'Present', 'Late', 'Absent', 'Leave'] as const).map((status) => (
                     <button
                       key={status}
-                      onClick={() => setStatusFilter(status as any)}
+                      onClick={() => logs.setFilter('status', status === 'All' ? '' : status)}
                       className={`flex-1 sm:flex-initial px-3 py-1.5 text-[10px] font-bold rounded-md transition cursor-pointer ${
-                        statusFilter === status
+                        (status === 'All' && !logs.filters.status) || logs.filters.status === status
                           ? 'bg-indigo-600 text-white font-semibold'
                           : 'text-gray-500 hover:text-gray-700'
                       }`}
@@ -435,7 +477,12 @@ export default function AttendanceModule({
             </div>
 
             {/* List */}
-            {allLogsWithDetails.length === 0 ? (
+            {logs.loading ? (
+              <div className="text-center py-12 text-gray-400 flex flex-col items-center gap-2">
+                <Loader2 className="w-6 h-6 animate-spin opacity-60" />
+                <p className="text-xs">Loading attendance logs…</p>
+              </div>
+            ) : allLogsWithDetails.length === 0 ? (
               <div className="text-center py-12 text-gray-400">
                 <AlertCircle className="w-10 h-10 mx-auto mb-2 opacity-50" />
                 <p className="text-xs">No matching check-in logs found for this day.</p>
@@ -466,15 +513,27 @@ export default function AttendanceModule({
                       return (
                         <tr key={log.id} className="hover:bg-gray-50/50 transition">
                           <td className="px-6 py-4">
-                            <div className="flex items-center gap-2.5">
-                              <div className="h-7 w-7 rounded-full bg-indigo-50 text-indigo-700 font-bold flex items-center justify-center text-xs">
-                                {log.emp?.firstName[0]}{log.emp?.lastName[0]}
+                            {log.emp ? (
+                              <div className="flex items-center gap-2.5">
+                                <div className="h-7 w-7 rounded-full bg-indigo-50 text-indigo-700 font-bold flex items-center justify-center text-xs">
+                                  {log.emp.firstName[0]}{log.emp.lastName[0]}
+                                </div>
+                                <div>
+                                  <p className="font-bold text-gray-900">{log.emp.firstName} {log.emp.lastName}</p>
+                                  <p className="text-[10px] text-gray-400 font-medium">{log.emp.designation} ({log.emp.department})</p>
+                                </div>
                               </div>
-                              <div>
-                                <p className="font-bold text-gray-900">{log.emp?.firstName} {log.emp?.lastName}</p>
-                                <p className="text-[10px] text-gray-400 font-medium">{log.emp?.designation} ({log.emp?.department})</p>
+                            ) : (
+                              <div className="flex items-center gap-2.5">
+                                <div className="h-7 w-7 rounded-full bg-gray-100 text-gray-400 font-bold flex items-center justify-center text-xs">
+                                  ?
+                                </div>
+                                <div>
+                                  <p className="font-bold text-gray-500">Unknown employee</p>
+                                  <p className="text-[10px] text-gray-400 font-medium">ID: {log.employeeId}</p>
+                                </div>
                               </div>
-                            </div>
+                            )}
                           </td>
                           <td className="px-6 py-4">
                             {log.checkInPhoto ? (
@@ -513,6 +572,8 @@ export default function AttendanceModule({
                 </table>
               </div>
             )}
+
+            <Pager pagination={logs.pagination} page={logs.page} onPageChange={logs.setPage} />
           </div>
         </div>
       )}

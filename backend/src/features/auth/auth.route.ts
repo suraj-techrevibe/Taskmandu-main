@@ -10,6 +10,18 @@ const router = Router();
 
 router.post('/register', authRateLimiter, validate(authValidation.registerSchema), authController.register);
 router.post('/login', authRateLimiter, validate(authValidation.loginSchema), authController.login);
+router.post(
+  '/forgot-password',
+  authRateLimiter,
+  validate(authValidation.forgotPasswordSchema),
+  authController.forgotPassword,
+);
+router.post(
+  '/reset-password',
+  authRateLimiter,
+  validate(authValidation.resetPasswordSchema),
+  authController.resetPassword,
+);
 router.post('/refresh', validate(authValidation.refreshTokenSchema), authController.refresh);
 router.post('/logout', validate(authValidation.logoutSchema), authController.logout);
 
@@ -28,6 +40,13 @@ router.patch(
   requirePermission('users:update'),
   validate(authValidation.updateUserSchema),
   authController.patchUser,
+);
+router.delete(
+  '/users/:id',
+  authenticate,
+  requirePermission('users:delete'),
+  validate(authValidation.deleteUserSchema),
+  authController.deleteUser,
 );
 
 export default router;

@@ -2,7 +2,14 @@ import type { Request, Response } from 'express';
 import { StatusCodes } from 'http-status-codes';
 import { ApiResponse } from '../../utils/ApiResponse';
 import { catchAsync } from '../../utils/catchAsync';
+import { ApiError } from '../../utils/ApiError';
 import * as projectService from './project.service';
+
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
 
 export const createProject = catchAsync(async (req: Request, res: Response) => {
   const project = await projectService.createProject(req.body);
@@ -31,9 +38,17 @@ export const deleteProject = catchAsync(async (req: Request, res: Response) => {
 });
 
 export const addDocument = catchAsync(async (req: Request, res: Response) => {
+  const file = req.file;
+  if (!file) throw ApiError.badRequest('No file uploaded');
+  const relativePath = `projects/${req.params.id}/${file.filename}`;
   const project = await projectService.addDocument(req.params.id, {
-    ...req.body,
+    name: (req.body?.name as string)?.trim() || file.originalname,
+    size: formatBytes(file.size),
+    uploadedBy: String(req.body?.uploadedBy ?? ''),
     uploadedAt: new Date().toISOString(),
+    description: ((req.body?.description as string) || '').trim(),
+    filePath: relativePath,
+    mimeType: file.mimetype,
   });
   res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Document added', project));
 });
@@ -41,6 +56,11 @@ export const addDocument = catchAsync(async (req: Request, res: Response) => {
 export const deleteDocument = catchAsync(async (req: Request, res: Response) => {
   const project = await projectService.deleteDocument(req.params.id, req.params.subId);
   res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Document removed', project));
+});
+
+export const updateDocument = catchAsync(async (req: Request, res: Response) => {
+  const project = await projectService.updateDocument(req.params.id, req.params.subId, req.body);
+  res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Document updated', project));
 });
 
 export const addVariable = catchAsync(async (req: Request, res: Response) => {

@@ -219,6 +219,17 @@ export interface LeaveRequest {
   managerNotes?: string;
 }
 
+export interface Department {
+  id: string;
+  name: string;
+  description: string;
+  headEmployeeId: string | null;
+  isActive: boolean;
+  employeeCount?: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface SystemNotification {
   id: string;
   title: string;

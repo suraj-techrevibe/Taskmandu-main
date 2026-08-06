@@ -1,4 +1,5 @@
-import { apiGet, apiPost, unwrapItems } from './http';
+import { apiGet, apiList, apiPost, unwrapItems } from './http';
+import type { PaginatedResponse } from './http';
 import type { Attendance } from '../types';
 
 export interface GpsInput {
@@ -82,6 +83,33 @@ export async function listAttendances(
   if (params.from) query.set('from', params.from);
   if (params.to) query.set('to', params.to);
   if (params.status) query.set('status', params.status);
-  const res = await apiGet<{ items: AttendanceDoc[] }>(`/attendance?${query.toString()}`);
+  const res = await apiGet<AttendanceDoc[]>(`/attendance?${query.toString()}`);
   return unwrapItems(res).map(mapAttendance);
+}
+
+export interface ListAttendancePageParams {
+  page?: number;
+  limit?: number;
+  employeeId?: string;
+  status?: string;
+  from?: string;
+  to?: string;
+  sortBy?: string;
+  sortOrder?: 'asc' | 'desc';
+}
+
+export async function listAttendancePage(
+  params: ListAttendancePageParams = {},
+): Promise<PaginatedResponse<Attendance>> {
+  const query = new URLSearchParams();
+  query.set('page', String(params.page ?? 1));
+  query.set('limit', String(params.limit ?? 10));
+  query.set('sortBy', params.sortBy ?? 'date');
+  query.set('sortOrder', params.sortOrder ?? 'desc');
+  if (params.employeeId) query.set('employeeId', params.employeeId);
+  if (params.status) query.set('status', params.status);
+  if (params.from) query.set('from', params.from);
+  if (params.to) query.set('to', params.to);
+  const res = await apiList<AttendanceDoc>(`/attendance?${query.toString()}`);
+  return { items: res.items.map(mapAttendance), pagination: res.pagination };
 }

@@ -1,6 +1,7 @@
 import type { NextFunction, Request, Response } from 'express';
 import { StatusCodes } from 'http-status-codes';
 import mongoose from 'mongoose';
+import multer from 'multer';
 import { ZodError } from 'zod';
 import { env } from '../config/env';
 import logger from '../config/logger';
@@ -21,7 +22,10 @@ export function errorHandler(
   let message = 'Internal server error';
   let details: ErrorDetails | undefined;
 
-  if (err instanceof ApiError) {
+  if (err instanceof multer.MulterError) {
+    statusCode = err.code === 'LIMIT_FILE_SIZE' ? StatusCodes.REQUEST_TOO_LONG : StatusCodes.BAD_REQUEST;
+    message = err.code === 'LIMIT_FILE_SIZE' ? 'File is too large (max 20 MB)' : err.message;
+  } else if (err instanceof ApiError) {
     statusCode = err.statusCode;
     message = err.message;
     details = err.details as ErrorDetails | undefined;

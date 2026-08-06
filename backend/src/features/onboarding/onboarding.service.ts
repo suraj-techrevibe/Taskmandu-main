@@ -1,6 +1,10 @@
+import { createHash, randomBytes } from 'node:crypto';
 import type { FilterQuery } from 'mongoose';
 import { Onboarding, type Onboarding as OnboardingDoc } from './onboarding.model';
 import { Employee } from '../employee/employee.model';
+import { env } from '../../config/env';
+import logger from '../../config/logger';
+import { isEmailEnabled, sendEmployeeActivationEmail } from '../../services/email.service';
 import { ApiError } from '../../utils/ApiError';
 import { parsePagination, type PaginatedResult } from '../../types/pagination';
 import type { Lean } from '../../types/lean';
@@ -19,8 +23,11 @@ export interface ListOnboardingsOptions {
 function buildFilter(options: ListOnboardingsOptions): FilterQuery<OnboardingDoc> {
   const filter: FilterQuery<OnboardingDoc> = {};
 
+  // Default: only profiles still awaiting activation. Pass isCompleted explicitly to list others.
   if (options.isCompleted !== undefined) {
     filter.isCompleted = options.isCompleted;
+  } else {
+    filter.isCompleted = false;
   }
   if (options.department) {
     filter['employmentInfo.department'] = options.department;
@@ -127,7 +134,15 @@ export async function advanceOnboardingStep(id: string, step: number): Promise<L
   return onboarding.toObject();
 }
 
-export async function activateOnboarding(id: string): Promise<{ employee: Lean<Employee> }> {
+const RESET_TOKEN_TTL_MINUTES = 30;
+
+function hashResetToken(token: string): string {
+  return createHash('sha256').update(token).digest('hex');
+}
+
+export async function activateOnboarding(
+  id: string,
+): Promise<{ employee: Lean<Employee>; accountCreated: boolean; emailSent: boolean }> {
   const onboarding = await Onboarding.findById(id);
   if (!onboarding) {
     throw ApiError.notFound('Onboarding profile not found');
@@ -163,17 +178,51 @@ export async function activateOnboarding(id: string): Promise<{ employee: Lean<E
     status: 'Active',
   });
 
-  // Link any existing user account with the same email to this employee
-  await User.updateOne(
-    { email: personalDetails.email },
-    { employeeId: employee._id.toString() },
-  );
+  const fullName = `${personalDetails.firstName} ${personalDetails.lastName}`;
+  const existingUser = await User.findOne({ email: personalDetails.email });
+
+  if (existingUser) {
+    // Link any existing user account with the same email to this employee
+    await User.updateOne(
+      { email: personalDetails.email },
+      { employeeId: employee._id.toString(), isActive: true },
+    );
+  } else {
+    // Create a login account for the new hire and let them set their own password
+    const temporaryPassword = randomBytes(24).toString('base64url');
+    const resetToken = randomBytes(32).toString('hex');
+    await User.create({
+      name: fullName,
+      email: personalDetails.email,
+      password: temporaryPassword,
+      role: 'Employee',
+      employeeId: employee._id.toString(),
+      isActive: true,
+      passwordResetToken: hashResetToken(resetToken),
+      passwordResetExpires: new Date(Date.now() + RESET_TOKEN_TTL_MINUTES * 60 * 1000),
+    });
+
+    const setupLink = `${env.FRONTEND_URL}/reset-password/${resetToken}`;
+    if (isEmailEnabled()) {
+      await sendEmployeeActivationEmail({
+        to: personalDetails.email,
+        name: personalDetails.firstName,
+        setupLink,
+      });
+    } else {
+      logger.info(`🔗 [DEV] Activation setup link: ${setupLink}`);
+    }
+  }
 
   await Onboarding.updateOne({ _id: id }, { isCompleted: true });
   onboarding.isCompleted = true;
   await onboarding.save();
 
-  return { employee: employee.toObject() };
+  return {
+    employee: employee.toObject(),
+    accountCreated: !existingUser,
+    emailSent: !existingUser,
+  };
 }
 
 export async function deleteOnboarding(id: string): Promise<void> {

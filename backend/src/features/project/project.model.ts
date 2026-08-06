@@ -17,6 +17,8 @@ const documentSchema = new Schema(
     uploadedBy: { type: String, trim: true, default: '' },
     uploadedAt: { type: Date, default: null },
     description: { type: String, trim: true, maxlength: 1000, default: '' },
+    filePath: { type: String, trim: true, default: '' },
+    mimeType: { type: String, trim: true, default: '' },
   },
   { _id: true },
 );

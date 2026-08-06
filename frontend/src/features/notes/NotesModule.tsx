@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { 
   Search, 
   Plus, 
@@ -11,10 +11,14 @@ import {
   Edit3, 
   Tag, 
   FileText,
-  AlertCircle
+  AlertCircle,
+  Loader2
 } from 'lucide-react';
 import { Role } from '../../types';
 import * as noteApi from '../../services/note';
+import { listNotePage } from '../../services/note';
+import { useServerList } from '../../hooks/useServerList';
+import Pager from '../../components/list/Pager';
 import type { NoteDoc } from '../../services/note';
 
 type Note = NoteDoc;
@@ -23,49 +27,6 @@ interface NotesModuleProps {
   currentRole: Role;
   currentUserName?: string;
 }
-
-const DEFAULT_NOTES: Note[] = [
-  {
-    id: 'note-1',
-    title: 'Morning Shift Handover Rules',
-    content: 'Ensure all workstation terminal states are logged. Backups must be validated before signing off. High priority items must be updated on the Kanban board.',
-    category: 'Shift Handover',
-    createdAt: '2026-07-09T08:00:00.000Z',
-    color: 'bg-teal-50 hover:bg-teal-100/70 border-teal-200 text-teal-900',
-    isPinned: true,
-    author: 'Super Admin'
-  },
-  {
-    id: 'note-2',
-    title: 'Emergency Contacts & Escalation Matrix',
-    content: 'IT Infrastructure Issues: Dial ext. 9002.\nFacility/Access Card Errors: Dial ext. 1012.\nHR urgent issues: contact hr-escalations@techmandu.com',
-    category: 'Company Policies',
-    createdAt: '2026-07-08T10:30:00.000Z',
-    color: 'bg-indigo-50 hover:bg-indigo-100/70 border-indigo-200 text-indigo-900',
-    isPinned: true,
-    author: 'HR Admin'
-  },
-  {
-    id: 'note-3',
-    title: 'Figma Design System Links',
-    content: 'The source file for Techmandu v2.0 Design is located in the shared team drive. Follow layout instructions in fig-guide.md. Icons must use Lucide package.',
-    category: 'Technical Docs',
-    createdAt: '2026-07-07T14:20:00.000Z',
-    color: 'bg-violet-50 hover:bg-violet-100/70 border-violet-200 text-violet-900',
-    isPinned: false,
-    author: 'Wolf Pixel'
-  },
-  {
-    id: 'note-4',
-    title: 'Weekly Task Allocation Guide',
-    content: 'Review and assign tickets before Monday 10:00 AM. Any blocker must be flagged with red tags. Track estimated hours vs actual hours.',
-    category: 'Technical Docs',
-    createdAt: '2026-07-06T09:15:00.000Z',
-    color: 'bg-amber-50 hover:bg-amber-100/70 border-amber-200 text-amber-900',
-    isPinned: false,
-    author: 'Manager'
-  }
-];
 
 const NOTE_COLORS = [
   { name: 'Teal', class: 'bg-teal-50 hover:bg-teal-100/70 border-teal-200 text-teal-900' },
@@ -85,25 +46,25 @@ const CATEGORIES = [
 ];
 
 export default function NotesModule({ currentRole, currentUserName }: NotesModuleProps) {
-  const [notes, setNotes] = useState<Note[]>(() => {
-    const saved = localStorage.getItem('wms_notes_data');
-    if (saved) {
-      try {
-        return JSON.parse(saved);
-      } catch (e) {}
-    }
-    return DEFAULT_NOTES;
+  // Server-driven note grid (search, category, pinned, pagination)
+  const notesData = useServerList({
+    fetcher: ({ page, limit, sortBy, sortOrder, filters }) =>
+      listNotePage({
+        page,
+        limit,
+        sortBy,
+        sortOrder,
+        search: filters.search || undefined,
+        category: filters.category || undefined,
+        pinned: filters.pinned || undefined,
+      }),
+    defaultLimit: 9,
+    defaultSortBy: 'createdAt',
+    defaultSortOrder: 'desc',
   });
 
-  useEffect(() => {
-    noteApi.listNotes()
-      .then(setNotes)
-      .catch(() => {});
-  }, []);
+  const notes = notesData.items;
 
-  const [searchQuery, setSearchQuery] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState('All');
-  
   // Note Form States
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingNote, setEditingNote] = useState<Note | null>(null);
@@ -112,10 +73,6 @@ export default function NotesModule({ currentRole, currentUserName }: NotesModul
   const [noteCategory, setNoteCategory] = useState('Personal Reminders');
   const [noteColor, setNoteColor] = useState(NOTE_COLORS[0].class);
   const [noteIsPinned, setNoteIsPinned] = useState(false);
-
-  useEffect(() => {
-    localStorage.setItem('wms_notes_data', JSON.stringify(notes));
-  }, [notes]);
 
   const handleOpenNewForm = () => {
     setEditingNote(null);
@@ -151,20 +108,11 @@ export default function NotesModule({ currentRole, currentUserName }: NotesModul
 
     if (editingNote) {
       noteApi.updateNote(editingNote.id, payload)
-        .then(updated => setNotes(prev => prev.map(n => n.id === updated.id ? updated : n)))
-        .catch(() => setNotes(prev => prev.map(n => n.id === editingNote.id ? { ...n, ...payload } : n)));
+        .then(() => notesData.refresh())
+        .catch(() => {});
     } else {
-      const newNote: Note = {
-        id: `note-${Date.now()}`,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-        author: currentUserName ?? currentRole,
-        authorId: null,
-        ...payload
-      };
-      setNotes(prev => [newNote, ...prev]);
       noteApi.createNote(payload)
-        .then(created => setNotes(prev => prev.map(n => n.id === newNote.id ? created : n)))
+        .then(() => notesData.refresh())
         .catch(() => {});
     }
     setIsFormOpen(false);
@@ -173,8 +121,9 @@ export default function NotesModule({ currentRole, currentUserName }: NotesModul
   const handleDeleteNote = (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
     if (confirm('Are you sure you want to delete this note?')) {
-      setNotes(prev => prev.filter(n => n.id !== id));
-      noteApi.deleteNote(id).catch(() => {});
+      noteApi.deleteNote(id)
+        .then(() => notesData.refresh())
+        .catch(() => {});
     }
   };
 
@@ -182,25 +131,12 @@ export default function NotesModule({ currentRole, currentUserName }: NotesModul
     e.stopPropagation();
     const target = notes.find(n => n.id === id);
     if (!target) return;
-    const next = !target.isPinned;
-    setNotes(prev => prev.map(n => n.id === id ? { ...n, isPinned: next } : n));
-    noteApi.updateNote(id, { isPinned: next }).catch(() => {});
+    noteApi.updateNote(id, { isPinned: !target.isPinned })
+      .then(() => notesData.refresh())
+      .catch(() => {});
   };
 
-  // Filter & Search Logic
-  const filteredNotes = notes.filter(note => {
-    const matchesSearch = note.title.toLowerCase().includes(searchQuery.toLowerCase()) || 
-                          note.content.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesCategory = selectedCategory === 'All' || note.category === selectedCategory;
-    return matchesSearch && matchesCategory;
-  });
-
-  // Sort: pinned first, then newest
-  const sortedNotes = [...filteredNotes].sort((a, b) => {
-    if (a.isPinned && !b.isPinned) return -1;
-    if (!a.isPinned && b.isPinned) return 1;
-    return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
-  });
+  // Server already sorts pinned notes first, then by date desc.
 
   return (
     <div className="space-y-6 text-slate-800 animate-fadeIn">
@@ -213,9 +149,9 @@ export default function NotesModule({ currentRole, currentUserName }: NotesModul
           {CATEGORIES.map(cat => (
             <button
               key={cat}
-              onClick={() => setSelectedCategory(cat)}
+              onClick={() => notesData.setFilter('category', cat === 'All' ? '' : cat)}
               className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
-                selectedCategory === cat 
+                (cat === 'All' && !notesData.filters.category) || notesData.filters.category === cat
                   ? 'bg-teal-800 text-white shadow-md shadow-teal-900/10' 
                   : 'bg-white text-slate-600 hover:text-slate-900 border border-slate-100 hover:border-slate-200'
               }`}
@@ -232,8 +168,8 @@ export default function NotesModule({ currentRole, currentUserName }: NotesModul
             <input
               type="text"
               placeholder="Search notes content..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              value={notesData.filters.search ?? ''}
+              onChange={(e) => notesData.setFilter('search', e.target.value)}
               className="w-full bg-white border border-slate-150 pl-10 pr-4 py-2.5 rounded-xl text-xs font-medium text-slate-700 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-teal-700 focus:border-teal-700"
             />
           </div>
@@ -250,9 +186,14 @@ export default function NotesModule({ currentRole, currentUserName }: NotesModul
       </div>
 
       {/* Main Grid View of Notes */}
-      {sortedNotes.length > 0 ? (
+      {notesData.loading ? (
+        <div className="py-16 text-center text-slate-400 flex flex-col items-center gap-2">
+          <Loader2 className="w-6 h-6 animate-spin opacity-60" />
+          <p className="text-xs font-semibold">Loading notes…</p>
+        </div>
+      ) : notes.length > 0 ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          {sortedNotes.map(note => (
+          {notes.map(note => (
             <div
               key={note.id}
               onClick={() => handleOpenEditForm(note)}
@@ -329,6 +270,8 @@ export default function NotesModule({ currentRole, currentUserName }: NotesModul
           </button>
         </div>
       )}
+
+      <Pager pagination={notesData.pagination} page={notesData.page} onPageChange={notesData.setPage} />
 
       {/* Slide-over or Modal Overlay for Creating/Editing Note */}
       {isFormOpen && (

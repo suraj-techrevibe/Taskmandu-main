@@ -27,6 +27,7 @@ import {
   ListTodo,
   FileCode,
   Paperclip,
+  Upload,
   UserCheck,
   X
 } from 'lucide-react';
@@ -34,6 +35,9 @@ import { Employee, Role, Task } from '../../types';
 import RichTextEditor from '../../components/RichTextEditor';
 import * as projectApi from '../../services/project';
 import type { ProjectDoc } from '../../services/project';
+import { API_BASE_URL } from '../../services/http';
+
+const UPLOADS_BASE_URL = API_BASE_URL.replace(/\/api\/v1\/?$/, '') + '/uploads';
 
 function toLocalProject(doc: ProjectDoc): Project {
   return {
@@ -52,6 +56,8 @@ function toLocalProject(doc: ProjectDoc): Project {
       uploadedBy: d.uploadedBy,
       uploadedAt: d.uploadedAt ?? '',
       description: d.description,
+      filePath: d.filePath,
+      mimeType: d.mimeType,
     })),
     sharedVariables: doc.sharedVariables.map((v) => ({
       id: v._id,
@@ -74,6 +80,8 @@ export interface ProjectDocument {
   uploadedBy: string;
   uploadedAt: string;
   description?: string;
+  filePath?: string;
+  mimeType?: string;
 }
 
 export interface SharedVariable {
@@ -109,212 +117,6 @@ interface ProjectsModuleProps {
   onAddNotification: (title: string, message: string, type: 'attendance' | 'shift' | 'task' | 'hr' | 'leave') => void;
 }
 
-const INITIAL_PROJECTS: Project[] = [
-  {
-    id: 'proj-figma',
-    name: 'Figma Design System',
-    description: 'Establish the core component UI kit, color guidelines, responsive layouts, and modern typography tokens.',
-    status: 'Active',
-    manager: 'David Vance',
-    startDate: '2026-06-01',
-    endDate: '2026-08-31',
-    color: 'bg-indigo-500',
-    documents: [
-      {
-        id: 'doc-fig-1',
-        name: 'Design_Guidelines_v2.pdf',
-        size: '4.8 MB',
-        uploadedBy: 'Elena Rodriguez',
-        uploadedAt: '2026-06-15T11:00:00.000Z',
-        description: 'Typography scales, palette tokens, and border radius rules.'
-      },
-      {
-        id: 'doc-fig-2',
-        name: 'Figma_Sync_Tokens.json',
-        size: '124 KB',
-        uploadedBy: 'Alex Rivera',
-        uploadedAt: '2026-06-28T14:30:00.000Z',
-        description: 'Exported JSON variables for Vite build configurations.'
-      }
-    ],
-    sharedVariables: [
-      {
-        id: 'var-fig-1',
-        key: 'FIGMA_DEV_TOKEN',
-        value: 'fig_d843n7f198h3f9h8a1h37f918g3',
-        isSecret: true,
-        type: 'Environment',
-        description: 'Figma REST API connection credential.',
-        updatedBy: 'David Vance',
-        updatedAt: '2026-06-02T09:00:00.000Z'
-      },
-      {
-        id: 'var-fig-2',
-        key: 'THEME_COLOR_PRIMARY',
-        value: '#0EA5E9',
-        isSecret: false,
-        type: 'Other',
-        description: 'Primary Sky Tailwind theme color.',
-        updatedBy: 'Elena Rodriguez',
-        updatedAt: '2026-06-12T10:00:00.000Z'
-      }
-    ],
-    tasks: [
-      {
-        id: 'task-fig-101',
-        title: 'Review Brand Guide compliance',
-        description: 'Ensure color token mappings fully align with new corporate palette guidelines.',
-        assignedToId: 'emp-101', // Alex Rivera
-        priority: 'High',
-        dueDate: '2026-07-20',
-        estimatedHours: 5,
-        status: 'In Progress',
-        attachments: [],
-        tags: ['Design', 'Review'],
-        comments: []
-      },
-      {
-        id: 'task-fig-102',
-        title: 'Export Vector SVG assets',
-        description: 'Compile and optimize icons as standalone inline components.',
-        assignedToId: 'emp-106',
-        priority: 'Low',
-        dueDate: '2026-07-25',
-        estimatedHours: 8,
-        status: 'Assigned',
-        attachments: [],
-        tags: ['Assets'],
-        comments: []
-      }
-    ]
-  },
-  {
-    id: 'proj-keepreact',
-    name: 'Keep React Framework',
-    description: 'Port older component assets into modern functional typescript modules with built-in Tailwind parameters.',
-    status: 'Active',
-    manager: 'Michael Chang',
-    startDate: '2026-05-10',
-    endDate: '2026-09-15',
-    color: 'bg-emerald-500',
-    documents: [
-      {
-        id: 'doc-keep-1',
-        name: 'Technical_Spec_v1.md',
-        size: '18 KB',
-        uploadedBy: 'Michael Chang',
-        uploadedAt: '2026-05-12T08:30:00.000Z',
-        description: 'Architectural specifications and framework dependencies.'
-      }
-    ],
-    sharedVariables: [
-      {
-        id: 'var-keep-1',
-        key: 'NPM_PUBLISH_SECRET',
-        value: 'npm_sh71f28b713bf7821cde098711efab72',
-        isSecret: true,
-        type: 'Server Creds',
-        description: 'Token to publish component library to company repository.',
-        updatedBy: 'Michael Chang',
-        updatedAt: '2026-05-11T16:00:00.000Z'
-      },
-      {
-        id: 'var-keep-2',
-        key: 'REPO_STAGING_URL',
-        value: 'https://staging.registry.company.com',
-        isSecret: false,
-        type: 'Database',
-        description: 'Internal docker registry mirror.',
-        updatedBy: 'Daniel Craig',
-        updatedAt: '2026-05-15T09:44:00.000Z'
-      }
-    ],
-    tasks: [
-      {
-        id: 'task-keep-201',
-        title: 'Implement dynamic portal tooltips',
-        description: 'Ensure tooltips render relative to overlay elements using popper calculations.',
-        assignedToId: 'emp-101',
-        priority: 'Medium',
-        dueDate: '2026-07-15',
-        estimatedHours: 4,
-        status: 'In Progress',
-        attachments: [],
-        tags: ['React', 'Feature'],
-        comments: [
-          {
-            id: 'c-kp-1',
-            authorName: 'Michael Chang',
-            authorRole: 'Team Lead',
-            text: 'Ensure keyboard accessibility (ESC key to close) is supported.',
-            createdAt: '2026-07-08T14:00:00Z'
-          }
-        ]
-      },
-      {
-        id: 'task-keep-202',
-        title: 'Write Jest accessibility test specs',
-        description: 'Verify screen readers can register dropdown states dynamically.',
-        assignedToId: 'emp-107',
-        priority: 'High',
-        dueDate: '2026-07-18',
-        estimatedHours: 6,
-        status: 'Blocked',
-        attachments: [],
-        tags: ['QA', 'A11y'],
-        comments: []
-      }
-    ]
-  },
-  {
-    id: 'proj-staticmania',
-    name: 'Static Mania Assets',
-    description: 'Develop optimized static landing pages, high contrast layouts, and conversion templates.',
-    status: 'Completed',
-    manager: 'Sarah Jenkins',
-    startDate: '2026-02-01',
-    endDate: '2026-06-30',
-    color: 'bg-amber-500',
-    documents: [
-      {
-        id: 'doc-static-1',
-        name: 'SEO_Performance_Report.pdf',
-        size: '1.2 MB',
-        uploadedBy: 'Liam O\'Connor',
-        uploadedAt: '2026-06-29T10:00:00.000Z',
-        description: 'Lighthouse scoring audit showing 100/100 performance results.'
-      }
-    ],
-    sharedVariables: [
-      {
-        id: 'var-static-1',
-        key: 'ANALYTICS_MEASUREMENT_ID',
-        value: 'G-7F918F9182',
-        isSecret: false,
-        type: 'Environment',
-        description: 'Google Analytics public verification tag.',
-        updatedBy: 'Sarah Jenkins',
-        updatedAt: '2026-02-10T11:00:00.000Z'
-      }
-    ],
-    tasks: [
-      {
-        id: 'task-static-301',
-        title: 'Optimize hero images compression',
-        description: 'Convert raw splash screen photos into high fidelity WebP extensions.',
-        assignedToId: 'emp-106',
-        priority: 'Low',
-        dueDate: '2026-06-25',
-        estimatedHours: 3,
-        status: 'Completed',
-        attachments: [],
-        tags: ['SEO', 'Media'],
-        comments: []
-      }
-    ]
-  }
-];
-
 export default function ProjectsModule({ 
   employees, 
   currentRole, 
@@ -324,16 +126,9 @@ export default function ProjectsModule({
 }: ProjectsModuleProps) {
   
   // Projects State
-  const [projects, setProjects] = useState<Project[]>(() => {
-    const saved = localStorage.getItem('wms_projects_v2');
-    return saved ? JSON.parse(saved) : INITIAL_PROJECTS;
-  });
+  const [projects, setProjects] = useState<Project[]>([]);
 
-  const [activeProjectId, setActiveProjectId] = useState<string>(() => {
-    const saved = localStorage.getItem('wms_projects_v2');
-    const parsed: Project[] = saved ? JSON.parse(saved) : INITIAL_PROJECTS;
-    return parsed.length > 0 ? parsed[0].id : 'proj-figma';
-  });
+  const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
 
   const [workspaceTab, setWorkspaceTab] = useState<'details' | 'documents' | 'secrets' | 'tasks'>('details');
 
@@ -350,9 +145,11 @@ export default function ProjectsModule({
   // Form Fields: Create Project
   const [newProjName, setNewProjName] = useState('');
   const [newProjDesc, setNewProjDesc] = useState('');
-  const [newProjManager, setNewProjManager] = useState('David Vance');
-  const [newProjStart, setNewProjStart] = useState('2026-07-10');
-  const [newProjEnd, setNewProjEnd] = useState('2026-10-31');
+  const [newProjManager, setNewProjManager] = useState('');
+  const todayStr = new Date().toISOString().slice(0, 10);
+  const in3Months = new Date(Date.now() + 90 * 86400000).toISOString().slice(0, 10);
+  const [newProjStart, setNewProjStart] = useState(todayStr);
+  const [newProjEnd, setNewProjEnd] = useState(in3Months);
   const [newProjStatus, setNewProjStatus] = useState<Project['status']>('Active');
   const [newProjColor, setNewProjColor] = useState('bg-teal-500');
 
@@ -367,15 +164,20 @@ export default function ProjectsModule({
 
   // Form Fields: Add Document
   const [newDocName, setNewDocName] = useState('');
-  const [newDocSize, setNewDocSize] = useState('1.5 MB');
+  const [newDocFileName, setNewDocFileName] = useState('');
+  const [newDocSize, setNewDocSize] = useState('');
+  const [newDocFile, setNewDocFile] = useState<File | null>(null);
   const [newDocDesc, setNewDocDesc] = useState('');
+
+  // Form Fields: Edit Document
+  const [isEditDocOpen, setIsEditDocOpen] = useState(false);
+  const [editingDoc, setEditingDoc] = useState<ProjectDocument | null>(null);
+  const [editDocName, setEditDocName] = useState('');
+  const [editDocDesc, setEditDocDesc] = useState('');
 
   // Form Fields: Add Shared Variable
   const [newVarKey, setNewVarKey] = useState('');
   const [newVarVal, setNewVarVal] = useState('');
-  const [newVarSecret, setNewVarSecret] = useState(true);
-  const [newVarType, setNewVarType] = useState<SharedVariable['type']>('Environment');
-  const [newVarDesc, setNewVarDesc] = useState('');
 
   // Form Fields: Edit Shared Variable (Wordpad Canvas)
   const [editingVariable, setEditingVariable] = useState<SharedVariable | null>(null);
@@ -389,27 +191,27 @@ export default function ProjectsModule({
   // Form Fields: Add Scoped Task
   const [newTaskTitle, setNewTaskTitle] = useState('');
   const [newTaskDesc, setNewTaskDesc] = useState('');
-  const [newTaskAssigneeId, setNewTaskAssigneeId] = useState('emp-101');
+  const [newTaskAssigneeId, setNewTaskAssigneeId] = useState('');
   const [newTaskPriority, setNewTaskPriority] = useState<Task['priority']>('High');
-  const [newTaskDue, setNewTaskDue] = useState('2026-07-15');
+  const [newTaskDue, setNewTaskDue] = useState(todayStr);
   const [newTaskEst, setNewTaskEst] = useState(4);
   const [newTaskTagString, setNewTaskTagString] = useState('Feature, Code');
+
+  // Form Fields: Edit Scoped Task
+  const [isEditTaskOpen, setIsEditTaskOpen] = useState(false);
+  const [editingTask, setEditingTask] = useState<Task | null>(null);
 
   // Variable Mask Visibility Map
   const [visibleSecrets, setVisibleSecrets] = useState<Record<string, boolean>>({});
 
   // Active Selected Project object
-  const activeProject = projects.find(p => p.id === activeProjectId) || projects[0];
+  const activeProject = projects.find(p => p.id === activeProjectId) || null;
 
   // Comment Field per Task State
   const [newTaskComment, setNewTaskComment] = useState('');
   const [activeTaskId, setActiveTaskId] = useState<string | null>(null);
 
   // Sync to Storage
-  useEffect(() => {
-    localStorage.setItem('wms_projects_v2', JSON.stringify(projects));
-  }, [projects]);
-
   // Load real projects from the backend when reachable
   useEffect(() => {
     projectApi.listProjects()
@@ -453,8 +255,8 @@ export default function ProjectsModule({
     // Reset Form
     setNewProjName('');
     setNewProjDesc('');
-    setNewProjStart('2026-07-10');
-    setNewProjEnd('2026-10-31');
+    setNewProjStart(todayStr);
+    setNewProjEnd(in3Months);
 
     projectApi.createProject({
       name: newProject.name,
@@ -529,9 +331,20 @@ export default function ProjectsModule({
     projectApi.deleteProject(id).catch(() => {});
   };
 
+  const handleSelectDocFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setNewDocFile(file);
+    setNewDocFileName(file.name);
+    setNewDocName(file.name);
+    const mb = file.size / (1024 * 1024);
+    setNewDocSize(mb >= 1 ? `${mb.toFixed(1)} MB` : `${Math.max(1, Math.round(file.size / 1024))} KB`);
+    e.target.value = '';
+  };
+
   const handleAddDocument = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newDocName.trim() || !activeProject) return;
+    if (!newDocName.trim() || !activeProject || !newDocFile) return;
 
     const newDoc: ProjectDocument = {
       id: `doc-${Date.now()}`,
@@ -553,12 +366,14 @@ export default function ProjectsModule({
     }));
 
     setNewDocName('');
+    setNewDocFileName('');
     setNewDocDesc('');
+    setNewDocFile(null);
     setIsAddDocOpen(false);
 
     projectApi.addDocument(activeProject.id, {
+      file: newDocFile,
       name: newDoc.name,
-      size: newDoc.size,
       uploadedBy: newDoc.uploadedBy,
       description: newDoc.description,
     }).then(replaceProject).catch(() => {});
@@ -584,17 +399,51 @@ export default function ProjectsModule({
     projectApi.deleteDocument(activeProject.id, docId).then(replaceProject).catch(() => {});
   };
 
+  const handleOpenEditDoc = (doc: ProjectDocument) => {
+    setEditingDoc(doc);
+    setEditDocName(doc.name);
+    setEditDocDesc(doc.description || '');
+    setIsEditDocOpen(true);
+  };
+
+  const handleUpdateDocument = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editDocName.trim() || !activeProject || !editingDoc) return;
+
+    setProjects(prev => prev.map(p => {
+      if (p.id === activeProject.id) {
+        return {
+          ...p,
+          documents: p.documents.map(d => d.id === editingDoc.id ? { ...d, name: editDocName, description: editDocDesc } : d)
+        };
+      }
+      return p;
+    }));
+
+    projectApi.updateDocument(activeProject.id, editingDoc.id, {
+      name: editDocName,
+      description: editDocDesc,
+    }).then(replaceProject).catch(() => {});
+    setIsEditDocOpen(false);
+    setEditingDoc(null);
+  };
+
   const handleAddVariable = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newVarKey.trim() || !newVarVal.trim() || !activeProject) return;
+
+    const plainContent = newVarVal
+      .replace(/<[^>]*>/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
 
     const newVar: SharedVariable = {
       id: `var-${Date.now()}`,
       key: newVarKey.toUpperCase().replace(/\s+/g, '_'),
       value: newVarVal,
-      isSecret: newVarSecret,
-      type: newVarType,
-      description: newVarDesc,
+      isSecret: false,
+      type: 'Other',
+      description: plainContent.slice(0, 120),
       updatedBy: currentUserName,
       updatedAt: new Date().toISOString()
     };
@@ -611,7 +460,6 @@ export default function ProjectsModule({
 
     setNewVarKey('');
     setNewVarVal('');
-    setNewVarDesc('');
     setIsAddVarOpen(false);
 
     projectApi.addVariable(activeProject.id, {
@@ -739,7 +587,7 @@ export default function ProjectsModule({
     const assignee = employees.find(emp => emp.id === newTaskAssigneeId);
     onAddNotification(
       'New Scoped Task',
-      `Task "${newTask.title}" has been assigned to ${assignee ? assignee.firstName : 'Alex'} under ${activeProject.name}.`,
+      `Task "${newTask.title}" has been assigned to ${assignee ? `${assignee.firstName} ${assignee.lastName}` : 'Unassigned'} under ${activeProject.name}.`,
       'task'
     );
   };
@@ -759,6 +607,74 @@ export default function ProjectsModule({
     }));
 
     projectApi.updateProjectTask(activeProject.id, taskId, { status: newStatus }).then(replaceProject).catch(() => {});
+  };
+
+  const handleOpenEditTask = (task: Task) => {
+    setEditingTask(task);
+    setNewTaskTitle(task.title);
+    setNewTaskDesc(task.description);
+    setNewTaskAssigneeId(task.assignedToId || '');
+    setNewTaskPriority(task.priority);
+    setNewTaskDue(task.dueDate);
+    setNewTaskEst(task.estimatedHours);
+    setNewTaskTagString((task.tags || []).join(', '));
+    setIsEditTaskOpen(true);
+  };
+
+  const handleEditTaskSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newTaskTitle.trim() || !newTaskDesc.trim() || !activeProject || !editingTask) return;
+
+    const tags = newTaskTagString.split(',').map(t => t.trim()).filter(Boolean);
+
+    setProjects(prev => prev.map(p => {
+      if (p.id === activeProject.id) {
+        return {
+          ...p,
+          tasks: p.tasks.map(t => t.id === editingTask.id
+            ? {
+                ...t,
+                title: newTaskTitle,
+                description: newTaskDesc,
+                assignedToId: newTaskAssigneeId,
+                priority: newTaskPriority,
+                dueDate: newTaskDue,
+                estimatedHours: newTaskEst,
+                tags
+              }
+            : t)
+        };
+      }
+      return p;
+    }));
+
+    projectApi.updateProjectTask(activeProject.id, editingTask.id, {
+      title: newTaskTitle,
+      description: newTaskDesc,
+      assignedToId: newTaskAssigneeId,
+      priority: newTaskPriority,
+      dueDate: newTaskDue,
+      estimatedHours: newTaskEst,
+      tags,
+    }).then(replaceProject).catch(() => {});
+    setIsEditTaskOpen(false);
+    setEditingTask(null);
+  };
+
+  const handleDeleteTask = (taskId: string) => {
+    if (!confirm('Are you sure you want to delete this task and all its comments?')) return;
+
+    setProjects(prev => prev.map(p => {
+      if (p.id === activeProject.id) {
+        return {
+          ...p,
+          tasks: p.tasks.filter(t => t.id !== taskId)
+        };
+      }
+      return p;
+    }));
+
+    projectApi.deleteProjectTask(activeProject.id, taskId).then(replaceProject).catch(() => {});
   };
 
   const handleAddCommentToTask = (e: React.FormEvent, taskId: string) => {
@@ -937,7 +853,9 @@ export default function ProjectsModule({
 
             {filteredProjects.length === 0 && (
               <div className="text-center p-8 text-slate-400 text-xs font-semibold">
-                No projects matched your search criteria.
+                {projectSearch
+                  ? 'No projects matched your search criteria.'
+                  : 'No projects yet. Establish a new project to get started.'}
               </div>
             )}
           </div>
@@ -1197,13 +1115,33 @@ export default function ProjectsModule({
                         </div>
 
                         <div className="flex items-center gap-2 shrink-0">
-                          {/* Mock download alert */}
+                          {doc.filePath ? (
+                            <a
+                              href={`${UPLOADS_BASE_URL}/${doc.filePath}`}
+                              download={doc.name}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="p-1.5 hover:bg-white text-slate-500 hover:text-slate-900 border border-transparent hover:border-slate-150 rounded-lg transition shrink-0 cursor-pointer"
+                              title="Download reference"
+                            >
+                              <Download className="w-3.5 h-3.5" />
+                            </a>
+                          ) : (
+                            <button
+                              onClick={() => alert(`Legacy reference: ${doc.name}. Re-upload the file to enable downloads.`)}
+                              className="p-1.5 hover:bg-white text-slate-500 hover:text-slate-900 border border-transparent hover:border-slate-150 rounded-lg transition shrink-0 cursor-pointer"
+                              title="Download reference"
+                            >
+                              <Download className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+
                           <button
-                            onClick={() => alert(`Initiating mock download sequence for ${doc.name}. File secure checksum verified.`)}
-                            className="p-1.5 hover:bg-white text-slate-500 hover:text-slate-900 border border-transparent hover:border-slate-150 rounded-lg transition shrink-0 cursor-pointer"
-                            title="Download reference"
+                            onClick={() => handleOpenEditDoc(doc)}
+                            className="p-1.5 hover:bg-white text-slate-500 hover:text-teal-800 border border-transparent hover:border-slate-150 rounded-lg transition shrink-0 cursor-pointer"
+                            title="Edit document"
                           >
-                            <Download className="w-3.5 h-3.5" />
+                            <Edit2 className="w-3.5 h-3.5" />
                           </button>
 
                           <button
@@ -1382,17 +1320,35 @@ export default function ProjectsModule({
                               {task.priority} Priority
                             </span>
 
-                            {/* Dropdown status switcher */}
-                            <select
-                              value={task.status}
-                              onChange={(e) => handleUpdateTaskStatus(task.id, e.target.value as any)}
-                              className="text-[9px] font-extrabold bg-white border border-slate-200 px-1.5 py-0.5 rounded focus:outline-none"
-                            >
-                              <option value="Assigned">Assigned</option>
-                              <option value="In Progress">In Progress</option>
-                              <option value="Blocked">Blocked</option>
-                              <option value="Completed">Completed</option>
-                            </select>
+                            <div className="flex items-center gap-1.5">
+                              {/* Dropdown status switcher */}
+                              <select
+                                value={task.status}
+                                onChange={(e) => handleUpdateTaskStatus(task.id, e.target.value as any)}
+                                className="text-[9px] font-extrabold bg-white border border-slate-200 px-1.5 py-0.5 rounded focus:outline-none"
+                              >
+                                <option value="Assigned">Assigned</option>
+                                <option value="In Progress">In Progress</option>
+                                <option value="Blocked">Blocked</option>
+                                <option value="Completed">Completed</option>
+                              </select>
+
+                              <button
+                                onClick={() => handleOpenEditTask(task)}
+                                className="p-1 bg-white hover:bg-slate-100 text-slate-400 hover:text-teal-850 rounded border border-slate-150 transition shrink-0 cursor-pointer"
+                                title="Edit Task"
+                              >
+                                <Edit2 className="w-3 h-3" />
+                              </button>
+
+                              <button
+                                onClick={() => handleDeleteTask(task.id)}
+                                className="p-1 bg-white hover:bg-rose-50 hover:border-rose-150 text-slate-400 hover:text-rose-600 rounded border border-slate-150 transition shrink-0 cursor-pointer"
+                                title="Delete Task"
+                              >
+                                <Trash2 className="w-3 h-3" />
+                              </button>
+                            </div>
                           </div>
 
                           <div className="space-y-1">
@@ -1813,6 +1769,34 @@ export default function ProjectsModule({
             <form onSubmit={handleAddDocument} className="p-5 space-y-4">
               
               <div className="space-y-1">
+                <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Attach File</label>
+                <input
+                  type="file"
+                  id="doc-spec-file-input"
+                  onChange={handleSelectDocFile}
+                  className="hidden"
+                />
+                <button
+                  type="button"
+                  onClick={() => document.getElementById('doc-spec-file-input')?.click()}
+                  className="w-full border border-dashed border-slate-300 rounded-xl p-4 text-center hover:bg-teal-50/40 hover:border-teal-300 transition cursor-pointer flex flex-col items-center gap-1"
+                >
+                  <Upload className="w-4 h-4 text-teal-800" />
+                  <span className="text-xs font-bold text-slate-600">{newDocFile ? 'Click to replace the selected file' : 'Click to choose a file'}</span>
+                  <span className="text-[9px] text-slate-400 font-semibold">PDF, DOCX, ZIP, PNG, etc. up to 20 MB</span>
+                </button>
+                {newDocFileName && (
+                  <div className="flex items-center justify-between bg-teal-50 border border-teal-100 rounded-lg px-3 py-2">
+                    <span className="text-xs font-bold text-teal-800 truncate flex items-center gap-1.5 min-w-0">
+                      <Paperclip className="w-3 h-3 shrink-0" />
+                      <span className="truncate">{newDocFileName}</span>
+                    </span>
+                    <span className="text-[10px] font-semibold text-slate-500 shrink-0 ml-2">{newDocSize}</span>
+                  </div>
+                )}
+              </div>
+
+              <div className="space-y-1">
                 <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Document Filename</label>
                 <input
                   type="text"
@@ -1825,26 +1809,12 @@ export default function ProjectsModule({
               </div>
 
               <div className="space-y-1">
-                <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Size (Simulated)</label>
-                <select
-                  value={newDocSize}
-                  onChange={(e) => setNewDocSize(e.target.value)}
-                  className="w-full bg-slate-50 border border-slate-150 px-3 py-2 rounded-xl text-xs font-bold text-slate-700 focus:outline-none"
-                >
-                  <option value="1.2 MB">1.2 MB</option>
-                  <option value="3.4 MB">3.4 MB</option>
-                  <option value="420 KB">420 KB</option>
-                  <option value="12.4 MB">12.4 MB</option>
-                </select>
-              </div>
-
-              <div className="space-y-1">
                 <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Description Details</label>
-                <input
-                  type="text"
+                <textarea
                   placeholder="Explain what reference documents are for..."
                   value={newDocDesc}
                   onChange={(e) => setNewDocDesc(e.target.value)}
+                  rows={3}
                   className="w-full bg-slate-50 border border-slate-150 px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-700 focus:outline-none"
                 />
               </div>
@@ -1862,6 +1832,77 @@ export default function ProjectsModule({
                   className="px-4 py-2.5 bg-teal-800 hover:bg-teal-700 text-white rounded-xl text-xs font-bold transition shadow-sm cursor-pointer"
                 >
                   Upload Spec
+                </button>
+              </div>
+
+            </form>
+
+          </div>
+        </div>
+      )}
+
+      {/* EDIT DOCUMENT DIALOG */}
+      {isEditDocOpen && activeProject && editingDoc && (
+        <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl border border-slate-150 shadow-xl max-w-sm w-full overflow-hidden animate-fadeIn text-left">
+            
+            <div className="p-5 border-b border-slate-100 flex items-center justify-between">
+              <h3 className="text-sm font-black text-slate-900 uppercase tracking-tight flex items-center gap-2">
+                <Edit2 className="w-4 h-4 text-teal-850" />
+                <span>Edit Document Spec</span>
+              </h3>
+              <button 
+                onClick={() => {
+                  setIsEditDocOpen(false);
+                  setEditingDoc(null);
+                }}
+                className="text-slate-400 hover:text-slate-600 hover:bg-slate-50 p-1.5 rounded-lg transition cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleUpdateDocument} className="p-5 space-y-4">
+              
+              <div className="space-y-1">
+                <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Document Filename</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. database_schema_v3.pdf"
+                  value={editDocName}
+                  onChange={(e) => setEditDocName(e.target.value)}
+                  className="w-full bg-slate-50 border border-slate-150 px-3.5 py-2 rounded-xl text-xs font-bold text-slate-700 focus:outline-none"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Description Details</label>
+                <textarea
+                  placeholder="Explain what reference documents are for..."
+                  value={editDocDesc}
+                  onChange={(e) => setEditDocDesc(e.target.value)}
+                  rows={3}
+                  className="w-full bg-slate-50 border border-slate-150 px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-700 focus:outline-none"
+                />
+              </div>
+
+              <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsEditDocOpen(false);
+                    setEditingDoc(null);
+                  }}
+                  className="px-4 py-2.5 bg-slate-50 border border-slate-150 rounded-xl text-xs font-bold text-slate-600 hover:text-slate-800 transition cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2.5 bg-teal-800 hover:bg-teal-700 text-white rounded-xl text-xs font-bold transition shadow-sm cursor-pointer"
+                >
+                  Save Document
                 </button>
               </div>
 
@@ -1891,69 +1932,24 @@ export default function ProjectsModule({
 
             <form onSubmit={handleAddVariable} className="p-5 space-y-4">
               
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-1">
-                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Variable Name (Key)</label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="e.g. MONGO_REPLICA_SET"
-                    value={newVarKey}
-                    onChange={(e) => setNewVarKey(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-150 px-3.5 py-2 rounded-xl text-xs font-mono font-bold text-slate-700 focus:outline-none uppercase"
-                  />
-                </div>
-
-                <div className="space-y-1">
-                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Short Description</label>
-                  <input
-                    type="text"
-                    placeholder="What is this variable used for?"
-                    value={newVarDesc}
-                    onChange={(e) => setNewVarDesc(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-150 px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-700 focus:outline-none"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-1">
-                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Category Type</label>
-                  <select
-                    value={newVarType}
-                    onChange={(e) => setNewVarType(e.target.value as any)}
-                    className="w-full bg-slate-50 border border-slate-150 px-3 py-2 rounded-xl text-xs font-bold text-slate-700 focus:outline-none"
-                  >
-                    <option value="Environment">Environment</option>
-                    <option value="Server Creds">Server Creds</option>
-                    <option value="Database">Database</option>
-                    <option value="Other">Other</option>
-                  </select>
-                </div>
-
-                <div className="space-y-1">
-                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Secure Mask</label>
-                  <button
-                    type="button"
-                    onClick={() => setNewVarSecret(!newVarSecret)}
-                    className={`w-full py-2 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer ${
-                      newVarSecret 
-                        ? 'bg-rose-50 border-rose-200 text-rose-800' 
-                        : 'bg-slate-50 border-slate-150 text-slate-500 hover:text-slate-700'
-                    }`}
-                  >
-                    <Lock className="w-3.5 h-3.5" />
-                    <span>{newVarSecret ? 'Mask Value' : 'Plain Text'}</span>
-                  </button>
-                </div>
+              <div className="space-y-1">
+                <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Variable Name</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. MONGO_REPLICA_SET"
+                  value={newVarKey}
+                  onChange={(e) => setNewVarKey(e.target.value)}
+                  className="w-full bg-slate-50 border border-slate-150 px-3.5 py-2 rounded-xl text-xs font-mono font-bold text-slate-700 focus:outline-none uppercase"
+                />
               </div>
 
               <div className="space-y-1">
-                <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Document Value Canvas</label>
+                <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Document Description</label>
                 <RichTextEditor
                   value={newVarVal}
                   onChange={(html) => setNewVarVal(html)}
-                  placeholder="Enter credential strings or write rich notes here..."
+                  placeholder="Write the document content and description here as an editable Word-like file..."
                 />
               </div>
 
@@ -1969,7 +1965,7 @@ export default function ProjectsModule({
                   type="submit"
                   className="px-4 py-2.5 bg-teal-800 hover:bg-teal-700 text-white rounded-xl text-xs font-bold transition shadow-sm cursor-pointer"
                 >
-                  Create Key
+                  Create Document
                 </button>
               </div>
 
@@ -2217,6 +2213,161 @@ export default function ProjectsModule({
                 >
                   Create Task
                 </button>
+              </div>
+
+            </form>
+
+          </div>
+        </div>
+      )}
+
+      {/* EDIT WORK TASK DIALOG */}
+      {isEditTaskOpen && activeProject && editingTask && (
+        <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl border border-slate-150 shadow-xl max-w-md w-full overflow-hidden animate-fadeIn text-left">
+            
+            <div className="p-5 border-b border-slate-100 flex items-center justify-between">
+              <h3 className="text-sm font-black text-slate-900 uppercase tracking-tight flex items-center gap-2">
+                <ListTodo className="w-4 h-4 text-teal-850" />
+                <span>Edit Project Scoped Task</span>
+              </h3>
+              <button 
+                onClick={() => {
+                  setIsEditTaskOpen(false);
+                  setEditingTask(null);
+                }}
+                className="text-slate-400 hover:text-slate-600 hover:bg-slate-50 p-1.5 rounded-lg transition cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleEditTaskSubmit} className="p-5 space-y-4">
+              
+              <div className="space-y-1">
+                <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Task Title</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. Optimize postgres composite indexes"
+                  value={newTaskTitle}
+                  onChange={(e) => setNewTaskTitle(e.target.value)}
+                  className="w-full bg-slate-50 border border-slate-150 px-3.5 py-2 rounded-xl text-xs font-bold text-slate-700 focus:outline-none"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Description & Specs</label>
+                <textarea
+                  required
+                  rows={2}
+                  placeholder="Provide checklist parameters..."
+                  value={newTaskDesc}
+                  onChange={(e) => setNewTaskDesc(e.target.value)}
+                  className="w-full bg-slate-50 border border-slate-150 px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-700 focus:outline-none"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-1">
+                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Assignee</label>
+                  <select
+                    value={newTaskAssigneeId}
+                    onChange={(e) => setNewTaskAssigneeId(e.target.value)}
+                    className="w-full bg-slate-50 border border-slate-150 px-3 py-2 rounded-xl text-xs font-bold text-slate-700 focus:outline-none"
+                  >
+                    {employees.map(emp => (
+                      <option key={emp.id} value={emp.id}>
+                        {emp.firstName} {emp.lastName} ({emp.designation})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Priority</label>
+                  <select
+                    value={newTaskPriority}
+                    onChange={(e) => setNewTaskPriority(e.target.value as any)}
+                    className="w-full bg-slate-50 border border-slate-150 px-3 py-2 rounded-xl text-xs font-bold text-slate-700 focus:outline-none"
+                  >
+                    <option value="Low">Low</option>
+                    <option value="Medium">Medium</option>
+                    <option value="High">High</option>
+                    <option value="Critical">Critical</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-1">
+                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Due Date</label>
+                  <input
+                    type="date"
+                    required
+                    value={newTaskDue}
+                    onChange={(e) => setNewTaskDue(e.target.value)}
+                    className="w-full bg-slate-50 border border-slate-150 px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-700 focus:outline-none"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Est. Hours</label>
+                  <input
+                    type="number"
+                    required
+                    value={newTaskEst}
+                    onChange={(e) => setNewTaskEst(Number(e.target.value))}
+                    className="w-full bg-slate-50 border border-slate-150 px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-700 focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Tags (comma-separated)</label>
+                <input
+                  type="text"
+                  placeholder="Database, Refactor, QA"
+                  value={newTaskTagString}
+                  onChange={(e) => setNewTaskTagString(e.target.value)}
+                  className="w-full bg-slate-50 border border-slate-150 px-3.5 py-2 rounded-xl text-xs font-bold text-slate-700 focus:outline-none"
+                />
+              </div>
+
+              <div className="pt-3 border-t border-slate-100 flex items-center justify-between">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (confirm('Are you sure you want to delete this task and all its comments?')) {
+                      handleDeleteTask(editingTask.id);
+                      setIsEditTaskOpen(false);
+                      setEditingTask(null);
+                    }
+                  }}
+                  className="px-3.5 py-2.5 bg-rose-50 hover:bg-rose-100 border border-rose-100 rounded-xl text-xs font-bold text-rose-700 transition cursor-pointer flex items-center gap-1"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Delete</span>
+                </button>
+
+                <div className="flex items-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsEditTaskOpen(false);
+                      setEditingTask(null);
+                    }}
+                    className="px-4 py-2.5 bg-slate-50 border border-slate-150 rounded-xl text-xs font-bold text-slate-600 hover:text-slate-800 transition cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="px-4 py-2.5 bg-teal-800 hover:bg-teal-700 text-white rounded-xl text-xs font-bold transition shadow-sm cursor-pointer"
+                  >
+                    Save Changes
+                  </button>
+                </div>
               </div>
 
             </form>

@@ -12,6 +12,9 @@ import {
   logoutUser,
   refreshTokens,
   registerUser,
+  requestPasswordReset,
+  resetUserPassword,
+  softDeleteUser,
   updateUser,
   type TokenPair,
 } from './auth.service';
@@ -74,6 +77,26 @@ export const logout = catchAsync(async (req: Request, res: Response) => {
   res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Logged out successfully'));
 });
 
+export const forgotPassword = catchAsync(async (req: Request, res: Response) => {
+  const { email } = req.body as { email: string };
+  const { resetToken } = await requestPasswordReset(email);
+  res.status(StatusCodes.OK).json(
+    new ApiResponse(
+      StatusCodes.OK,
+      'If an account exists for this email, a password reset token has been generated',
+      { resetToken },
+    ),
+  );
+});
+
+export const resetPassword = catchAsync(async (req: Request, res: Response) => {
+  const { token, newPassword } = req.body as { token: string; newPassword: string };
+  await resetUserPassword(token, newPassword);
+  res
+    .status(StatusCodes.OK)
+    .json(new ApiResponse(StatusCodes.OK, 'Password reset successfully. You can now sign in.'));
+});
+
 export const me = catchAsync(async (req: Request, res: Response) => {
   const user = await getUserProfile(req.user!.id);
   if (!user) {
@@ -102,6 +125,11 @@ export const getUsers = catchAsync(async (_req: Request, res: Response) => {
 export const patchUser = catchAsync(async (req: Request, res: Response) => {
   const user = await updateUser(req.params.id, req.body);
   res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'User updated successfully', { user }));
+});
+
+export const deleteUser = catchAsync(async (req: Request, res: Response) => {
+  await softDeleteUser(req.params.id, req.user!.id);
+  res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'User deleted successfully'));
 });
 
 export const tokensResponse = (tokens: TokenPair): TokenPair => tokens;

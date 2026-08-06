@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Employee, Roster, Attendance, Task, Role, JobApplication, UpcomingInterview, LeaveRequest } from '../../types';
+import { getMyAttendance } from '../../services/attendance';
 import { 
   Users, 
   UserCheck, 
@@ -17,7 +18,6 @@ import {
   ChevronDown,
   Mail,
   CalendarDays as CalendarIcon,
-  CheckCircle,
   FileText,
   AlertCircle,
   MapPin
@@ -33,6 +33,7 @@ interface DashboardModuleProps {
   upcomingInterviews: UpcomingInterview[];
   leaveRequests?: LeaveRequest[];
   currentUserName?: string;
+  currentEmployeeId?: string | null;
   onNavigateTab?: (tabId: string) => void;
   onViewRecruitment: () => void;
   onCheckIn?: (notes: string, photo: string, gps: { lat: number; lng: number; address: string }) => void;
@@ -49,6 +50,7 @@ export default function DashboardModule({
   upcomingInterviews = [],
   leaveRequests = [],
   currentUserName = 'Wolf Pixel',
+  currentEmployeeId,
   onNavigateTab,
   onViewRecruitment,
   onCheckIn,
@@ -57,7 +59,6 @@ export default function DashboardModule({
   const [selectedTimeFilter, setSelectedTimeFilter] = useState<'1d' | '7d' | '1m' | '1y' | 'All'>('7d');
   const [isAddNewOpen, setIsAddNewOpen] = useState(false);
   const [activePerformerId, setActivePerformerId] = useState<string | null>(null);
-  const [performerActionMessage, setPerformerActionMessage] = useState<string | null>(null);
 
   // Real "today" (UTC, matching the seeded demo dataset)
   const realToday = new Date();
@@ -68,34 +69,66 @@ export default function DashboardModule({
   const [quickNotes, setQuickNotes] = useState('');
   const [quickLocation, setQuickLocation] = useState<'hq' | 'remote'>('hq');
 
-  // Find the current user's employee record + today's log from real data
-  const myEmployee = employees.find((e) => `${e.firstName} ${e.lastName}` === currentUserName);
-  const myTodayLog = attendances.find(
-    (att) => att.employeeId === myEmployee?.id && att.date === today
-  );
+  // Find the current user's employee record from real data
+  const myEmployee =
+    employees.find((e) => e.id === currentEmployeeId) ??
+    employees.find((e) => `${e.firstName} ${e.lastName}` === currentUserName);
 
-  const handleQuickCheckIn = () => {
-    if (onCheckIn) {
-      const gps = quickLocation === 'hq' 
-        ? { lat: 37.7749, lng: -122.4194, address: 'San Francisco Office HQ, 1st Floor' }
-        : { lat: 37.3382, lng: -121.8863, address: 'Remote (Home / Cafe)' };
-      const defaultPhoto = 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=200&h=200';
-      onCheckIn(quickNotes.trim() || 'Instant Check-In from Dashboard', defaultPhoto, gps);
-      setQuickNotes('');
-      setPerformerActionMessage('Quick check-in logged successfully!');
-      setTimeout(() => setPerformerActionMessage(null), 3000);
+  // Today's check-in status, fetched live from the attendance API
+  const [myTodayRecord, setMyTodayRecord] = useState<Attendance | null>(null);
+  const [myTodayLoading, setMyTodayLoading] = useState(true);
+  const [myTodayError, setMyTodayError] = useState(false);
+  const loadedOnceRef = useRef(false);
+
+  const refreshMyToday = async () => {
+    if (!loadedOnceRef.current) setMyTodayLoading(true);
+    try {
+      const records = await getMyAttendance({ from: today, to: today, limit: 5 });
+      setMyTodayRecord(records[0] ?? null);
+      setMyTodayError(false);
+    } catch {
+      setMyTodayError(true);
+    } finally {
+      loadedOnceRef.current = true;
+      setMyTodayLoading(false);
     }
   };
 
-  const handleQuickCheckOut = () => {
-    if (onCheckOut) {
-      const gps = quickLocation === 'hq'
-        ? { lat: 37.7749, lng: -122.4194, address: 'San Francisco Office HQ, 1st Floor' }
-        : { lat: 37.3382, lng: -121.8863, address: 'Remote (Home / Cafe)' };
-      onCheckOut(quickNotes.trim() || 'Instant Check-Out from Dashboard', gps);
+  useEffect(() => {
+    void refreshMyToday();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [myEmployee?.id]);
+
+  const [quickBusy, setQuickBusy] = useState(false);
+
+  const handleQuickCheckIn = async () => {
+    if (!onCheckIn) return;
+    const gps = quickLocation === 'hq'
+      ? { lat: 37.7749, lng: -122.4194, address: 'San Francisco Office HQ, 1st Floor' }
+      : { lat: 37.3382, lng: -121.8863, address: 'Remote (Home / Cafe)' };
+    const defaultPhoto = 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=200&h=200';
+    setQuickBusy(true);
+    try {
+      await onCheckIn(quickNotes.trim() || 'Instant Check-In from Dashboard', defaultPhoto, gps);
       setQuickNotes('');
-      setPerformerActionMessage('Quick check-out logged successfully!');
-      setTimeout(() => setPerformerActionMessage(null), 3000);
+      void refreshMyToday();
+    } finally {
+      setQuickBusy(false);
+    }
+  };
+
+  const handleQuickCheckOut = async () => {
+    if (!onCheckOut) return;
+    const gps = quickLocation === 'hq'
+      ? { lat: 37.7749, lng: -122.4194, address: 'San Francisco Office HQ, 1st Floor' }
+      : { lat: 37.3382, lng: -121.8863, address: 'Remote (Home / Cafe)' };
+    setQuickBusy(true);
+    try {
+      await onCheckOut(quickNotes.trim() || 'Instant Check-Out from Dashboard', gps);
+      setQuickNotes('');
+      void refreshMyToday();
+    } finally {
+      setQuickBusy(false);
     }
   };
 
@@ -187,9 +220,7 @@ export default function DashboardModule({
 
   const handleActionClick = (performerName: string, actionType: string, tabId: string) => {
     setActivePerformerId(null);
-    setPerformerActionMessage(`Succesfully requested: "${actionType}" for ${performerName}. Redirecting...`);
     setTimeout(() => {
-      setPerformerActionMessage(null);
       if (onNavigateTab) {
         onNavigateTab(tabId);
       }
@@ -199,14 +230,6 @@ export default function DashboardModule({
   return (
     <div className="space-y-6 animate-fadeIn text-slate-800">
       
-      {/* Performer action banner notification */}
-      {performerActionMessage && (
-        <div className="fixed top-6 right-6 z-50 bg-teal-850 bg-teal-900 text-white px-5 py-3.5 rounded-xl shadow-xl flex items-center gap-3 animate-fadeIn border border-teal-750 text-xs font-bold">
-          <CheckCircle className="w-4 h-4 text-teal-300 shrink-0" />
-          <span>{performerActionMessage}</span>
-        </div>
-      )}
-
       {/* Top Welcome Title Banner */}
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
@@ -506,8 +529,30 @@ export default function DashboardModule({
               </span>
             </div>
 
-            {myTodayLog ? (
-              myTodayLog.checkOutTime ? (
+            {myTodayLoading ? (
+              <div className="space-y-3.5">
+                <div className="bg-slate-50 border border-slate-100 rounded-xl p-3 text-center">
+                  <p className="text-[10px] font-black text-slate-400 uppercase tracking-wider">Shift Status</p>
+                  <p className="text-xs font-bold text-slate-600 mt-0.5">Checking your attendance status...</p>
+                </div>
+                <div className="h-10 bg-slate-100 animate-pulse rounded-xl"></div>
+              </div>
+            ) : myTodayError ? (
+              <div className="space-y-3.5">
+                <div className="bg-rose-50/40 border border-rose-100/60 rounded-xl p-3 text-center">
+                  <p className="text-[10px] font-black text-rose-500 uppercase tracking-wider">Status Unavailable</p>
+                  <p className="text-xs font-bold text-slate-600 mt-0.5">Could not load your attendance status.</p>
+                </div>
+                <button
+                  onClick={() => void refreshMyToday()}
+                  disabled={quickBusy}
+                  className="w-full text-center py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-black rounded-xl transition cursor-pointer disabled:opacity-60"
+                >
+                  Retry
+                </button>
+              </div>
+            ) : myTodayRecord ? (
+              myTodayRecord.checkOutTime ? (
                 // Checked out
                 <div className="space-y-3.5">
                   <div className="bg-slate-50 border border-slate-100 rounded-xl p-3 text-center">
@@ -516,17 +561,17 @@ export default function DashboardModule({
                     <div className="flex items-center justify-around mt-2.5 text-[10px] font-semibold text-slate-500 border-t border-slate-100/60 pt-2">
                       <div>
                         <span className="block text-slate-400 font-bold uppercase tracking-widest text-[8px]">In</span>
-                        <span className="text-slate-700 font-extrabold">{new Date(myTodayLog.checkInTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                        <span className="text-slate-700 font-extrabold">{new Date(myTodayRecord.checkInTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
                       </div>
                       <div className="border-l border-slate-200 h-5"></div>
                       <div>
                         <span className="block text-slate-400 font-bold uppercase tracking-widest text-[8px]">Out</span>
-                        <span className="text-slate-700 font-extrabold">{new Date(myTodayLog.checkOutTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                        <span className="text-slate-700 font-extrabold">{new Date(myTodayRecord.checkOutTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
                       </div>
                       <div className="border-l border-slate-200 h-5"></div>
                       <div>
                         <span className="block text-slate-400 font-bold uppercase tracking-widest text-[8px]">Hours</span>
-                        <span className="text-teal-700 font-extrabold">{(myTodayLog.workingHours || 8).toFixed(1)}h</span>
+                        <span className="text-teal-700 font-extrabold">{(myTodayRecord.workingHours || 8).toFixed(1)}h</span>
                       </div>
                     </div>
                   </div>
@@ -542,7 +587,7 @@ export default function DashboardModule({
                 <div className="space-y-3.5">
                   <div className="bg-emerald-50/40 border border-emerald-100/50 rounded-xl p-3 text-center">
                     <p className="text-[10px] font-black text-emerald-600 uppercase tracking-wider">Active Shift</p>
-                    <p className="text-xs font-bold text-slate-700 mt-0.5">Checked In at {new Date(myTodayLog.checkInTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</p>
+                    <p className="text-xs font-bold text-slate-700 mt-0.5">Checked In at {new Date(myTodayRecord.checkInTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</p>
                     <span className="inline-block text-[9px] text-teal-600 bg-teal-50 px-2 py-0.5 rounded-full mt-1.5 font-bold animate-pulse">On-Shift</span>
                   </div>
 
@@ -555,11 +600,12 @@ export default function DashboardModule({
                     />
 
                     <button
-                      onClick={handleQuickCheckOut}
-                      className="w-full bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-500 hover:to-amber-500 text-white py-2.5 rounded-xl font-extrabold text-xs shadow-md shadow-orange-900/10 hover:shadow-lg transition cursor-pointer flex items-center justify-center gap-1.5"
+                      onClick={() => void handleQuickCheckOut()}
+                      disabled={quickBusy}
+                      className="w-full bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-500 hover:to-amber-500 text-white py-2.5 rounded-xl font-extrabold text-xs shadow-md shadow-orange-900/10 hover:shadow-lg transition cursor-pointer flex items-center justify-center gap-1.5 disabled:opacity-60"
                     >
-                      <Clock className="w-3.5 h-3.5 animate-spin" />
-                      <span>Instant Check-Out</span>
+                      <Clock className={`w-3.5 h-3.5 ${quickBusy ? 'animate-spin' : ''}`} />
+                      <span>{quickBusy ? 'Checking Out...' : 'Instant Check-Out'}</span>
                     </button>
                   </div>
                 </div>
@@ -611,11 +657,12 @@ export default function DashboardModule({
                   </div>
 
                   <button
-                    onClick={handleQuickCheckIn}
-                    className="w-full bg-teal-800 hover:bg-teal-700 text-white py-2.5 rounded-xl font-extrabold text-xs shadow-md shadow-teal-950/10 hover:shadow-lg transition cursor-pointer flex items-center justify-center gap-1.5"
+                    onClick={() => void handleQuickCheckIn()}
+                    disabled={quickBusy}
+                    className="w-full bg-teal-800 hover:bg-teal-700 text-white py-2.5 rounded-xl font-extrabold text-xs shadow-md shadow-teal-950/10 hover:shadow-lg transition cursor-pointer flex items-center justify-center gap-1.5 disabled:opacity-60"
                   >
-                    <span>Check In Now</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
+                    <span>{quickBusy ? 'Checking In...' : 'Check In Now'}</span>
+                    {!quickBusy && <ArrowRight className="w-3.5 h-3.5" />}
                   </button>
                 </div>
               </div>

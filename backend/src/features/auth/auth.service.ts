@@ -1,6 +1,9 @@
+import { createHash, randomBytes } from 'node:crypto';
 import jwt, { type SignOptions } from 'jsonwebtoken';
 import type { HydratedDocument } from 'mongoose';
 import { env } from '../../config/env';
+import logger from '../../config/logger';
+import { isEmailEnabled, sendPasswordResetEmail } from '../../services/email.service';
 import { ApiError } from '../../utils/ApiError';
 import { Role } from '../role/role.model';
 import { User, type User as UserDoc } from './auth.model';
@@ -138,6 +141,10 @@ export async function loginUser(
     throw ApiError.forbidden('This account has been deactivated. Contact your administrator.');
   }
 
+  if (user.isDeleted) {
+    throw ApiError.forbidden('This account has been removed. Contact your administrator.');
+  }
+
   const tokens = generateTokenPair({
     _id: user._id.toString(),
     email: user.email,
@@ -211,12 +218,76 @@ export async function getUserProfile(userId: string): Promise<AuthUserJson | nul
   return attachPermissions(user);
 }
 
+const RESET_TOKEN_TTL_MINUTES = 30;
+
+function hashResetToken(token: string): string {
+  return createHash('sha256').update(token).digest('hex');
+}
+
+/**
+ * Issues a password reset token for the account matching `email` and delivers
+ * the reset link by email when SMTP is configured. When email delivery is not
+ * configured, the raw token is returned so the client can proceed (dev mode).
+ */
+export async function requestPasswordReset(email: string): Promise<{ resetToken: string | null }> {
+  const user = await User.findOne({ email: email.toLowerCase(), isDeleted: { $ne: true } });
+  if (!user) {
+    return { resetToken: null };
+  }
+
+  const resetToken = randomBytes(32).toString('hex');
+  user.passwordResetToken = hashResetToken(resetToken);
+  user.passwordResetExpires = new Date(Date.now() + RESET_TOKEN_TTL_MINUTES * 60 * 1000);
+  await user.save({ validateModifiedOnly: true });
+
+  const resetLink = `${env.FRONTEND_URL}/reset-password/${resetToken}`;
+  if (isEmailEnabled()) {
+    await sendPasswordResetEmail({ to: user.email, name: user.name, resetLink });
+    return { resetToken: null };
+  }
+
+  logger.info(`🔗 [DEV] Password reset link: ${resetLink}`);
+  return { resetToken };
+}
+
+export async function resetUserPassword(resetToken: string, newPassword: string): Promise<void> {
+  const user = await User.findOne({
+    passwordResetToken: hashResetToken(resetToken),
+    passwordResetExpires: { $gt: new Date() },
+  });
+  if (!user) {
+    throw ApiError.badRequest(
+      'Reset token is invalid or has expired. Please request a new one.',
+    );
+  }
+
+  user.password = newPassword;
+  user.passwordResetToken = null;
+  user.passwordResetExpires = null;
+  user.refreshToken = null;
+  await user.save();
+}
+
 export async function listUsers(): Promise<AuthUserJson[]> {
-  const users = await User.find().sort({ createdAt: 1 }).lean();
+  const users = await User.find({ isDeleted: { $ne: true } }).sort({ createdAt: 1 }).lean();
   const roleNames = [...new Set(users.map((u) => u.role))];
   const roles = await Role.find({ name: { $in: roleNames } }).select('name permissions').lean();
   const permissionsByRole = new Map(roles.map((r) => [r.name, r.permissions]));
   return users.map((user) => ({ ...user, permissions: permissionsByRole.get(user.role) ?? [] }) as AuthUserJson);
+}
+
+export async function softDeleteUser(userId: string, actorId: string): Promise<void> {
+  if (userId === actorId) {
+    throw ApiError.badRequest('You cannot delete your own account');
+  }
+  const user = await User.findById(userId);
+  if (!user) {
+    throw ApiError.notFound('User not found');
+  }
+  user.isDeleted = true;
+  user.isActive = false;
+  user.refreshToken = null;
+  await user.save({ validateModifiedOnly: true });
 }
 
 export async function updateUser(
@@ -225,6 +296,9 @@ export async function updateUser(
 ): Promise<AuthUserJson> {
   const user = await User.findById(userId);
   if (!user) {
+    throw ApiError.notFound('User not found');
+  }
+  if (user.isDeleted) {
     throw ApiError.notFound('User not found');
   }
 

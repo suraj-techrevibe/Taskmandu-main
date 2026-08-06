@@ -18,6 +18,7 @@ import projectRoutes from '../features/project/project.route';
 import dashboardRoutes from '../features/dashboard/dashboard.route';
 import reportRoutes from '../features/report/report.route';
 import roleRoutes from '../features/role/role.route';
+import departmentRoutes from '../features/department/department.route';
 import invitationRoutes from '../features/invitation/invitation.route';
 
 const router = Router();
@@ -50,6 +51,7 @@ router.use('/projects', projectRoutes);
 router.use('/dashboard', dashboardRoutes);
 router.use('/reports', reportRoutes);
 router.use('/roles', roleRoutes);
+router.use('/departments', departmentRoutes);
 router.use('/invitations', invitationRoutes);
 
 export default router;

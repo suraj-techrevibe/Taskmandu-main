@@ -1,20 +1,22 @@
 import React, { useState } from 'react';
-import { OnboardingProfile, Employee, Role } from '../../types';
-import { FileText, UserPlus, Laptop, CheckSquare, Sparkles, UserCheck, ShieldAlert, Plus, Check, Trash2, ArrowRight, ArrowLeft } from 'lucide-react';
+import { OnboardingProfile, Employee, Role, Department } from '../../types';
+import { FileText, UserPlus, Laptop, CheckSquare, Sparkles, UserCheck, ShieldAlert, Plus, Check, Trash2, ArrowRight, ArrowLeft, RefreshCw } from 'lucide-react';
 
 interface OnboardingModuleProps {
   onboardings: OnboardingProfile[];
   employees: Employee[];
   currentRole: Role;
+  departments?: Department[];
   onUpdateOnboarding: (id: string, updated: Partial<OnboardingProfile>) => void;
   onAddOnboarding: (profile: Omit<OnboardingProfile, 'id' | 'currentStep' | 'isCompleted'>) => void;
-  onActivateEmployee: (id: string) => void;
+  onActivateEmployee: (id: string) => Promise<void> | void;
 }
 
 export default function OnboardingModule({
   onboardings,
   employees,
   currentRole,
+  departments = [],
   onUpdateOnboarding,
   onAddOnboarding,
   onActivateEmployee
@@ -36,13 +38,27 @@ export default function OnboardingModule({
   const [designation, setDesignation] = useState('Junior Developer');
   const [empType, setEmpType] = useState('Full-Time');
   const [salary, setSalary] = useState(70000);
-  const [joiningDate, setJoiningDate] = useState('2026-07-20');
-  const [managerId, setManagerId] = useState('emp-103');
+  const now = new Date();
+  const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  const [joiningDate, setJoiningDate] = useState(todayStr);
+  const [managerId, setManagerId] = useState('');
 
   // RBAC guard
   const hasHRRight = currentRole === 'Super Admin' || currentRole === 'HR';
 
   const activeProfile = onboardings.find(p => p.id === selectedProfileId);
+
+  const [activating, setActivating] = useState(false);
+
+  const handleActivate = async () => {
+    if (!activeProfile || activating) return;
+    setActivating(true);
+    try {
+      await onActivateEmployee(activeProfile.id);
+    } finally {
+      setActivating(false);
+    }
+  };
 
   const handleAddSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -51,7 +67,7 @@ export default function OnboardingModule({
       return;
     }
 
-    const mockEmployeeId = `EMP-${100 + employees.length + onboardings.length + 1}`;
+    const proposedEmployeeId = `EMP-${100 + employees.length + onboardings.length + 1}`;
 
     onAddOnboarding({
       personalDetails: {
@@ -65,7 +81,7 @@ export default function OnboardingModule({
         emergencyContact
       },
       employmentInfo: {
-        employeeId: mockEmployeeId,
+        employeeId: proposedEmployeeId,
         department: dept,
         designation,
         employmentType: empType,
@@ -292,6 +308,11 @@ export default function OnboardingModule({
                     <option value="HR">HR</option>
                     <option value="Operations">Operations</option>
                     <option value="Marketing">Marketing</option>
+                    {departments
+                      .filter((d) => d.isActive && !['Engineering', 'HR', 'Operations', 'Marketing'].includes(d.name))
+                      .map((d) => (
+                        <option key={d.id} value={d.name}>{d.name}</option>
+                      ))}
                   </select>
                 </div>
                 <div className="space-y-1">
@@ -338,9 +359,12 @@ export default function OnboardingModule({
                   onChange={(e) => setManagerId(e.target.value)}
                   className="w-full text-xs border border-gray-200 rounded-lg p-2 bg-gray-50"
                 >
-                  <option value="emp-103">David Vance (Engineering Manager)</option>
-                  <option value="emp-102">Sarah Jenkins (Operations Director)</option>
-                  <option value="admin">Super Admin</option>
+                  <option value="">Select manager…</option>
+                  {employees.map((emp) => (
+                    <option key={emp.id} value={emp.id}>
+                      {emp.firstName} {emp.lastName} ({emp.designation})
+                    </option>
+                  ))}
                 </select>
               </div>
 
@@ -505,7 +529,13 @@ export default function OnboardingModule({
                         <p><span className="font-bold text-gray-700">Employment Type:</span> {activeProfile.employmentInfo.employmentType}</p>
                         <p><span className="font-bold text-gray-700">Proposed Salary:</span> ${activeProfile.employmentInfo.salary.toLocaleString()}/yr</p>
                         <p><span className="font-bold text-gray-700">Target Join Date:</span> {activeProfile.employmentInfo.joiningDate}</p>
-                        <p><span className="font-bold text-gray-700">Reporting Manager:</span> David Vance</p>
+                        <p>
+                          <span className="font-bold text-gray-700">Reporting Manager:</span>{' '}
+                          {(() => {
+                            const manager = employees.find((e) => e.id === activeProfile.employmentInfo.reportingManagerId);
+                            return manager ? `${manager.firstName} ${manager.lastName}` : '—';
+                          })()}
+                        </p>
                       </div>
                     </div>
                   </div>
@@ -657,11 +687,16 @@ export default function OnboardingModule({
                     <div>
                       <button
                         id="activate-employee-action-btn"
-                        onClick={() => onActivateEmployee(activeProfile.id)}
-                        className="px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer inline-flex items-center gap-2"
+                        onClick={() => void handleActivate()}
+                        disabled={activating}
+                        className="px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer inline-flex items-center gap-2 disabled:opacity-60 disabled:cursor-wait"
                       >
-                        <UserCheck className="w-4 h-4" />
-                        <span>ACTIVATE EMPLOYEE ACCOUNT</span>
+                        {activating ? (
+                          <RefreshCw className="w-4 h-4 animate-spin" />
+                        ) : (
+                          <UserCheck className="w-4 h-4" />
+                        )}
+                        <span>{activating ? 'ACTIVATING ACCOUNT…' : 'ACTIVATE EMPLOYEE ACCOUNT'}</span>
                       </button>
                     </div>
                   </div>

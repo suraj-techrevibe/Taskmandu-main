@@ -20,6 +20,7 @@ const envSchema = z.object({
   SMTP_USER: z.string().optional().default(''),
   SMTP_PASS: z.string().optional().default(''),
   SMTP_FROM: z.string().optional().default('Taskmandu <no-reply@taskmandu.com>'),
+  ATTENDANCE_ALLOWED_IPS: z.string().optional().default(''),
 });
 
 const parsed = envSchema.safeParse(process.env);

@@ -41,6 +41,10 @@ export const updateUser = async (userId: string, patch: { role?: Role; isActive?
   return res.user;
 };
 
+export const deleteUser = async (userId: string): Promise<void> => {
+  await apiDelete(`/auth/users/${userId}`);
+};
+
 export const listInvitations = async (): Promise<Invitation[]> => {
   const res = await apiGet<{ invitations: Invitation[] }>('/invitations');
   return res.invitations;

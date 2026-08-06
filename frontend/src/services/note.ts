@@ -1,4 +1,5 @@
-import { apiGet, apiPost, apiPatch, apiDelete, unwrapItems } from './http';
+import { apiGet, apiList, apiPost, apiPatch, apiDelete, unwrapItems } from './http';
+import type { PaginatedResponse } from './http';
 
 export interface NoteDoc {
   id: string;
@@ -53,4 +54,27 @@ export async function updateNote(id: string, patch: Partial<CreateNoteInput>): P
 
 export async function deleteNote(id: string): Promise<void> {
   await apiDelete(`/notes/${id}`);
+}
+
+export interface ListNotePageParams {
+  page?: number;
+  limit?: number;
+  search?: string;
+  category?: string;
+  pinned?: string;
+  sortBy?: string;
+  sortOrder?: 'asc' | 'desc';
+}
+
+export async function listNotePage(params: ListNotePageParams = {}): Promise<PaginatedResponse<NoteDoc>> {
+  const query = new URLSearchParams();
+  query.set('page', String(params.page ?? 1));
+  query.set('limit', String(params.limit ?? 12));
+  query.set('sortBy', params.sortBy ?? 'createdAt');
+  query.set('sortOrder', params.sortOrder ?? 'desc');
+  if (params.search) query.set('search', params.search);
+  if (params.category) query.set('category', params.category);
+  if (params.pinned) query.set('pinned', params.pinned);
+  const res = await apiList<Record<string, any>>(`/notes?${query.toString()}`);
+  return { items: res.items.map(mapNote), pagination: res.pagination };
 }

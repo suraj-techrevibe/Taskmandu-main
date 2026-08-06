@@ -16,9 +16,12 @@ const userSchema = new Schema(
     role: { type: String, required: true, trim: true, index: true },
     employeeId: { type: String, default: null },
     isActive: { type: Boolean, default: true },
+    isDeleted: { type: Boolean, default: false, index: true },
     lastLoginAt: { type: Date, default: null },
     refreshToken: { type: String, select: false, default: null },
     passwordChangedAt: { type: Date, default: null },
+    passwordResetToken: { type: String, select: false, default: null },
+    passwordResetExpires: { type: Date, default: null },
   },
   {
     timestamps: true,

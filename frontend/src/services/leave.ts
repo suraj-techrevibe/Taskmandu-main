@@ -1,4 +1,5 @@
-import { apiGet, apiPatch, apiPost, unwrapItems } from './http';
+import { apiGet, apiList, apiPatch, apiPost, unwrapItems } from './http';
+import type { PaginatedResponse } from './http';
 import type { LeaveRequest } from '../types';
 
 export type LeaveStatus = LeaveRequest['status'];
@@ -76,4 +77,33 @@ export async function actionLeave(
 ): Promise<LeaveRequest> {
   const res = await apiPatch<LeaveDoc>(`/leaves/${id}/action`, { status, notes });
   return mapLeave(res);
+}
+
+export interface ListLeavePageParams {
+  page?: number;
+  limit?: number;
+  status?: string;
+  leaveType?: string;
+  employeeId?: string;
+  from?: string;
+  to?: string;
+  sortBy?: string;
+  sortOrder?: 'asc' | 'desc';
+}
+
+export async function listLeavePage(
+  params: ListLeavePageParams = {},
+): Promise<PaginatedResponse<LeaveRequest>> {
+  const query = new URLSearchParams();
+  query.set('page', String(params.page ?? 1));
+  query.set('limit', String(params.limit ?? 10));
+  query.set('sortBy', params.sortBy ?? 'createdAt');
+  query.set('sortOrder', params.sortOrder ?? 'desc');
+  if (params.status) query.set('status', params.status);
+  if (params.leaveType) query.set('leaveType', params.leaveType);
+  if (params.employeeId) query.set('employeeId', params.employeeId);
+  if (params.from) query.set('from', params.from);
+  if (params.to) query.set('to', params.to);
+  const res = await apiList<LeaveDoc>(`/leaves?${query.toString()}`);
+  return { items: res.items.map(mapLeave), pagination: res.pagination };
 }

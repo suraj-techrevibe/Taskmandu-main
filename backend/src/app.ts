@@ -8,6 +8,7 @@ import { apiRateLimiter } from './middlewares/rate-limiter';
 import { errorHandler } from './middlewares/error-handler';
 import { notFoundHandler } from './middlewares/not-found';
 import { httpLogger } from './middlewares/http-logger';
+import { UPLOAD_ROOT } from './middlewares/upload';
 import apiRoutes from './routes';
 
 export function createApp(): Express {
@@ -27,6 +28,7 @@ export function createApp(): Express {
   app.use(cookieParser());
   app.use(httpLogger());
   app.use('/api/v1', apiRateLimiter);
+  app.use('/uploads', express.static(UPLOAD_ROOT));
 
   // ---------- Routes ----------
   app.get('/', (_req, res) => {

@@ -1,18 +1,15 @@
 import React, { useState } from 'react';
 import { AuthUser } from '../../types';
-import { Shield, Key, Mail, User, UserPlus, ArrowRight, RefreshCw, Eye, EyeOff, Lock, Home } from 'lucide-react';
-import { login, register, saveSession } from '../../services/auth';
+import { Key, Mail, User, UserPlus, ArrowRight, RefreshCw, Eye, EyeOff, Lock } from 'lucide-react';
+import { login, register, saveSession, forgotPassword, resetPassword } from '../../services/auth';
 import { toast } from '../../services/toast';
 
 interface AuthModuleProps {
   onLoginSuccess: (user: AuthUser) => void;
-  onBack?: () => void;
 }
 
-const DEMO_PASSWORD = 'Techmandu@123';
-
-export default function AuthModule({ onLoginSuccess, onBack }: AuthModuleProps) {
-  const [screen, setScreen] = useState<'login' | 'register'>('login');
+export default function AuthModule({ onLoginSuccess }: AuthModuleProps) {
+  const [screen, setScreen] = useState<'login' | 'register' | 'forgot'>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [username, setUsername] = useState('');
@@ -20,11 +17,10 @@ export default function AuthModule({ onLoginSuccess, onBack }: AuthModuleProps) 
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
-  const QUICK_PROFILES = [
-    { name: 'Alex Rivera', role: 'Super Admin' as const, email: 'alex@techmandu.com', avatar: 'AR', desc: 'Full platform access' },
-    { name: 'Elena Rostova', role: 'HR' as const, email: 'elena@techmandu.com', avatar: 'ER', desc: 'Users, invites & onboarding' },
-    { name: 'David Kim', role: 'Employee' as const, email: 'david@techmandu.com', avatar: 'DK', desc: 'Check in & tasks view' },
-  ];
+  // Forgot-password flow states
+  const [resetToken, setResetToken] = useState<string | null>(null);
+  const [tokenInput, setTokenInput] = useState('');
+  const [newPassword, setNewPassword] = useState('');
 
   const runLogin = async (loginEmail: string, loginPassword: string, successMessage?: string) => {
     setLoading(true);
@@ -49,12 +45,6 @@ export default function AuthModule({ onLoginSuccess, onBack }: AuthModuleProps) 
       return;
     }
     void runLogin(email.trim(), password);
-  };
-
-  const handleQuickLogin = (profileEmail: string) => {
-    setEmail(profileEmail);
-    setPassword(DEMO_PASSWORD);
-    void runLogin(profileEmail, DEMO_PASSWORD, 'Welcome back! Session established.');
   };
 
   const handleRegisterSubmit = async (e: React.FormEvent) => {
@@ -82,17 +72,75 @@ export default function AuthModule({ onLoginSuccess, onBack }: AuthModuleProps) 
     }
   };
 
-  const handleForgotPassword = () => {
-    toast.info('Please contact your HR administrator to reset your password.');
+  const handleForgotPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!email.trim()) {
+      setMessage({ type: 'error', text: 'Please enter your registered corporate email.' });
+      return;
+    }
+    setLoading(true);
+    setMessage(null);
+    try {
+      const { resetToken: token } = await forgotPassword(email.trim());
+      if (token) {
+        // Email delivery not configured: surface the token for the dev flow
+        setResetToken(token);
+        setTokenInput(token);
+        setMessage({
+          type: 'success',
+          text: 'A reset token has been generated. Set your new password below.',
+        });
+      } else {
+        setMessage({
+          type: 'success',
+          text: 'If an account exists for this email, a password reset link has been sent. Check your inbox.',
+        });
+        setEmail('');
+      }
+    } catch {
+      // Backend error message is surfaced by the global error handler.
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleResetSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const token = tokenInput.trim();
+    if (!token) {
+      setMessage({ type: 'error', text: 'Please enter the reset token.' });
+      return;
+    }
+    if (!newPassword || newPassword.length < 8) {
+      setMessage({ type: 'error', text: 'New password must be at least 8 characters long.' });
+      return;
+    }
+    setLoading(true);
+    setMessage(null);
+    try {
+      await resetPassword(token, newPassword);
+      toast.success('Password reset successfully. You can now sign in.');
+      setPassword('');
+      setNewPassword('');
+      setTokenInput('');
+      setResetToken(null);
+      setScreen('login');
+    } catch {
+      // Backend error message is surfaced by the global error handler.
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
     <div className="w-full max-w-md mx-auto space-y-8 py-10 animate-fadeIn text-slate-800">
       {/* Brand Logo and Title */}
       <div className="flex flex-col items-center text-center space-y-3">
-        <div className="h-12 w-12 bg-teal-600 rounded-2xl flex items-center justify-center shadow-md shadow-teal-600/15">
-          <Shield className="w-6 h-6 text-white" />
-        </div>
+        <img
+          src="/Taskmandu-logo.png"
+          alt="Taskmandu logo"
+          className="h-14 w-14 rounded-2xl object-cover shadow-md shadow-teal-600/15"
+        />
         <div>
           <h1 className="text-xl font-black text-slate-900 tracking-tight uppercase">Techmandu</h1>
           <p className="text-xs text-teal-600 font-extrabold uppercase tracking-widest mt-0.5">Workforce Hub</p>
@@ -104,12 +152,17 @@ export default function AuthModule({ onLoginSuccess, onBack }: AuthModuleProps) 
         {screen === 'login' ? (
           <>
             <h2 className="text-lg font-black text-slate-900">Sign In to Your Workspace</h2>
-            <p className="text-xs text-slate-500 font-medium">Enter credentials below or access via Predefined Corporate Roles</p>
+            <p className="text-xs text-slate-500 font-medium">Enter your corporate credentials to continue</p>
           </>
-        ) : (
+        ) : screen === 'register' ? (
           <>
             <h2 className="text-lg font-black text-slate-900">Create Corporate Account</h2>
             <p className="text-xs text-slate-500 font-medium">Sign up to request access to the Techmandu Workforce network</p>
+          </>
+        ) : (
+          <>
+            <h2 className="text-lg font-black text-slate-900">Reset Your Password</h2>
+            <p className="text-xs text-slate-500 font-medium">Request a reset token and set a new password</p>
           </>
         )}
       </div>
@@ -140,7 +193,7 @@ export default function AuthModule({ onLoginSuccess, onBack }: AuthModuleProps) 
                 autoComplete="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="alex@techmandu.com"
+                placeholder="you@company.com"
                 className="w-full pl-10 pr-4 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-800 placeholder-slate-400 focus:outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-500/10 transition"
               />
             </div>
@@ -151,7 +204,10 @@ export default function AuthModule({ onLoginSuccess, onBack }: AuthModuleProps) 
               <label className="block text-[10px] font-black text-slate-400 uppercase tracking-wider">Access Password</label>
               <button
                 type="button"
-                onClick={handleForgotPassword}
+                onClick={() => {
+                  setScreen('forgot');
+                  setMessage(null);
+                }}
                 className="text-[10px] text-teal-600 hover:text-teal-700 font-black tracking-wide uppercase transition cursor-pointer"
               >
                 Forgot Password?
@@ -215,7 +271,7 @@ export default function AuthModule({ onLoginSuccess, onBack }: AuthModuleProps) 
                 autoComplete="name"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
-                placeholder="Wolf Pixel"
+                placeholder="Your full name"
                 className="w-full pl-10 pr-4 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-800 placeholder-slate-400 focus:outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-500/10 transition"
               />
             </div>
@@ -233,7 +289,7 @@ export default function AuthModule({ onLoginSuccess, onBack }: AuthModuleProps) 
                 autoComplete="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="wolf@techmandu.com"
+                placeholder="you@company.com"
                 className="w-full pl-10 pr-4 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-800 placeholder-slate-400 focus:outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-500/10 transition"
               />
             </div>
@@ -287,6 +343,125 @@ export default function AuthModule({ onLoginSuccess, onBack }: AuthModuleProps) 
         </form>
       )}
 
+      {/* FORGOT PASSWORD FORM */}
+      {screen === 'forgot' && !resetToken && (
+        <form onSubmit={handleForgotPassword} className="space-y-4">
+          <div className="space-y-1.5">
+            <label className="block text-[10px] font-black text-slate-400 uppercase tracking-wider">Registered Corporate Email</label>
+            <div className="relative">
+              <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400">
+                <Mail className="w-4 h-4" />
+              </span>
+              <input
+                type="email"
+                required
+                autoComplete="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="you@company.com"
+                className="w-full pl-10 pr-4 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-800 placeholder-slate-400 focus:outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-500/10 transition"
+              />
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            disabled={loading}
+            className="w-full py-2.5 px-4 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-xs font-black shadow-xs flex items-center justify-center gap-2 transition disabled:opacity-50 cursor-pointer"
+          >
+            {loading ? (
+              <>
+                <RefreshCw className="w-4 h-4 animate-spin" />
+                <span>Generating Token…</span>
+              </>
+            ) : (
+              <>
+                <span>Request Reset Token</span>
+                <ArrowRight className="w-4 h-4" />
+              </>
+            )}
+          </button>
+        </form>
+      )}
+
+      {/* RESET PASSWORD FORM (after token issued) */}
+      {screen === 'forgot' && resetToken && (
+        <form onSubmit={handleResetSubmit} className="space-y-4">
+          {resetToken && (
+            <div className="p-4 rounded-xl border border-teal-200 bg-teal-50 text-xs font-semibold leading-relaxed text-teal-800">
+              <p className="font-black uppercase tracking-wider text-[10px] mb-1">Your Reset Token</p>
+              <p className="font-mono break-all bg-white/70 border border-teal-200/60 rounded-lg px-2.5 py-1.5">{resetToken}</p>
+              <p className="mt-2 text-[10px] text-teal-700 font-medium">
+                Email delivery is not configured, so your token is shown here. It expires in 30 minutes.
+              </p>
+            </div>
+          )}
+
+          <div className="space-y-1.5">
+            <label className="block text-[10px] font-black text-slate-400 uppercase tracking-wider">Reset Token</label>
+            <div className="relative">
+              <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400">
+                <Key className="w-4 h-4" />
+              </span>
+              <input
+                type="text"
+                required
+                value={tokenInput}
+                onChange={(e) => setTokenInput(e.target.value)}
+                placeholder="Paste the reset token"
+                className="w-full pl-10 pr-4 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-mono font-bold text-slate-800 placeholder-slate-400 focus:outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-500/10 transition"
+              />
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="block text-[10px] font-black text-slate-400 uppercase tracking-wider">New Password</label>
+            <div className="relative">
+              <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400">
+                <Lock className="w-4 h-4" />
+              </span>
+              <input
+                type={showPassword ? 'text' : 'password'}
+                required
+                autoComplete="new-password"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                placeholder="Min 8 chars with uppercase & number"
+                className="w-full pl-10 pr-10 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-800 placeholder-slate-400 focus:outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-500/10 transition"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword(!showPassword)}
+                className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-slate-600 transition cursor-pointer"
+              >
+                {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
+            </div>
+            <p className="text-[9px] text-slate-400 font-semibold">
+              Password must be at least 8 characters and include one uppercase letter and one number.
+            </p>
+          </div>
+
+          <button
+            type="submit"
+            disabled={loading}
+            className="w-full py-2.5 px-4 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-xs font-black shadow-xs flex items-center justify-center gap-2 transition disabled:opacity-50 cursor-pointer"
+          >
+            {loading ? (
+              <>
+                <RefreshCw className="w-4 h-4 animate-spin" />
+                <span>Resetting Password…</span>
+              </>
+            ) : (
+              <>
+                <span>Reset Password</span>
+                <ArrowRight className="w-4 h-4" />
+              </>
+            )}
+          </button>
+        </form>
+      )}
+
       {/* Links for navigating between screen states */}
       <div className="text-center pt-2 space-y-2">
         {screen === 'login' ? (
@@ -307,55 +482,16 @@ export default function AuthModule({ onLoginSuccess, onBack }: AuthModuleProps) 
             onClick={() => {
               setScreen('login');
               setMessage(null);
+              setResetToken(null);
+              setTokenInput('');
+              setNewPassword('');
             }}
             className="text-xs font-bold text-slate-500 hover:text-slate-800 font-semibold transition cursor-pointer"
           >
             ← Back to Login Screen
           </button>
         )}
-        {onBack && (
-          <div>
-            <button
-              onClick={onBack}
-              className="text-[10px] font-bold text-slate-400 hover:text-slate-600 transition flex items-center justify-center gap-1.5 cursor-pointer"
-            >
-              <Home className="w-3 h-3" />
-              Back to Homepage
-            </button>
-          </div>
-        )}
       </div>
-
-      {/* QUICK Corporate Role Simulator Section */}
-      {screen === 'login' && (
-        <div className="pt-6 border-t border-slate-200/80 space-y-3">
-          <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest text-center">
-            Instant Corporate Roles Sandbox Access
-          </p>
-          <p className="text-[10px] text-slate-500 font-medium text-center -mt-1.5 leading-relaxed">
-            One-click sign-in with seeded workforce profiles (demo credentials):
-          </p>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            {QUICK_PROFILES.map((p) => (
-              <button
-                key={p.role}
-                type="button"
-                disabled={loading}
-                onClick={() => handleQuickLogin(p.email)}
-                className="flex items-center gap-2.5 p-2 bg-white hover:bg-slate-50 border border-slate-200 rounded-xl text-left transition cursor-pointer shadow-2xs hover:border-slate-300 disabled:opacity-50"
-              >
-                <div className="h-6 w-6 rounded-lg bg-teal-50 border border-teal-200/40 text-[9px] font-black text-teal-600 flex items-center justify-center">
-                  {p.avatar}
-                </div>
-                <div className="truncate">
-                  <p className="text-xs font-extrabold text-slate-800 leading-tight">{p.name}</p>
-                  <p className="text-[9px] text-slate-400 font-bold tracking-tight">{p.role} • {p.desc}</p>
-                </div>
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
 
       {/* Footer info */}
       <div className="text-center text-[10px] text-slate-400 font-semibold pt-4">

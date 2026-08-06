@@ -37,6 +37,18 @@ export interface ApiEnvelope<T> {
   pagination?: unknown;
 }
 
+export interface PaginationMeta {
+  totalItems: number;
+  totalPages: number;
+  currentPage: number;
+  limit: number;
+}
+
+export interface PaginatedResponse<T> {
+  items: T[];
+  pagination: PaginationMeta;
+}
+
 /**
  * Backend list endpoints return a plain array; some future endpoints may
  * return `{ items: [...] }`. This helper accepts either shape.
@@ -45,6 +57,26 @@ export function unwrapItems<T>(data: unknown): T[] {
   if (Array.isArray(data)) return data as T[];
   const items = (data as { items?: unknown } | null)?.items;
   return Array.isArray(items) ? (items as T[]) : [];
+}
+
+/**
+ * Fetches a server-side paginated list and returns both the items and the
+ * pagination metadata (`totalItems`, `totalPages`, `currentPage`, `limit`).
+ * Falls back to `{ items: [], pagination: empty }` when the payload has no
+ * pagination envelope (e.g. self-scoped endpoints).
+ */
+export async function apiList<T>(path: string, options?: RequestOptions): Promise<PaginatedResponse<T>> {
+  const payload = await request<T>(path, { ...options, method: 'GET' });
+  const pagination = (payload?.pagination ?? {}) as Partial<PaginationMeta>;
+  return {
+    items: unwrapItems<T>(payload?.data),
+    pagination: {
+      totalItems: pagination.totalItems ?? 0,
+      totalPages: pagination.totalPages ?? 0,
+      currentPage: pagination.currentPage ?? 1,
+      limit: pagination.limit ?? 10,
+    },
+  };
 }
 
 interface ErrorDetails {
@@ -111,7 +143,10 @@ async function refreshAccessToken(): Promise<string | null> {
   return refreshPromise;
 }
 
-async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+/**
+ * Raw request returning the full API envelope (data + pagination metadata).
+ */
+async function request<T>(path: string, options: RequestOptions = {}): Promise<ApiEnvelope<T>> {
   const {
     method = 'GET',
     body,
@@ -190,23 +225,23 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
     throw new ApiError(message, res.status, fieldErrors);
   }
 
-  return payload.data;
+  return payload;
 }
 
 export function apiGet<T>(path: string, options?: RequestOptions): Promise<T> {
-  return request<T>(path, { ...options, method: 'GET' });
+  return request<T>(path, { ...options, method: 'GET' }).then((p) => p.data);
 }
 
 export function apiPost<T>(path: string, body?: unknown, options?: RequestOptions): Promise<T> {
-  return request<T>(path, { ...options, method: 'POST', body });
+  return request<T>(path, { ...options, method: 'POST', body }).then((p) => p.data);
 }
 
 export function apiPatch<T>(path: string, body?: unknown, options?: RequestOptions): Promise<T> {
-  return request<T>(path, { ...options, method: 'PATCH', body });
+  return request<T>(path, { ...options, method: 'PATCH', body }).then((p) => p.data);
 }
 
 export function apiDelete<T>(path: string, options?: RequestOptions): Promise<T> {
-  return request<T>(path, { ...options, method: 'DELETE' });
+  return request<T>(path, { ...options, method: 'DELETE' }).then((p) => p.data);
 }
 
 export { extractMessage };

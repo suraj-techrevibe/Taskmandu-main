@@ -1,8 +1,19 @@
 import type { FilterQuery } from 'mongoose';
+import fs from 'fs';
+import path from 'path';
 import { Project, type Project as ProjectDoc } from './project.model';
 import { ApiError } from '../../utils/ApiError';
 import { parsePagination, type PaginatedResult } from '../../types/pagination';
+import { UPLOAD_ROOT } from '../../middlewares/upload';
 import type { Lean } from '../../types/lean';
+
+function removeUploadedFile(relativePath?: string): void {
+  if (!relativePath) return;
+  const absolute = path.resolve(UPLOAD_ROOT, relativePath);
+  if (absolute.startsWith(UPLOAD_ROOT)) {
+    fs.unlink(absolute, () => undefined);
+  }
+}
 
 export interface ListProjectsOptions {
   page: number;
@@ -77,30 +88,71 @@ export async function deleteProject(id: string): Promise<void> {
   if (!result) {
     throw ApiError.notFound('Project not found');
   }
+  const dir = path.resolve(UPLOAD_ROOT, 'projects', id);
+  if (dir.startsWith(UPLOAD_ROOT)) {
+    fs.rm(dir, { recursive: true, force: true }, () => undefined);
+  }
 }
 
 export async function addDocument(id: string, data: Record<string, unknown>): Promise<Lean<Project>> {
-  const project = await Project.findByIdAndUpdate(
-    id,
-    { $push: { documents: data } },
-    { new: true, runValidators: true },
-  ).lean();
-  if (!project) {
-    throw ApiError.notFound('Project not found');
+  try {
+    const project = await Project.findByIdAndUpdate(
+      id,
+      { $push: { documents: data } },
+      { new: true, runValidators: true },
+    ).lean();
+    if (!project) {
+      throw ApiError.notFound('Project not found');
+    }
+    return project;
+  } catch (err) {
+    removeUploadedFile(typeof data.filePath === 'string' ? data.filePath : undefined);
+    throw err;
   }
-  return project;
 }
 
 export async function deleteDocument(id: string, docId: string): Promise<Lean<Project>> {
-  const project = await Project.findByIdAndUpdate(
+  const project = await Project.findById(id).lean();
+  if (!project) {
+    throw ApiError.notFound('Project not found');
+  }
+  const target = project.documents?.find((doc) => doc._id.toString() === docId);
+  const updated = await Project.findByIdAndUpdate(
     id,
     { $pull: { documents: { _id: docId } } },
     { new: true },
   ).lean();
+  if (!updated) {
+    throw ApiError.notFound('Project not found');
+  }
+  if (target?.filePath) {
+    removeUploadedFile(target.filePath);
+  }
+  return updated;
+}
+
+export async function updateDocument(
+  id: string,
+  docId: string,
+  data: Record<string, unknown>,
+): Promise<Lean<Project>> {
+  const project = await Project.findById(id).lean();
   if (!project) {
     throw ApiError.notFound('Project not found');
   }
-  return project;
+  const target = project.documents.find((d) => d._id.toString() === docId);
+  if (!target) {
+    throw ApiError.notFound('Document not found');
+  }
+  const updated = await Project.findOneAndUpdate(
+    { _id: id, 'documents._id': docId },
+    { $set: { 'documents.$': { ...target, ...data } } },
+    { new: true, runValidators: true },
+  ).lean();
+  if (!updated) {
+    throw ApiError.notFound('Project or document not found');
+  }
+  return updated;
 }
 
 export async function addVariable(id: string, data: Record<string, unknown>): Promise<Lean<Project>> {

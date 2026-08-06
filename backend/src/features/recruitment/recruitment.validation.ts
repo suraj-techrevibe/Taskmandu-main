@@ -66,6 +66,7 @@ const interviewListQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).optional().default(10),
   sortBy: z.string().optional(),
   sortOrder: z.enum(['asc', 'desc']).optional(),
+  search: z.string().trim().max(100).optional(),
   status: z.enum(INTERVIEW_STATUSES, { errorMap: () => ({ message: 'Invalid status' }) }).optional(),
   from: dateSchema.optional(),
   to: dateSchema.optional(),

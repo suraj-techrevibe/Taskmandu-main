@@ -106,6 +106,13 @@ export const addDocumentSchema = {
   headers: commonHeadersSchema,
 };
 
+export const updateDocumentSchema = {
+  body: documentSchema.partial(),
+  query: z.object({}),
+  params: subIdParamsSchema,
+  headers: commonHeadersSchema,
+};
+
 export const deleteDocumentSchema = {
   body: z.object({}),
   query: z.object({}),

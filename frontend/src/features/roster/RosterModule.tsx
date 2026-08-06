@@ -1,21 +1,24 @@
 import React, { useState } from 'react';
-import { Roster, Employee, ShiftType, Role } from '../../types';
-import { Calendar as CalendarIcon, Clock, MapPin, Copy, Plus, Filter, Check, ShieldAlert } from 'lucide-react';
+import { Roster, Employee, ShiftType, Role, Department } from '../../types';
+import { Calendar as CalendarIcon, Clock, MapPin, Copy, Plus, Filter, Check, ShieldAlert, Loader2 } from 'lucide-react';
+import { useServerList } from '../../hooks/useServerList';
+import { listRosterPage } from '../../services/roster';
 
 interface RosterModuleProps {
   rosters: Roster[];
   employees: Employee[];
   currentRole: Role;
   currentEmployeeId?: string | null;
+  departments?: Department[];
   onAddRoster: (roster: Omit<Roster, 'id'>) => void;
   onCopyRoster: () => void;
 }
 
 export default function RosterModule({
-  rosters,
   employees,
   currentRole,
   currentEmployeeId,
+  departments = [],
   onAddRoster,
   onCopyRoster
 }: RosterModuleProps) {
@@ -24,10 +27,9 @@ export default function RosterModule({
   // Real "today" (UTC, matches the backend date format)
   const today = new Date().toISOString().slice(0, 10);
   const monthPrefix = today.slice(0, 7);
-  const myEmployeeId = currentEmployeeId ?? 'emp-101';
+  const myEmployeeId = currentEmployeeId ?? '';
 
   const [selectedDate, setSelectedDate] = useState<string>(today); // Selected active date
-  const [selectedDepartment, setSelectedDepartment] = useState<string>('All');
   const [showAddForm, setShowAddForm] = useState(false);
 
   // Form states
@@ -43,8 +45,14 @@ export default function RosterModule({
   // Permission Check
   const canManageRoster = currentRole === 'Super Admin' || currentRole === 'HR' || currentRole === 'Manager';
 
-  // Departments list
-  const departments = ['All', 'Engineering', 'HR', 'Operations', 'Marketing'];
+  // Departments list (from CMS; falls back to active-only names)
+  const activeDepartmentNames = departments
+    .filter((d) => d.isActive)
+    .map((d) => d.name);
+  const fallbackDepartments = ['Engineering', 'HR', 'Operations', 'Marketing'];
+  const departmentNames =
+    activeDepartmentNames.length > 0 ? activeDepartmentNames : fallbackDepartments;
+  const departmentOptions = ['All', ...departmentNames];
 
   // Days of the current week (Monday-based) for the weekly view
   const weekDays = (() => {
@@ -78,6 +86,31 @@ export default function RosterModule({
     timeZone: 'UTC',
   });
 
+  // Fetch the union of the current week + month window from the server; the
+  // daily/weekly/monthly views filter this window client-side.
+  const weekStart = weekDays[0].date;
+  const weekEnd = weekDays[6].date;
+  const monthStart = `${monthPrefix}-01`;
+  const monthEnd = `${monthPrefix}-${String(daysInMonth).padStart(2, '0')}`;
+  const windowFrom = weekStart < monthStart ? weekStart : monthStart;
+  const windowTo = weekEnd > monthEnd ? weekEnd : monthEnd;
+
+  const rosterData = useServerList({
+    fetcher: ({ page, limit, sortBy, sortOrder, filters }) =>
+      listRosterPage({
+        page,
+        limit,
+        sortBy,
+        sortOrder,
+        from: windowFrom,
+        to: windowTo,
+        department: filters.department || undefined,
+      }),
+    defaultLimit: 100,
+    defaultSortBy: 'date',
+    defaultSortOrder: 'asc',
+  });
+
   // Shift Types Colors mapping
   const shiftColors: Record<ShiftType, string> = {
     Morning: 'bg-blue-50 text-blue-800 border-blue-200',
@@ -88,8 +121,8 @@ export default function RosterModule({
   };
 
   // Filter schedules based on selection
-  const filteredRosters = rosters.filter((roster) => {
-    const deptMatch = selectedDepartment === 'All' || roster.department === selectedDepartment;
+  const filteredRosters = rosterData.items.filter((roster) => {
+    const deptMatch = !rosterData.filters.department || roster.department === rosterData.filters.department;
     
     if (viewMode === 'daily') {
       return roster.date === selectedDate && deptMatch;
@@ -102,7 +135,7 @@ export default function RosterModule({
   });
 
   // Employee's own schedule
-  const myRosters = rosters.filter((roster) => roster.employeeIds.includes(myEmployeeId));
+  const myRosters = rosterData.items.filter((roster) => roster.employeeIds.includes(myEmployeeId));
 
   const handleAddShiftSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -122,6 +155,7 @@ export default function RosterModule({
     });
     setFormEmployeeIds([]);
     setShowAddForm(false);
+    rosterData.refresh();
   };
 
   const selectEmployeeInForm = (id: string) => {
@@ -306,12 +340,12 @@ export default function RosterModule({
           <Filter className="w-4 h-4 text-gray-400" />
           <span className="text-xs font-semibold text-gray-600">Department:</span>
           <div className="flex bg-gray-50 rounded-lg p-0.5 border border-gray-200">
-            {departments.map((dept) => (
+            {departmentOptions.map((dept) => (
               <button
                 key={dept}
-                onClick={() => setSelectedDepartment(dept)}
+                onClick={() => rosterData.setFilter('department', dept === 'All' ? '' : dept)}
                 className={`px-3 py-1 text-xs font-medium rounded-md transition cursor-pointer ${
-                  selectedDepartment === dept
+                  (dept === 'All' && !rosterData.filters.department) || rosterData.filters.department === dept
                     ? 'bg-white text-indigo-600 shadow-xs font-semibold'
                     : 'text-gray-500 hover:text-gray-700'
                 }`}
@@ -344,6 +378,13 @@ export default function RosterModule({
 
       {/* Main Calendar Content */}
       <div className="bg-white border border-gray-150 rounded-2xl shadow-xs overflow-hidden">
+        {rosterData.loading && rosterData.items.length === 0 ? (
+          <div className="p-12 text-center text-slate-400 flex flex-col items-center gap-2">
+            <Loader2 className="w-6 h-6 animate-spin opacity-60" />
+            <p className="text-xs font-semibold">Loading roster schedule…</p>
+          </div>
+        ) : (
+          <>
         {/* 1. Daily View */}
         {viewMode === 'daily' && (
           <div className="p-6 space-y-4">
@@ -552,6 +593,8 @@ export default function RosterModule({
               })}
             </div>
           </div>
+        )}
+          </>
         )}
       </div>
 

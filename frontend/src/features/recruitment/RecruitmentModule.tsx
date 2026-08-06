@@ -24,8 +24,12 @@ import {
   TrendingUp,
   Award,
   X,
-  UserPlus
+  UserPlus,
+  Loader2
 } from 'lucide-react';
+import { useServerList } from '../../hooks/useServerList';
+import Pager from '../../components/list/Pager';
+import { listApplicationPage, listInterviewPage } from '../../services/recruitment';
 
 interface RecruitmentModuleProps {
   jobApplications: JobApplication[];
@@ -52,13 +56,38 @@ export default function RecruitmentModule({
 }: RecruitmentModuleProps) {
   const [activeSubTab, setActiveSubTab] = useState<'applications' | 'interviews'>('applications');
   
-  // Search and Filter States
-  const [appSearch, setAppSearch] = useState('');
-  const [appStageFilter, setAppStageFilter] = useState<string>('All');
-  const [appRatingFilter, setAppRatingFilter] = useState<number | 'All'>('All');
-  
-  const [intSearch, setIntSearch] = useState('');
-  const [intStatusFilter, setIntStatusFilter] = useState<string>('All');
+  // Server-driven tables: Candidate Applications
+  const applications = useServerList({
+    fetcher: ({ page, limit, sortBy, sortOrder, filters }) =>
+      listApplicationPage({
+        page,
+        limit,
+        sortBy,
+        sortOrder,
+        search: filters.search || undefined,
+        stage: filters.stage || undefined,
+        source: filters.source || undefined,
+      }),
+    defaultLimit: 10,
+    defaultSortBy: 'appliedDate',
+    defaultSortOrder: 'desc',
+  });
+
+  // Server-driven tables: Upcoming Interviews
+  const interviews = useServerList({
+    fetcher: ({ page, limit, sortBy, sortOrder, filters }) =>
+      listInterviewPage({
+        page,
+        limit,
+        sortBy,
+        sortOrder,
+        search: filters.search || undefined,
+        status: filters.status || undefined,
+      }),
+    defaultLimit: 10,
+    defaultSortBy: 'interviewDate',
+    defaultSortOrder: 'asc',
+  });
 
   // Modal States: Job Application CRUD
   const [isAddAppOpen, setIsAddAppOpen] = useState(false);
@@ -83,7 +112,7 @@ export default function RecruitmentModule({
 
   // Form Fields: Upcoming Interview
   const [intAppId, setIntAppId] = useState('');
-  const [intDate, setIntDate] = useState('2026-07-17');
+  const [intDate, setIntDate] = useState(new Date().toISOString().slice(0, 10));
   const [intTime, setIntTime] = useState('09:00');
   const [intType, setIntType] = useState<UpcomingInterview['interviewType']>('Technical Coding');
   const [intInterviewers, setIntInterviewers] = useState('');
@@ -130,6 +159,7 @@ export default function RecruitmentModule({
       notes: appNotes
     });
     setIsAddAppOpen(false);
+    applications.refresh();
   };
 
   const handleOpenEditApp = (app: JobApplication) => {
@@ -164,11 +194,13 @@ export default function RecruitmentModule({
     });
     setIsEditAppOpen(false);
     setEditingApp(null);
+    applications.refresh();
   };
 
   const handleDeleteApp = (appId: string) => {
     if (confirm('Are you sure you want to remove this candidate application? All scheduled interviews for this candidate will remain or can be rescheduled.')) {
       onDeleteApplication(appId);
+      applications.refresh();
     }
   };
 
@@ -177,11 +209,11 @@ export default function RecruitmentModule({
   // -------------------------------------------------------------
   const handleOpenAddInt = () => {
     setIntAppId(jobApplications[0]?.id || '');
-    setIntDate('2026-07-17');
+    setIntDate(new Date().toISOString().slice(0, 10));
     setIntTime('10:00');
     setIntType('Technical Coding');
-    setIntInterviewers('Alex Rivera, Michael Chang');
-    setIntMeetingLink('https://meet.google.com/xyz-qwer-asd');
+    setIntInterviewers('');
+    setIntMeetingLink('');
     setIntStatus('Scheduled');
     setIntNotes('');
     setIsAddIntOpen(true);
@@ -210,6 +242,7 @@ export default function RecruitmentModule({
       notes: intNotes
     });
     setIsAddIntOpen(false);
+    interviews.refresh();
   };
 
   const handleOpenEditInt = (int: UpcomingInterview) => {
@@ -246,33 +279,21 @@ export default function RecruitmentModule({
     });
     setIsEditIntOpen(false);
     setEditingInt(null);
+    interviews.refresh();
   };
 
   const handleDeleteInt = (intId: string) => {
     if (confirm('Are you sure you want to cancel and delete this interview slot?')) {
       onDeleteInterview(intId);
+      interviews.refresh();
     }
   };
 
   // -------------------------------------------------------------
   // FILTERS IMPLEMENTATION
   // -------------------------------------------------------------
-  const filteredApps = jobApplications.filter(a => {
-    const matchesSearch = a.candidateName.toLowerCase().includes(appSearch.toLowerCase()) || 
-                          a.roleApplied.toLowerCase().includes(appSearch.toLowerCase()) || 
-                          a.email.toLowerCase().includes(appSearch.toLowerCase());
-    const matchesStage = appStageFilter === 'All' || a.stage === appStageFilter;
-    const matchesRating = appRatingFilter === 'All' || a.rating === Number(appRatingFilter);
-    return matchesSearch && matchesStage && matchesRating;
-  });
-
-  const filteredInterviews = upcomingInterviews.filter(i => {
-    const matchesSearch = i.candidateName.toLowerCase().includes(intSearch.toLowerCase()) || 
-                          i.roleApplied.toLowerCase().includes(intSearch.toLowerCase()) || 
-                          i.interviewers.some(person => person.toLowerCase().includes(intSearch.toLowerCase()));
-    const matchesStatus = intStatusFilter === 'All' || i.status === intStatusFilter;
-    return matchesSearch && matchesStatus;
-  });
+  const filteredApps = applications.items;
+  const filteredInterviews = interviews.items;
 
   // Stage Styles Mapper
   const getStageStyle = (stage: JobApplication['stage']) => {
@@ -369,7 +390,7 @@ export default function RecruitmentModule({
               }`}
             >
               <Users className="w-3.5 h-3.5 text-rose-500" />
-              <span>Candidate Applications ({filteredApps.length})</span>
+              <span>Candidate Applications ({applications.pagination.totalItems})</span>
             </button>
             <button
               onClick={() => setActiveSubTab('interviews')}
@@ -380,7 +401,7 @@ export default function RecruitmentModule({
               }`}
             >
               <Calendar className="w-3.5 h-3.5 text-blue-500" />
-              <span>Upcoming Interviews ({filteredInterviews.length})</span>
+              <span>Upcoming Interviews ({interviews.pagination.totalItems})</span>
             </button>
           </div>
 
@@ -418,19 +439,19 @@ export default function RecruitmentModule({
                 <input
                   type="text"
                   placeholder="Search by candidate, role..."
-                  value={appSearch}
-                  onChange={(e) => setAppSearch(e.target.value)}
+                  value={applications.filters.search ?? ''}
+                  onChange={(e) => applications.setFilter('search', e.target.value)}
                   className="w-full bg-slate-50 border border-slate-100 pl-9 pr-4 py-2 rounded-xl text-xs font-bold text-slate-700 focus:outline-none focus:bg-white focus:border-rose-300"
                 />
               </div>
 
               <div>
                 <select
-                  value={appStageFilter}
-                  onChange={(e) => setAppStageFilter(e.target.value)}
+                  value={applications.filters.stage ?? ''}
+                  onChange={(e) => applications.setFilter('stage', e.target.value)}
                   className="w-full bg-slate-50 border border-slate-100 px-3 py-2 rounded-xl text-xs font-bold text-slate-600 focus:outline-none"
                 >
-                  <option value="All">All Stages</option>
+                  <option value="">All Stages</option>
                   <option value="Applied">Applied</option>
                   <option value="Screening">Screening</option>
                   <option value="Technical Round">Technical Round</option>
@@ -444,16 +465,15 @@ export default function RecruitmentModule({
 
               <div>
                 <select
-                  value={appRatingFilter}
-                  onChange={(e) => setAppRatingFilter(e.target.value === 'All' ? 'All' : Number(e.target.value))}
+                  value={applications.filters.source ?? ''}
+                  onChange={(e) => applications.setFilter('source', e.target.value)}
                   className="w-full bg-slate-50 border border-slate-100 px-3 py-2 rounded-xl text-xs font-bold text-slate-600 focus:outline-none"
                 >
-                  <option value="All">All Ratings</option>
-                  <option value="5">5 Stars (Excellent)</option>
-                  <option value="4">4 Stars (Good)</option>
-                  <option value="3">3 Stars (Average)</option>
-                  <option value="2">2 Stars (Fair)</option>
-                  <option value="1">1 Star (Poor)</option>
+                  <option value="">All Sources</option>
+                  <option value="LinkedIn">LinkedIn</option>
+                  <option value="Referral">Referral</option>
+                  <option value="Indeed">Indeed</option>
+                  <option value="Company Website">Company Website</option>
                 </select>
               </div>
             </div>
@@ -473,7 +493,14 @@ export default function RecruitmentModule({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-50 text-xs">
-                  {filteredApps.length === 0 ? (
+                  {applications.loading ? (
+                    <tr>
+                      <td colSpan={7} className="text-center py-10 text-slate-400 font-semibold">
+                        <Loader2 className="w-5 h-5 animate-spin opacity-60 mx-auto" />
+                        <span className="block mt-2">Loading candidate applications…</span>
+                      </td>
+                    </tr>
+                  ) : filteredApps.length === 0 ? (
                     <tr>
                       <td colSpan={7} className="text-center py-8 text-slate-400 font-semibold">
                         No candidate applications found matching the filter.
@@ -546,6 +573,8 @@ export default function RecruitmentModule({
               </table>
             </div>
 
+            <Pager pagination={applications.pagination} page={applications.page} onPageChange={applications.setPage} />
+
           </div>
         )}
 
@@ -562,19 +591,19 @@ export default function RecruitmentModule({
                 <input
                   type="text"
                   placeholder="Search by candidate, interviewer, role..."
-                  value={intSearch}
-                  onChange={(e) => setIntSearch(e.target.value)}
+                  value={interviews.filters.search ?? ''}
+                  onChange={(e) => interviews.setFilter('search', e.target.value)}
                   className="w-full bg-slate-50 border border-slate-100 pl-9 pr-4 py-2 rounded-xl text-xs font-bold text-slate-700 focus:outline-none focus:bg-white focus:border-blue-300"
                 />
               </div>
 
               <div>
                 <select
-                  value={intStatusFilter}
-                  onChange={(e) => setIntStatusFilter(e.target.value)}
+                  value={interviews.filters.status ?? ''}
+                  onChange={(e) => interviews.setFilter('status', e.target.value)}
                   className="w-full bg-slate-50 border border-slate-100 px-3 py-2 rounded-xl text-xs font-bold text-slate-600 focus:outline-none"
                 >
-                  <option value="All">All Interview Statuses</option>
+                  <option value="">All Interview Statuses</option>
                   <option value="Scheduled">Scheduled</option>
                   <option value="Completed">Completed</option>
                   <option value="Cancelled">Cancelled</option>
@@ -585,7 +614,12 @@ export default function RecruitmentModule({
 
             {/* Interviews Queue Grid */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {filteredInterviews.length === 0 ? (
+              {interviews.loading ? (
+                <div className="col-span-2 text-center py-10 text-slate-400 font-semibold bg-slate-50/50 border border-dashed border-slate-150 rounded-xl">
+                  <Loader2 className="w-5 h-5 animate-spin opacity-60 mx-auto" />
+                  <span className="block mt-2">Loading interviews…</span>
+                </div>
+              ) : filteredInterviews.length === 0 ? (
                 <div className="col-span-2 text-center py-8 text-slate-400 font-semibold bg-slate-50/50 border border-dashed border-slate-150 rounded-xl">
                   No upcoming interviews scheduled.
                 </div>
@@ -683,6 +717,8 @@ export default function RecruitmentModule({
                 ))
               )}
             </div>
+
+            <Pager pagination={interviews.pagination} page={interviews.page} onPageChange={interviews.setPage} />
 
           </div>
         )}

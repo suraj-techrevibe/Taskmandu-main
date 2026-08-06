@@ -5,6 +5,7 @@ import {
   BarChart3,
   Bookmark,
   Briefcase,
+  Building2,
   Calendar,
   ChevronLeft,
   ChevronRight,
@@ -54,6 +55,7 @@ const NAV_GROUPS: {
     items: [
       { id: 'roster', label: 'Employee Roster', icon: <Calendar className="w-4 h-4" />, permissions: ['rosters:view'] },
       { id: 'attendance', label: 'Attendance Check-In', icon: <Clock className="w-4 h-4" />, permissions: ['attendance:view'] },
+      { id: 'departments', label: 'Departments', icon: <Building2 className="w-4 h-4" />, permissions: ['departments:view'] },
       { id: 'leave', label: 'Leave Management', icon: <Umbrella className="w-4 h-4" />, permissions: ['leaves:view'] },
       { id: 'onboarding', label: 'Employee Onboarding', icon: <Users className="w-4 h-4" />, permissions: ['onboarding:manage'] },
       { id: 'offboarding', label: 'Exit / Offboarding', icon: <LogOut className="w-4 h-4" />, permissions: ['offboarding:view'] },
@@ -122,16 +124,18 @@ export default function Sidebar({
       {/* Docked Sidebar - Bright, Clean White/Light Styling */}
       <div
         id="docked-navigation-sidebar"
-        className={`shrink-0 bg-white text-slate-850 border-r border-slate-100/90 transition-all duration-300 ease-in-out flex flex-col overflow-y-auto fixed inset-y-0 left-0 z-40 w-full lg:w-auto lg:inset-y-auto lg:sticky lg:top-0 lg:max-h-screen ${
+        className={`shrink-0 bg-white text-slate-850 border-r border-slate-100/90 transition-all duration-300 ease-in-out flex flex-col overflow-hidden fixed inset-y-0 left-0 z-40 w-full lg:w-auto lg:inset-y-auto lg:sticky lg:top-0 lg:max-h-screen ${
           expanded ? 'translate-x-0 lg:translate-x-0 lg:w-64' : '-translate-x-full lg:translate-x-0 lg:w-20'
         }`}
       >
         {/* Sidebar Header & Toggle */}
         <div className="px-4 py-3.5 border-b border-slate-100 flex items-center justify-between">
           <div className="flex items-center gap-2.5 overflow-hidden">
-            <div className="h-7 w-7 shrink-0 bg-teal-800 text-white font-black rounded-lg flex items-center justify-center shadow-md shadow-teal-900/30">
-              TM
-            </div>
+            <img
+              src="/Taskmandu-logo.png"
+              alt="Taskmandu logo"
+              className="h-8 w-8 shrink-0 rounded-lg object-cover shadow-md shadow-teal-900/20"
+            />
             {expanded && (
               <div className="animate-fadeIn truncate">
                 <p className="font-black text-sm tracking-tight text-slate-900 uppercase">Techmandu</p>
@@ -151,7 +155,7 @@ export default function Sidebar({
         </div>
 
         {/* Navigation Links and Sections */}
-        <div className="p-3 space-y-4">
+        <div className="p-3 space-y-4 flex-1 min-h-0 overflow-y-auto">
           {/* Search Input Box */}
           {expanded && (
             <div className="relative animate-fadeIn">
@@ -254,7 +258,7 @@ export default function Sidebar({
         </div>
 
         {/* Sidebar Footer detailing Active User info & sign-out button */}
-        <div className="px-3 py-3 border-t border-slate-100 flex items-center justify-between gap-2 bg-slate-50/50">
+        <div className="px-3 py-3 border-t border-slate-100 flex items-center justify-between gap-2 bg-slate-50/50 shrink-0 mt-auto">
           <div className="flex items-center gap-2.5 overflow-hidden">
             <div className="h-7 w-7 shrink-0 rounded-lg bg-teal-50 text-teal-800 font-extrabold flex items-center justify-center text-xs ring-1 ring-teal-100">
               {user.name

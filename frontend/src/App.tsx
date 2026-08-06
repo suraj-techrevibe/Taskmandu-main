@@ -6,13 +6,14 @@ import { todayStr } from './utils/date';
 import { useWorkspaceData } from './hooks/useWorkspaceData';
 
 import AuthModule from './features/auth/AuthModule';
-import LandingPage from './features/auth/LandingPage';
+import ResetPasswordModule from './features/auth/ResetPasswordModule';
 import TeamModule from './features/team/TeamModule';
 import RolesModule from './features/roles/RolesModule';
 import PermissionsCatalog from './features/roles/PermissionsCatalog';
 import InviteAcceptModule from './features/invite/InviteAcceptModule';
 import RosterModule from './features/roster/RosterModule';
 import AttendanceModule from './features/attendance/AttendanceModule';
+import DepartmentModule from './features/departments/DepartmentModule';
 import OnboardingModule from './features/onboarding/OnboardingModule';
 import OffboardingModule from './features/offboarding/OffboardingModule';
 import ProjectsModule from './features/project/ProjectsModule';
@@ -44,7 +45,6 @@ export default function App() {
   const [currentRole, setCurrentRole] = useState<Role>(() => getStoredUser()?.role ?? 'Super Admin');
   const [overridePermissions, setOverridePermissions] = useState<string[] | null>(null);
   const [showChangePassword, setShowChangePassword] = useState(false);
-  const [authView, setAuthView] = useState<'landing' | 'login'>('landing');
   const [isSidebarExpanded, setIsSidebarExpanded] = useState(true);
   const [showInviteModal, setShowInviteModal] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -70,7 +70,6 @@ export default function App() {
     setCurrentRole(user.role);
     setOverridePermissions(null);
     setSessionStatus('authenticated');
-    setAuthView('landing');
 
     if (!user.permissions?.includes('dashboard:view')) {
       navigate('/attendance');
@@ -110,7 +109,6 @@ export default function App() {
       setCurrentUser(null);
       setCurrentRole('Super Admin');
       setSessionStatus('unauthenticated');
-      setAuthView('login');
       toast.error('Your session has expired. Please sign in again.');
     };
     window.addEventListener(AUTH_EXPIRED_EVENT, onAuthExpired);
@@ -129,7 +127,6 @@ export default function App() {
     setCurrentUser(null);
     setCurrentRole('Super Admin');
     setSessionStatus('unauthenticated');
-    setAuthView('landing');
     navigate('/');
     toast.info('You have been signed out.');
   };
@@ -151,6 +148,21 @@ export default function App() {
     navigate(role === 'Employee' ? '/attendance' : '/dashboard');
   };
 
+  // Public password-reset screen (e.g. /reset-password/<token>, linked from email)
+  const resetMatch = location.pathname.match(/^\/reset-password\/([a-f0-9]{64})$/);
+  if (resetMatch) {
+    const proceedToLogin = () => {
+      setSessionStatus('unauthenticated');
+      navigate('/', { replace: true });
+    };
+    return (
+      <>
+        <ResetPasswordModule token={resetMatch[1]} onProceedToLogin={proceedToLogin} />
+        <ToastHost />
+      </>
+    );
+  }
+
   // Public invitation accept/reject screen (e.g. /invite/<token>)
   const inviteMatch = location.pathname.match(/^\/invite\/([a-f0-9]{64})$/);
   if (inviteMatch) {
@@ -161,7 +173,6 @@ export default function App() {
         navigate('/dashboard');
       } else {
         setSessionStatus('unauthenticated');
-        setAuthView('login');
       }
     };
     return (
@@ -191,16 +202,10 @@ export default function App() {
 
   if (sessionStatus === 'unauthenticated') {
     return (
-      <div className="min-h-screen bg-white">
-        {authView === 'landing' ? (
-          <LandingPage onSignIn={() => setAuthView('login')} />
-        ) : (
-          <div className="min-h-screen bg-[#FAFAFA] flex items-center justify-center p-4">
-            <div className="w-full max-w-md">
-              <AuthModule onLoginSuccess={handleLoginSuccess} onBack={() => setAuthView('landing')} />
-            </div>
-          </div>
-        )}
+      <div className="min-h-screen bg-[#FAFAFA] flex items-center justify-center p-4">
+        <div className="w-full max-w-md">
+          <AuthModule onLoginSuccess={handleLoginSuccess} />
+        </div>
         <ToastHost />
       </div>
     );
@@ -245,7 +250,6 @@ export default function App() {
             onNavigateChat={() => navigate('/chat')}
             canInvite={effectivePermissions.includes('users:invite')}
             onInvite={() => setShowInviteModal(true)}
-            onSimulateEvent={workspace.simulateEvent}
             onToast={showToast}
           />
 
@@ -266,6 +270,7 @@ export default function App() {
                       upcomingInterviews={workspace.upcomingInterviews}
                       leaveRequests={workspace.leaveRequests}
                       currentUserName={currentUserNonNull.name}
+                      currentEmployeeId={currentUserNonNull.employeeId}
                       onNavigateTab={(tabId) => navigate(routeByTab[tabId]?.path ?? '/dashboard')}
                       onViewRecruitment={() => navigate('/recruitment')}
                       onCheckIn={workspace.handleCheckIn}
@@ -303,6 +308,7 @@ export default function App() {
                       employees={workspace.employees}
                       currentRole={currentRole}
                       currentEmployeeId={currentUserNonNull.employeeId}
+                      departments={workspace.departments}
                       onAddRoster={workspace.handleAddRoster}
                       onCopyRoster={workspace.handleCopyRoster}
                     />
@@ -322,6 +328,17 @@ export default function App() {
                       todayDate={todayStr()}
                       onCheckIn={workspace.handleCheckIn}
                       onCheckOut={workspace.handleCheckOut}
+                    />
+                  </PermissionGate>
+                }
+              />
+
+              <Route
+                path="/departments"
+                element={
+                  <PermissionGate permissions={['departments:view']} effectivePermissions={effectivePermissions}>
+                    <DepartmentModule
+                      canManage={effectivePermissions.includes('departments:manage')}
                     />
                   </PermissionGate>
                 }
@@ -368,6 +385,7 @@ export default function App() {
                       onboardings={workspace.onboardings}
                       employees={workspace.employees}
                       currentRole={currentRole}
+                      departments={workspace.departments}
                       onUpdateOnboarding={workspace.handleUpdateOnboarding}
                       onAddOnboarding={workspace.handleAddOnboarding}
                       onActivateEmployee={workspace.handleActivateEmployee}
@@ -384,6 +402,7 @@ export default function App() {
                       offboardings={workspace.offboardings}
                       employees={workspace.employees}
                       currentRole={currentRole}
+                      currentEmployeeId={currentUserNonNull.employeeId}
                       onUpdateOffboarding={workspace.handleUpdateOffboarding}
                       onAddOffboarding={workspace.handleAddOffboarding}
                       onArchiveEmployee={workspace.handleArchiveEmployee}
@@ -401,6 +420,8 @@ export default function App() {
                       rosters={workspace.rosters}
                       attendances={workspace.attendances}
                       tasks={workspace.tasks}
+                      onboardings={workspace.onboardings}
+                      offboardings={workspace.offboardings}
                       currentRole={currentRole}
                     />
                   </PermissionGate>
@@ -437,6 +458,8 @@ export default function App() {
                     <TeamModule
                       canInvite={effectivePermissions.includes('users:invite')}
                       canUpdateUser={effectivePermissions.includes('users:update')}
+                      canDeleteUser={effectivePermissions.includes('users:delete')}
+                      currentUserId={currentUserNonNull.id}
                     />
                   </PermissionGate>
                 }

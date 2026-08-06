@@ -120,11 +120,19 @@ export interface ListInterviewsOptions {
   from?: string;
   to?: string;
   applicationId?: string;
+  search?: string;
 }
 
 function buildInterviewFilter(options: ListInterviewsOptions): FilterQuery<InterviewDoc> {
   const filter: FilterQuery<InterviewDoc> = {};
 
+  if (options.search) {
+    filter.$or = [
+      { candidateName: { $regex: new RegExp(options.search, 'i') } },
+      { roleApplied: { $regex: new RegExp(options.search, 'i') } },
+      { interviewers: { $regex: new RegExp(options.search, 'i') } },
+    ];
+  }
   if (options.status) {
     filter.status = options.status;
   }
@@ -221,6 +229,7 @@ export function buildInterviewListOptions(query: Record<string, unknown>): ListI
   const pagination = parsePagination(query as Record<string, string>);
   return {
     ...pagination,
+    search: query.search as string | undefined,
     status: query.status as string | undefined,
     from: query.from as string | undefined,
     to: query.to as string | undefined,

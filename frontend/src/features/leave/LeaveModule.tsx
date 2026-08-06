@@ -15,8 +15,12 @@ import {
   HeartPulse,
   Briefcase,
   HelpCircle,
-  FileCheck
+  FileCheck,
+  Loader2
 } from 'lucide-react';
+import { useServerList } from '../../hooks/useServerList';
+import Pager from '../../components/list/Pager';
+import { listLeavePage } from '../../services/leave';
 
 interface LeaveModuleProps {
   leaveRequests: LeaveRequest[];
@@ -39,9 +43,28 @@ export default function LeaveModule({
   rosters,
   attendances
 }: LeaveModuleProps) {
+  // Real current date (local timezone) used for date inputs and the calendar
+  const now = new Date();
+  const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
   // Tabs for managing views
   const [activeSubTab, setActiveSubTab] = useState<'my-leaves' | 'manager-review'>('my-leaves');
-  const [filterStatus, setFilterStatus] = useState<string>('all');
+
+  // Manager approvals table — server-driven (status, employee, leave type, pagination)
+  const review = useServerList({
+    fetcher: ({ page, limit, sortBy, sortOrder, filters }) =>
+      listLeavePage({
+        page,
+        limit,
+        sortBy,
+        sortOrder,
+        status: filters.status || undefined,
+        employeeId: filters.employeeId || undefined,
+        leaveType: filters.leaveType || undefined,
+      }),
+    defaultLimit: 10,
+    defaultSortBy: 'createdAt',
+    defaultSortOrder: 'desc',
+  });
   
   // Submit leave request form state
   const [startDate, setStartDate] = useState('');
@@ -57,17 +80,12 @@ export default function LeaveModule({
   const [managerNotesInput, setManagerNotesInput] = useState('');
 
   // Logged-in employee (linked employeeId from the API)
-  const currentUserEmployeeId = currentEmployeeId ?? 'emp-101';
-  const currentUser = employees.find(e => e.id === currentUserEmployeeId) || employees[0];
+  const currentUserEmployeeId = currentEmployeeId ?? '';
 
   // Derive leave requests based on roles and filters
   const myRequests = leaveRequests.filter(r => r.employeeId === currentUserEmployeeId);
-  const allRequestsFiltered = leaveRequests.filter(r => {
-    if (filterStatus === 'all') return true;
-    return r.status.toLowerCase() === filterStatus.toLowerCase();
-  });
 
-  // Calculate balance mock values
+  // Leave policy totals (annual policy entitlements)
   const totalAnnual = 15;
   const totalSick = 8;
   const totalCasual = 7;
@@ -142,6 +160,7 @@ export default function LeaveModule({
   const handleConfirmAction = () => {
     if (!selectedRequestId || !managerActionType) return;
     onActionLeaveRequest(selectedRequestId, managerActionType, managerNotesInput);
+    review.refresh();
     setSelectedRequestId(null);
     setManagerActionType(null);
     setManagerNotesInput('');
@@ -309,7 +328,7 @@ export default function LeaveModule({
                       type="date"
                       value={startDate}
                       onChange={(e) => setStartDate(e.target.value)}
-                      min="2026-07-01"
+                      min={todayStr}
                       className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-indigo-500"
                     />
                   </div>
@@ -319,7 +338,7 @@ export default function LeaveModule({
                       type="date"
                       value={endDate}
                       onChange={(e) => setEndDate(e.target.value)}
-                      min={startDate || "2026-07-01"}
+                      min={startDate || todayStr}
                       className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-indigo-500"
                     />
                   </div>
@@ -439,9 +458,9 @@ export default function LeaveModule({
 
             {/* Calendar Visualization of Leave & Shift Blocks */}
             <div className="bg-white border border-slate-200 rounded-xl p-6 shadow-xs space-y-4">
-              <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider">Dynamic Calendar Calendar Overview</h3>
+              <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider">Dynamic Calendar Overview</h3>
               <p className="text-[11px] text-slate-500 leading-normal">
-                Reviewing active shift rosters and approved absences for July 2026. Approved leave periods automatically override rosters and mark you as <strong>On Leave</strong>.
+                Reviewing active shift rosters and approved absences for {now.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}. Approved leave periods automatically override rosters and mark you as <strong>On Leave</strong>.
               </p>
 
               <div className="grid grid-cols-7 gap-1.5 text-center text-[10px]">
@@ -449,16 +468,15 @@ export default function LeaveModule({
                   <div key={d} className="font-extrabold text-slate-400 uppercase py-1">{d}</div>
                 ))}
 
-                {/* Simulated calendar days for July 2026 starting from Wed July 1st */}
-                {/* 3 empty cells since July 1st 2026 is a Wednesday */}
-                <div className="bg-slate-50/50 rounded-lg p-2 min-h-[50px] opacity-40"></div>
-                <div className="bg-slate-50/50 rounded-lg p-2 min-h-[50px] opacity-40"></div>
-                <div className="bg-slate-50/50 rounded-lg p-2 min-h-[50px] opacity-40"></div>
+                {/* Real month calendar: offset to the weekday of the 1st */}
+                {Array.from({ length: new Date(now.getFullYear(), now.getMonth(), 1).getDay() }).map((_, i) => (
+                  <div key={`pad-${i}`} className="bg-slate-50/50 rounded-lg p-2 min-h-[50px] opacity-40"></div>
+                ))}
 
-                {Array.from({ length: 15 }).map((_, index) => {
+                {Array.from({ length: new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate() }).map((_, index) => {
                   const dayNum = index + 1;
-                  const dateString = `2026-07-${dayNum < 10 ? '0' + dayNum : dayNum}`;
-                  
+                  const dateString = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(dayNum).padStart(2, '0')}`;
+
                   // Check if on leave
                   const approvedLeave = leaveRequests.find(
                     r => r.employeeId === currentUserEmployeeId && r.status === 'Approved' && dateString >= r.startDate && dateString <= r.endDate
@@ -476,13 +494,13 @@ export default function LeaveModule({
                     <div
                       key={dayNum}
                       className={`p-2 rounded-lg min-h-[60px] border flex flex-col justify-between text-left transition ${
-                        dateString === '2026-07-08'
+                        dateString === todayStr
                           ? 'border-indigo-600 bg-indigo-50/30'
                           : 'border-slate-100 bg-white hover:bg-slate-50'
                       }`}
                     >
-                      <span className={`text-[10px] font-extrabold ${dateString === '2026-07-08' ? 'text-indigo-600' : 'text-slate-700'}`}>
-                        {dayNum} {dateString === '2026-07-08' ? ' (Today)' : ''}
+                      <span className={`text-[10px] font-extrabold ${dateString === todayStr ? 'text-indigo-600' : 'text-slate-700'}`}>
+                        {dayNum} {dateString === todayStr ? ' (Today)' : ''}
                       </span>
 
                       <div className="space-y-1 mt-1">
@@ -547,7 +565,7 @@ export default function LeaveModule({
               <div>
                 <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Currently On Leave Today</p>
                 <p className="text-xl font-extrabold text-indigo-600">
-                  {leaveRequests.filter(r => r.status === 'Approved' && '2026-07-08' >= r.startDate && '2026-07-08' <= r.endDate).length}
+                  {leaveRequests.filter(r => r.status === 'Approved' && todayStr >= r.startDate && todayStr <= r.endDate).length}
                 </p>
               </div>
             </div>
@@ -555,28 +573,63 @@ export default function LeaveModule({
 
           {/* Leave List Review Panel */}
           <div className="bg-white border border-slate-200 rounded-xl p-6 shadow-xs space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
               <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider">Review Team Leave Requests</h3>
 
               {/* Filter controls */}
-              <div className="flex gap-1">
-                {['all', 'pending', 'approved', 'rejected'].map((status) => (
-                  <button
-                    key={status}
-                    onClick={() => setFilterStatus(status)}
-                    className={`px-3 py-1 rounded text-xs font-semibold capitalize border cursor-pointer transition ${
-                      filterStatus === status
-                        ? 'bg-slate-900 text-white border-slate-900'
-                        : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
-                    }`}
-                  >
-                    {status}
-                  </button>
-                ))}
+              <div className="flex flex-col md:flex-row items-stretch md:items-center gap-2">
+                <select
+                  value={review.filters.employeeId ?? ''}
+                  onChange={(e) => review.setFilter('employeeId', e.target.value)}
+                  className="bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 cursor-pointer"
+                  title="Filter by employee"
+                >
+                  <option value="">All employees</option>
+                  {employees.map((emp) => (
+                    <option key={emp.id} value={emp.id}>
+                      {emp.firstName} {emp.lastName}
+                    </option>
+                  ))}
+                </select>
+
+                <select
+                  value={review.filters.leaveType ?? ''}
+                  onChange={(e) => review.setFilter('leaveType', e.target.value)}
+                  className="bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 cursor-pointer"
+                  title="Filter by leave type"
+                >
+                  <option value="">All leave types</option>
+                  <option>Sick Leave</option>
+                  <option>Casual Leave</option>
+                  <option>Annual Leave</option>
+                  <option>Maternity/Paternity Leave</option>
+                  <option>Unpaid Leave</option>
+                </select>
+
+                <div className="flex gap-1">
+                  {['all', 'pending', 'approved', 'rejected'].map((status) => (
+                    <button
+                      key={status}
+                      onClick={() => review.setFilter('status', status === 'all' ? '' : status.charAt(0).toUpperCase() + status.slice(1))}
+                      className={`px-3 py-1 rounded text-xs font-semibold capitalize border cursor-pointer transition ${
+                        (status === 'all' && !review.filters.status) || review.filters.status?.toLowerCase() === status
+                          ? 'bg-slate-900 text-white border-slate-900'
+                          : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                      }`}
+                    >
+                      {status}
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
 
-            {allRequestsFiltered.length === 0 ? (
+            {review.loading ? (
+              <div className="py-12 text-center text-slate-400 flex flex-col items-center gap-2">
+                <Loader2 className="w-6 h-6 animate-spin opacity-60" />
+                <p className="text-xs font-semibold">Loading leave requests…</p>
+              </div>
+            ) : review.items.length === 0 ? (
               <div className="py-12 text-center text-slate-400 flex flex-col items-center gap-2">
                 <CalendarDays className="w-8 h-8 text-slate-300" />
                 <p className="text-xs font-semibold">No leave requests found matching this filter.</p>
@@ -595,7 +648,7 @@ export default function LeaveModule({
                     </tr>
                   </thead>
                   <tbody>
-                    {allRequestsFiltered.map((req) => {
+                    {review.items.map((req) => {
                       const emp = employees.find(e => e.id === req.employeeId);
                       const daysCount = getDaysBetween(req.startDate, req.endDate);
 
@@ -679,6 +732,8 @@ export default function LeaveModule({
                 </table>
               </div>
             )}
+
+            <Pager pagination={review.pagination} page={review.page} onPageChange={review.setPage} />
           </div>
         </div>
       )}

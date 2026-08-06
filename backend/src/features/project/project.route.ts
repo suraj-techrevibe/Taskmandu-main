@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { authenticate } from '../../middlewares/authenticate';
 import { requirePermission } from '../../middlewares/requirePermission';
 import { validate } from '../../middlewares/validate';
+import { projectFileUpload } from '../../middlewares/upload';
 import * as projectController from './project.controller';
 import * as projectValidation from './project.validation';
 
@@ -16,7 +17,8 @@ router.post('/', requirePermission('projects:create'), validate(projectValidatio
 router.patch('/:id', requirePermission('projects:update'), validate(projectValidation.updateProjectSchema), projectController.updateProject);
 router.delete('/:id', requirePermission('projects:delete'), validate(projectValidation.deleteProjectSchema), projectController.deleteProject);
 
-router.post('/:id/documents', requirePermission('projects:update'), validate(projectValidation.addDocumentSchema), projectController.addDocument);
+router.post('/:id/documents', requirePermission('projects:update'), projectFileUpload.single('file'), projectController.addDocument);
+router.patch('/:id/documents/:subId', requirePermission('projects:update'), validate(projectValidation.updateDocumentSchema), projectController.updateDocument);
 router.delete('/:id/documents/:subId', requirePermission('projects:update'), validate(projectValidation.deleteDocumentSchema), projectController.deleteDocument);
 
 router.post('/:id/variables', requirePermission('projects:update'), validate(projectValidation.addVariableSchema), projectController.addVariable);

@@ -1,4 +1,5 @@
-import { apiGet, apiPatch, apiPost, unwrapItems } from './http';
+import { apiGet, apiList, apiPatch, apiPost, unwrapItems } from './http';
+import type { PaginatedResponse } from './http';
 import type { Employee, OnboardingProfile } from '../types';
 import type { EmployeeDoc } from './employee';
 
@@ -31,7 +32,40 @@ export async function updateOnboarding(
   return mapOnboarding(res);
 }
 
-export async function activateOnboarding(id: string): Promise<{ employee: Employee }> {
-  const res = await apiPost<{ employee: EmployeeDoc }>(`/onboarding/${id}/activate`);
-  return { employee: { ...res.employee, id: res.employee._id } };
+export async function activateOnboarding(
+  id: string,
+): Promise<{ employee: Employee; accountCreated: boolean; emailSent: boolean }> {
+  const res = await apiPost<{ employee: EmployeeDoc; accountCreated: boolean; emailSent: boolean }>(
+    `/onboarding/${id}/activate`,
+  );
+  return {
+    employee: { ...res.employee, id: res.employee._id },
+    accountCreated: Boolean(res.accountCreated),
+    emailSent: Boolean(res.emailSent),
+  };
+}
+
+export interface ListOnboardingPageParams {
+  page?: number;
+  limit?: number;
+  search?: string;
+  isCompleted?: string;
+  department?: string;
+  sortBy?: string;
+  sortOrder?: 'asc' | 'desc';
+}
+
+export async function listOnboardingPage(
+  params: ListOnboardingPageParams = {},
+): Promise<PaginatedResponse<OnboardingProfile>> {
+  const query = new URLSearchParams();
+  query.set('page', String(params.page ?? 1));
+  query.set('limit', String(params.limit ?? 10));
+  query.set('sortBy', params.sortBy ?? 'createdAt');
+  query.set('sortOrder', params.sortOrder ?? 'desc');
+  if (params.search) query.set('search', params.search);
+  if (params.isCompleted) query.set('isCompleted', params.isCompleted);
+  if (params.department) query.set('department', params.department);
+  const res = await apiList<OnboardingDoc>(`/onboarding?${query.toString()}`);
+  return { items: res.items.map(mapOnboarding), pagination: res.pagination };
 }

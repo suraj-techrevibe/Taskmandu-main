@@ -65,3 +65,15 @@ export async function changePassword(currentPassword: string, newPassword: strin
     newPassword,
   });
 }
+
+export interface ForgotPasswordResponse {
+  resetToken: string | null;
+}
+
+export async function forgotPassword(email: string): Promise<ForgotPasswordResponse> {
+  return apiPost<ForgotPasswordResponse>('/auth/forgot-password', { email });
+}
+
+export async function resetPassword(token: string, newPassword: string): Promise<void> {
+  await apiPost<{ success: boolean }>('/auth/reset-password', { token, newPassword });
+}

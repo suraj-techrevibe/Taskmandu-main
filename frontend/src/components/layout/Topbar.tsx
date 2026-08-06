@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import type { Role, SystemNotification } from '../../types';
 import NotificationCenter from '../../features/notification/NotificationCenter';
-import { Bell, Menu, MessageSquare, MoreHorizontal, Share2, Sparkles, UserRoundPlus } from 'lucide-react';
+import { Bell, Menu, MessageSquare, MoreHorizontal, Share2, UserRoundPlus } from 'lucide-react';
 
 interface TopbarProps {
   title: string;
@@ -14,7 +14,6 @@ interface TopbarProps {
   onNavigateChat: () => void;
   canInvite: boolean;
   onInvite: () => void;
-  onSimulateEvent: () => Promise<void>;
   onToast: (message: string, duration?: number) => void;
 }
 
@@ -31,7 +30,6 @@ export default function Topbar({
   onNavigateChat,
   canInvite,
   onInvite,
-  onSimulateEvent,
   onToast,
 }: TopbarProps) {
   const [showNotifications, setShowNotifications] = useState(false);
@@ -45,23 +43,6 @@ export default function Topbar({
       onToast('Workspace link copied to clipboard!', 3000);
     } catch {
       onToast('Link copied: ' + window.location.host, 3000);
-    }
-  };
-
-  const handleSimulate = async () => {
-    await onSimulateEvent();
-    setShowMoreDropdown(false);
-    onToast('System simulation event triggered!');
-  };
-
-  const handleResetData = () => {
-    if (
-      confirm(
-        'Are you sure you want to reset all data back to original presets? This will clear all custom check-ins, tasks, and invites.',
-      )
-    ) {
-      localStorage.clear();
-      window.location.reload();
     }
   };
 
@@ -149,7 +130,7 @@ export default function Topbar({
                   ? 'text-teal-800 bg-teal-50 border-teal-200'
                   : 'text-slate-400 hover:text-slate-650 hover:bg-slate-50 border-slate-100'
               }`}
-              title="Workspace Settings & Simulator"
+              title="Workspace Settings & Role Play"
             >
               <MoreHorizontal className="w-4 h-4" />
             </button>
@@ -157,21 +138,6 @@ export default function Topbar({
             {showMoreDropdown && (
               <div className="absolute right-0 mt-2 w-56 bg-white border border-slate-150 rounded-2xl shadow-xl z-50 p-3.5 space-y-3.5 animate-fadeIn text-left">
                 <div>
-                  <span className="block text-[9px] font-black text-slate-400 uppercase tracking-widest mb-2">
-                    Workspace Simulator
-                  </span>
-                  <div className="space-y-1.5">
-                    <button
-                      onClick={handleSimulate}
-                      className="w-full text-left text-xs font-bold text-slate-700 hover:bg-slate-50 p-2 rounded-xl transition flex items-center gap-2 cursor-pointer"
-                    >
-                      <Sparkles className="w-3.5 h-3.5 text-teal-600 animate-pulse" />
-                      <span>Simulate Event Alert</span>
-                    </button>
-                  </div>
-                </div>
-
-                <div className="border-t border-slate-100 pt-3">
                   <span className="block text-[9px] font-black text-slate-400 uppercase tracking-widest mb-2">
                     Role Play Mode (Dev)
                   </span>
@@ -195,15 +161,6 @@ export default function Topbar({
                       </button>
                     ))}
                   </div>
-                </div>
-
-                <div className="border-t border-slate-100 pt-2 flex items-center justify-between">
-                  <button
-                    onClick={handleResetData}
-                    className="text-[10px] font-bold text-rose-600 hover:text-rose-700 transition cursor-pointer"
-                  >
-                    Reset Workspace Data
-                  </button>
                 </div>
               </div>
             )}

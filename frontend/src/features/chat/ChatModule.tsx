@@ -32,115 +32,13 @@ interface ChatModuleProps {
   currentUserName: string;
 }
 
-const INITIAL_GROUPS: ChatGroup[] = [
-  {
-    id: 'group-notices',
-    name: 'Notices & Announcements',
-    description: 'Official corporate declarations, updates, and general notes.',
-    category: 'Notice',
-    memberIds: ['all'],
-    createdBy: 'Super Admin',
-    createdAt: '2026-07-01T08:00:00.000Z',
-    isLocked: true // only admin roles can post
-  },
-  {
-    id: 'group-eod',
-    name: 'Daily EOD Reporting Group',
-    description: 'Post your daily tasks updates and blockers before checking out.',
-    category: 'EOD',
-    memberIds: ['all'],
-    createdBy: 'Manager',
-    createdAt: '2026-07-02T09:00:00.000Z',
-    isLocked: false
-  },
-  {
-    id: 'group-general',
-    name: 'General Watercooler',
-    description: 'Casual chat, coffee discussions, and announcements.',
-    category: 'General',
-    memberIds: ['all'],
-    createdBy: 'HR Admin',
-    createdAt: '2026-07-03T10:00:00.000Z',
-    isLocked: false
-  }
-];
-
-const INITIAL_MESSAGES: ChatMessage[] = [
-  {
-    id: 'msg-1',
-    groupId: 'group-notices',
-    senderName: 'Super Admin',
-    senderRole: 'Super Admin',
-    senderId: 'admin',
-    text: 'Welcome everyone to our updated Techmandu Workspace! Use this portal to track rosters, log check-ins, manage project tasks, and coordinate with your teammates in these group chats.',
-    createdAt: '2026-07-08T09:00:00.000Z',
-    isNotice: true
-  },
-  {
-    id: 'msg-2',
-    groupId: 'group-notices',
-    senderName: 'Jessica Carter',
-    senderRole: 'HR',
-    senderId: 'emp-104',
-    text: 'Friendly reminder to complete your daily check-out logs so that hours are calculated precisely for payroll.',
-    createdAt: '2026-07-08T17:00:00.000Z',
-    isNotice: true
-  },
-  {
-    id: 'msg-3',
-    groupId: 'group-eod',
-    senderName: 'David Vance',
-    senderRole: 'Manager',
-    senderId: 'emp-103',
-    text: 'Hey team, please write your EOD reports here. Formats should highlight: 1. Achieved today, 2. Targets for tomorrow, and 3. Blocker status.',
-    createdAt: '2026-07-08T15:30:00.000Z'
-  },
-  {
-    id: 'msg-4',
-    groupId: 'group-eod',
-    senderName: 'Michael Chang',
-    senderRole: 'Team Lead',
-    senderId: 'emp-105',
-    text: 'EOD Update:\n1. Done: Reviewed and verified Clarissa’s onboarding docs.\n2. Next: Sync with system architecture team to review database composite index changes.\n3. Blockers: None.',
-    createdAt: '2026-07-08T16:45:00.000Z'
-  },
-  {
-    id: 'msg-5',
-    groupId: 'group-general',
-    senderName: 'Jessica Carter',
-    senderRole: 'HR',
-    senderId: 'emp-104',
-    text: 'Who is up for a quick team coffee sync at 3 PM today? ☕',
-    createdAt: '2026-07-08T11:00:00.000Z'
-  },
-  {
-    id: 'msg-6',
-    groupId: 'group-general',
-    senderName: 'Alex Rivera',
-    senderRole: 'Employee',
-    senderId: 'emp-101',
-    text: 'Count me in! I need a short break from compiling the database indexes.',
-    createdAt: '2026-07-08T11:02:00.000Z'
-  }
-];
-
 export default function ChatModule({ employees, currentRole, currentUserId, currentUserName }: ChatModuleProps) {
   // Persistence States
-  const [groups, setGroups] = useState<ChatGroup[]>(() => {
-    const saved = localStorage.getItem('wms_chat_groups');
-    return saved ? JSON.parse(saved) : INITIAL_GROUPS;
-  });
+  const [groups, setGroups] = useState<ChatGroup[]>([]);
 
-  const [messages, setMessages] = useState<ChatMessage[]>(() => {
-    const saved = localStorage.getItem('wms_chat_messages');
-    return saved ? JSON.parse(saved) : INITIAL_MESSAGES;
-  });
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
 
-  const [activeGroupId, setActiveGroupId] = useState<string>(() => {
-    const savedGroups = localStorage.getItem('wms_chat_groups');
-    const parsed: ChatGroup[] = savedGroups ? JSON.parse(savedGroups) : INITIAL_GROUPS;
-    return parsed.length > 0 ? parsed[0].id : 'group-notices';
-  });
+  const [activeGroupId, setActiveGroupId] = useState<string>('');
 
   const [newMessageText, setNewMessageText] = useState('');
   
@@ -159,16 +57,6 @@ export default function ChatModule({ employees, currentRole, currentUserId, curr
   const [inviteEmployeeIds, setInviteEmployeeIds] = useState<string[]>([]);
 
   const messageEndRef = useRef<HTMLDivElement>(null);
-
-  // Sync to Storage
-  useEffect(() => {
-    localStorage.setItem('wms_chat_groups', JSON.stringify(groups));
-  }, [groups]);
-
-  useEffect(() => {
-    localStorage.setItem('wms_chat_messages', JSON.stringify(messages));
-    scrollToBottom();
-  }, [messages]);
 
   // Load real group + message data from the backend when reachable
   useEffect(() => {
@@ -223,53 +111,11 @@ export default function ChatModule({ employees, currentRole, currentUserId, curr
     const updatedMessages = [...messages, newMsg];
     setMessages(updatedMessages);
     setNewMessageText('');
+    scrollToBottom();
 
     chatApi.sendMessage(activeGroup.id, newMessageText)
       .then(saved => setMessages(prev => prev.map(m => m.id === newMsg.id ? saved : m)))
       .catch(() => {});
-
-    // Trigger an automatic simulated response to keep the dashboard interactive
-    setTimeout(() => {
-      triggerSimulatedResponse(activeGroup.id, newMessageText);
-    }, 1500);
-  };
-
-  // Automated reply simulation
-  const triggerSimulatedResponse = (groupId: string, userText: string) => {
-    let replyText = '';
-    let replySender = 'David Vance';
-    let replyRole = 'Manager';
-    let replyId = 'emp-103';
-
-    const cleanText = userText.toLowerCase();
-
-    if (groupId === 'group-eod') {
-      replyText = `Great report! Thanks for putting together your update. Let's make sure we address any blockers first thing tomorrow morning.`;
-    } else if (cleanText.includes('hello') || cleanText.includes('hi ')) {
-      replySender = 'Sarah Jenkins';
-      replyRole = 'Manager';
-      replyId = 'emp-102';
-      replyText = `Hi there! Hope you are having a productive day in the workspace. Let me know if you need any operational resources.`;
-    } else if (cleanText.includes('coffee') || cleanText.includes('lunch') || cleanText.includes('break')) {
-      replySender = 'Liam O\'Connor';
-      replyRole = 'Employee';
-      replyId = 'emp-106';
-      replyText = `Count me in too! I'll meet you guys in the main cafeteria breakroom in 5 minutes.`;
-    } else {
-      replyText = `Acknowledged. I'll make sure to note this on the master roster and update our tracking documents accordingly.`;
-    }
-
-    const automatedMsg: ChatMessage = {
-      id: `msg-auto-${Date.now()}`,
-      groupId,
-      senderName: replySender,
-      senderRole: replyRole,
-      senderId: replyId,
-      text: replyText,
-      createdAt: new Date().toISOString()
-    };
-
-    setMessages(prev => [...prev, automatedMsg]);
   };
 
   // EOD Template trigger
@@ -614,7 +460,7 @@ export default function ChatModule({ employees, currentRole, currentUserId, curr
                   <MessageSquare className="w-10 h-10 text-slate-300 mb-2" />
                   <p className="text-xs font-black uppercase tracking-widest text-slate-500">No Messages Yet</p>
                   <p className="text-[11px] text-slate-400 max-w-xs mt-1">
-                    Send a message to kick off the channel discussion. A simulated team member will jump in!
+                    Send a message to kick off the channel discussion.
                   </p>
                 </div>
               )}

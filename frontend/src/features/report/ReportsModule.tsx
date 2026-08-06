@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Employee, Roster, Attendance, Task, Role } from '../../types';
+import { Employee, Roster, Attendance, Task, Role, OnboardingProfile, OffboardingProfile } from '../../types';
 import { FileText, Download, Printer, Search, Calendar, Filter, Users, CheckCircle2 } from 'lucide-react';
 
 interface ReportsModuleProps {
@@ -7,14 +7,20 @@ interface ReportsModuleProps {
   rosters: Roster[];
   attendances: Attendance[];
   tasks: Task[];
+  onboardings: OnboardingProfile[];
+  offboardings: OffboardingProfile[];
   currentRole: Role;
 }
+
+type ReportRow = (string | number)[];
 
 export default function ReportsModule({
   employees,
   rosters,
   attendances,
   tasks,
+  onboardings,
+  offboardings,
   currentRole
 }: ReportsModuleProps) {
   const [activeTab, setActiveTab] = useState<'attendance' | 'tasks' | 'hr'>('attendance');
@@ -22,16 +28,158 @@ export default function ReportsModule({
   const [deptFilter, setDeptFilter] = useState<string>('All');
   const [downloading, setDownloading] = useState(false);
 
-  // Trigger Download simulation
-  const handleDownload = () => {
-    setDownloading(true);
-    setTimeout(() => {
-      setDownloading(false);
-      alert('Report data compiled successfully! Export downloaded as: ' + selectedReportType + '_report_2026.csv');
-    }, 1500);
+  const empName = (id?: string): string => {
+    const emp = employees.find((e) => e.id === id);
+    return emp ? `${emp.firstName} ${emp.lastName}` : (id ?? '');
   };
 
-  // Trigger print simulation
+  const inDept = (department?: string): boolean => deptFilter === 'All' || department === deptFilter;
+
+  // Build rows for the active report type (same filters as the preview table)
+  const buildReportRows = (): { header: string[]; rows: ReportRow[] } => {
+    if (activeTab === 'attendance') {
+      const filtered = attendances
+        .map((att) => ({ ...att, emp: employees.find((e) => e.id === att.employeeId) }))
+        .filter((att) => att.emp && inDept(att.emp.department));
+
+      if (selectedReportType === 'employee-attendance') {
+        return {
+          header: ['Employee', 'Department', 'Date', 'Check-In', 'Check-Out', 'Working Hours', 'Location', 'Status'],
+          rows: filtered.map((att) => [
+            `${att.emp?.firstName} ${att.emp?.lastName}`,
+            att.emp?.department ?? '',
+            att.date,
+            att.checkInTime ? new Date(att.checkInTime).toLocaleTimeString('en-US', { hour12: false }) : '--',
+            att.checkOutTime ? new Date(att.checkOutTime).toLocaleTimeString('en-US', { hour12: false }) : '--',
+            att.workingHours ? att.workingHours.toFixed(2) : '--',
+            att.checkInGps?.address ?? 'N/A',
+            att.status,
+          ]),
+        };
+      }
+
+      if (selectedReportType === 'late-compliance') {
+        return {
+          header: ['Employee', 'Department', 'Check-in Time', 'Shift Standard In', 'Notes'],
+          rows: filtered
+            .filter((att) => att.status === 'Late')
+            .map((att) => [
+              `${att.emp?.firstName} ${att.emp?.lastName}`,
+              att.emp?.department ?? '',
+              att.checkInTime ? new Date(att.checkInTime).toLocaleTimeString('en-US', { hour12: false }) : '--',
+              '08:00',
+              att.checkInNotes || 'No reason submitted',
+            ]),
+        };
+      }
+
+      // department-attendance summary
+      const byDept = new Map<string, { total: number; late: number; hours: number }>();
+      filtered.forEach((att) => {
+        const dept = att.emp?.department ?? 'Unknown';
+        const entry = byDept.get(dept) ?? { total: 0, late: 0, hours: 0 };
+        entry.total += 1;
+        if (att.status === 'Late') entry.late += 1;
+        entry.hours += att.workingHours ?? 0;
+        byDept.set(dept, entry);
+      });
+      return {
+        header: ['Department', 'Records', 'Late Arrivals', 'Total Working Hours'],
+        rows: [...byDept.entries()].map(([dept, s]) => [dept, s.total, s.late, s.hours.toFixed(2)]),
+      };
+    }
+
+    if (activeTab === 'tasks') {
+      if (selectedReportType === 'completed-tasks') {
+        const rows = tasks
+          .map((task) => ({ ...task, emp: employees.find((e) => e.id === task.assignedToId) }))
+          .filter((task) => task.status === 'Completed' && task.emp && inDept(task.emp.department))
+          .map((task) => [
+            task.title,
+            `${task.emp?.firstName} ${task.emp?.lastName}`,
+            task.priority,
+            `${task.estimatedHours}h`,
+            'Resolved',
+          ]);
+        return { header: ['Task Title', 'Assigned To', 'Priority', 'Work Hours', 'Status'], rows };
+      }
+
+      if (selectedReportType === 'pending-workloads') {
+        const rows = employees
+          .filter((emp) => inDept(emp.department))
+          .map((emp) => {
+            const empTasks = tasks.filter((t) => t.assignedToId === emp.id && t.status !== 'Completed');
+            const totalEst = empTasks.reduce((sum, t) => sum + t.estimatedHours, 0);
+            return [emp.firstName + ' ' + emp.lastName, emp.department, `${empTasks.length} items`, `${totalEst} hours`, totalEst > 12 ? 'Overloaded' : 'Normal Cap'];
+          });
+        return { header: ['Employee', 'Department', 'Active Tasks', 'Estimated Hours', 'Compliance Status'], rows };
+      }
+
+      // overdue-delays
+      const today = new Date().toISOString().slice(0, 10);
+      const rows = tasks
+        .filter((t) => t.status !== 'Completed' && t.status !== 'Cancelled' && t.dueDate && t.dueDate < today)
+        .map((t) => [t.title, empName(t.assignedToId), t.priority, t.dueDate, t.status]);
+      return { header: ['Task Title', 'Assigned To', 'Priority', 'Due Date', 'Status'], rows };
+    }
+
+    // hr tab
+    if (selectedReportType === 'active-staff') {
+      const rows = employees
+        .filter((emp) => inDept(emp.department))
+        .map((emp) => [emp.employeeId, emp.firstName + ' ' + emp.lastName, emp.department, emp.designation, emp.employmentType, `$${emp.salary.toLocaleString()}/yr`]);
+      return { header: ['Employee ID', 'Full Name', 'Department', 'Designation', 'Employment Type', 'Salary Bracket'], rows };
+    }
+
+    if (selectedReportType === 'onboarding-compliance') {
+      const rows = onboardings.map((o) => [
+        `${o.personalDetails.firstName} ${o.personalDetails.lastName}`,
+        o.employmentInfo.department,
+        o.currentStep,
+        o.isCompleted ? 'Completed' : 'In Progress',
+        o.employmentInfo.joiningDate,
+      ]);
+      return { header: ['Candidate', 'Department', 'Current Step', 'Status', 'Joining Date'], rows };
+    }
+
+    // offboarding-clearance
+    const rows = offboardings.map((o) => [
+      empName(o.employeeId),
+      o.lastWorkingDay,
+      o.reason,
+      o.clearanceStatus.hr,
+      o.clearanceStatus.finance,
+      o.clearanceStatus.it,
+      o.clearanceStatus.operations,
+    ]);
+    return { header: ['Employee', 'Last Working Day', 'Reason', 'HR', 'Finance', 'IT', 'Operations'], rows };
+  };
+
+  // Real CSV export built from the report rows shown in the preview
+  const handleDownload = () => {
+    setDownloading(true);
+    const { header, rows } = buildReportRows();
+    const csv = [header, ...rows]
+      .map((row) =>
+        row
+          .map((cell) => {
+            const str = String(cell ?? '');
+            return /[",\n]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;
+          })
+          .join(','),
+      )
+      .join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `${selectedReportType}_report_${new Date().toISOString().slice(0, 10)}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+    setDownloading(false);
+  };
+
+  // Print the current ledger preview
   const handlePrint = () => {
     window.print();
   };

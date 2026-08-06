@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type {
   Attendance,
+  Department,
   Employee,
   JobApplication,
   LeaveRequest,
@@ -11,19 +12,8 @@ import type {
   Task,
   UpcomingInterview,
 } from '../types';
-import {
-  DEFAULT_ATTENDANCE,
-  DEFAULT_EMPLOYEES,
-  DEFAULT_JOB_APPLICATIONS,
-  DEFAULT_LEAVE_REQUESTS,
-  DEFAULT_NOTIFICATIONS,
-  DEFAULT_OFFBOARDINGS,
-  DEFAULT_ONBOARDINGS,
-  DEFAULT_ROSTERS,
-  DEFAULT_TASKS,
-  DEFAULT_UPCOMING_INTERVIEWS,
-} from '../constants/data';
 import { listEmployees } from '../services/employee';
+import * as departmentApi from '../services/department';
 import * as attendanceApi from '../services/attendance';
 import * as leaveApi from '../services/leave';
 import * as rosterApi from '../services/roster';
@@ -35,14 +25,10 @@ import * as taskApi from '../services/task';
 import { toast } from '../services/toast';
 import { addDaysStr, todayStr } from '../utils/date';
 
-const syncStorage = (key: string, data: unknown) => {
-  localStorage.setItem(key, JSON.stringify(data));
-};
-
 /**
  * Owns every piece of workspace data (employees, rosters, attendance, onboarding,
  * offboarding, tasks, notifications, leaves, recruitment) plus all CRUD handlers
- * backed by the real API. Falls back to localStorage presets when the backend is down.
+ * backed by the real API.
  */
 export function useWorkspaceData(enabled: boolean) {
   const [employees, setEmployees] = useState<Employee[]>([]);
@@ -55,90 +41,15 @@ export function useWorkspaceData(enabled: boolean) {
   const [leaveRequests, setLeaveRequests] = useState<LeaveRequest[]>([]);
   const [jobApplications, setJobApplications] = useState<JobApplication[]>([]);
   const [upcomingInterviews, setUpcomingInterviews] = useState<UpcomingInterview[]>([]);
+  const [departments, setDepartments] = useState<Department[]>([]);
 
-  // Seed initial states from localStorage presets
-  useEffect(() => {
-    const localEmployees = localStorage.getItem('wms_employees');
-    const localRosters = localStorage.getItem('wms_rosters');
-    const localAttendances = localStorage.getItem('wms_attendances');
-    const localOnboardings = localStorage.getItem('wms_onboardings');
-    const localOffboardings = localStorage.getItem('wms_offboardings');
-    const localTasks = localStorage.getItem('wms_tasks');
-    const localNotifications = localStorage.getItem('wms_notifications');
-    const localLeaveRequests = localStorage.getItem('wms_leave_requests');
-    const localJobApplications = localStorage.getItem('wms_job_applications');
-    const localUpcomingInterviews = localStorage.getItem('wms_upcoming_interviews');
-
-    if (localEmployees) setEmployees(JSON.parse(localEmployees));
-    else {
-      localStorage.setItem('wms_employees', JSON.stringify(DEFAULT_EMPLOYEES));
-      setEmployees(DEFAULT_EMPLOYEES);
-    }
-
-    if (localRosters) setRosters(JSON.parse(localRosters));
-    else {
-      localStorage.setItem('wms_rosters', JSON.stringify(DEFAULT_ROSTERS));
-      setRosters(DEFAULT_ROSTERS);
-    }
-
-    if (localAttendances) setAttendances(JSON.parse(localAttendances));
-    else {
-      localStorage.setItem('wms_attendances', JSON.stringify(DEFAULT_ATTENDANCE));
-      setAttendances(DEFAULT_ATTENDANCE);
-    }
-
-    if (localOnboardings) setOnboardings(JSON.parse(localOnboardings));
-    else {
-      localStorage.setItem('wms_onboardings', JSON.stringify(DEFAULT_ONBOARDINGS));
-      setOnboardings(DEFAULT_ONBOARDINGS);
-    }
-
-    if (localOffboardings) setOffboardings(JSON.parse(localOffboardings));
-    else {
-      localStorage.setItem('wms_offboardings', JSON.stringify(DEFAULT_OFFBOARDINGS));
-      setOffboardings(DEFAULT_OFFBOARDINGS);
-    }
-
-    if (localTasks) setTasks(JSON.parse(localTasks));
-    else {
-      localStorage.setItem('wms_tasks', JSON.stringify(DEFAULT_TASKS));
-      setTasks(DEFAULT_TASKS);
-    }
-
-    if (localNotifications) setNotifications(JSON.parse(localNotifications));
-    else {
-      localStorage.setItem('wms_notifications', JSON.stringify(DEFAULT_NOTIFICATIONS));
-      setNotifications(DEFAULT_NOTIFICATIONS);
-    }
-
-    if (localLeaveRequests) setLeaveRequests(JSON.parse(localLeaveRequests));
-    else {
-      localStorage.setItem('wms_leave_requests', JSON.stringify(DEFAULT_LEAVE_REQUESTS));
-      setLeaveRequests(DEFAULT_LEAVE_REQUESTS);
-    }
-
-    if (localJobApplications) {
-      setJobApplications(JSON.parse(localJobApplications));
-    } else {
-      localStorage.setItem('wms_job_applications', JSON.stringify(DEFAULT_JOB_APPLICATIONS));
-      setJobApplications(DEFAULT_JOB_APPLICATIONS);
-    }
-
-    if (localUpcomingInterviews) {
-      setUpcomingInterviews(JSON.parse(localUpcomingInterviews));
-    } else {
-      localStorage.setItem('wms_upcoming_interviews', JSON.stringify(DEFAULT_UPCOMING_INTERVIEWS));
-      setUpcomingInterviews(DEFAULT_UPCOMING_INTERVIEWS);
-    }
-  }, []);
-
-  // Server-backed refreshes (replace local state on success, keep presets on error)
+  // Server-backed refreshes (replace state on success, keep empty on error)
   const refreshEmployees = async () => {
     try {
       const serverEmployees = await listEmployees(100);
       setEmployees(serverEmployees);
     } catch {
-      // Backend unreachable — keep local presets so the workspace still works
+      // Error toast is surfaced by the HTTP layer
     }
   };
 
@@ -147,7 +58,7 @@ export function useWorkspaceData(enabled: boolean) {
       const records = await attendanceApi.listAttendances({ limit: 100 });
       setAttendances(records);
     } catch {
-      // Backend unreachable — keep local presets so the workspace still works
+      // Error toast is surfaced by the HTTP layer
     }
   };
 
@@ -156,7 +67,7 @@ export function useWorkspaceData(enabled: boolean) {
       const requests = await leaveApi.listLeaves({ limit: 100 });
       setLeaveRequests(requests);
     } catch {
-      // Backend unreachable — keep local presets so the workspace still works
+      // Error toast is surfaced by the HTTP layer
     }
   };
 
@@ -165,7 +76,7 @@ export function useWorkspaceData(enabled: boolean) {
       const records = await rosterApi.listRosters({ limit: 100 });
       setRosters(records);
     } catch {
-      // Backend unreachable — keep local presets so the workspace still works
+      // Error toast is surfaced by the HTTP layer
     }
   };
 
@@ -174,7 +85,7 @@ export function useWorkspaceData(enabled: boolean) {
       const records = await notificationApi.listNotifications(50);
       setNotifications(records);
     } catch {
-      // Backend unreachable — keep local presets so the workspace still works
+      // Error toast is surfaced by the HTTP layer
     }
   };
 
@@ -183,7 +94,7 @@ export function useWorkspaceData(enabled: boolean) {
       const profiles = await onboardingApi.listOnboardings(100);
       setOnboardings(profiles);
     } catch {
-      // Backend unreachable — keep local presets so the workspace still works
+      // Error toast is surfaced by the HTTP layer
     }
   };
 
@@ -192,7 +103,7 @@ export function useWorkspaceData(enabled: boolean) {
       const profiles = await offboardingApi.listOffboardings(100);
       setOffboardings(profiles);
     } catch {
-      // Backend unreachable — keep local presets so the workspace still works
+      // Error toast is surfaced by the HTTP layer
     }
   };
 
@@ -205,7 +116,7 @@ export function useWorkspaceData(enabled: boolean) {
       setJobApplications(apps);
       setUpcomingInterviews(interviews);
     } catch {
-      // Backend unreachable — keep local presets so the workspace still works
+      // Error toast is surfaced by the HTTP layer
     }
   };
 
@@ -214,7 +125,16 @@ export function useWorkspaceData(enabled: boolean) {
       const records = await taskApi.listTasks();
       setTasks(records);
     } catch {
-      // Backend unreachable — keep local tasks
+      // Error toast is surfaced by the HTTP layer
+    }
+  };
+
+  const refreshDepartments = async () => {
+    try {
+      const records = await departmentApi.listDepartments();
+      setDepartments(records);
+    } catch {
+      // Error toast is surfaced by the HTTP layer
     }
   };
 
@@ -229,6 +149,7 @@ export function useWorkspaceData(enabled: boolean) {
     void refreshOffboardings();
     void refreshRecruitment();
     void refreshTasks();
+    void refreshDepartments();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enabled]);
 
@@ -249,7 +170,6 @@ export function useWorkspaceData(enabled: boolean) {
       };
       const updatedNots = [newNot, ...notifications];
       setNotifications(updatedNots);
-      syncStorage('wms_notifications', updatedNots);
       toast.success('Shift assignment saved.');
     } catch {
       // Error toast is already surfaced by the HTTP layer
@@ -320,10 +240,18 @@ export function useWorkspaceData(enabled: boolean) {
 
   const handleActivateEmployee = async (id: string) => {
     try {
-      const { employee } = await onboardingApi.activateOnboarding(id);
+      const { employee, accountCreated, emailSent } = await onboardingApi.activateOnboarding(id);
       setOnboardings((prev) => prev.filter((p) => p.id !== id));
       await refreshEmployees();
-      toast.success(`${employee.firstName} successfully activated! They are now on the company rosters.`);
+      if (accountCreated) {
+        toast.success(
+          emailSent
+            ? `${employee.firstName}'s account activated. A set-password email has been sent to them.`
+            : `${employee.firstName}'s account activated. No email service configured - share the setup link with them.`,
+        );
+      } else {
+        toast.success(`${employee.firstName} successfully activated! They are now on the company rosters.`);
+      }
     } catch {
       // Error toast is already surfaced by the HTTP layer
     }
@@ -455,9 +383,7 @@ export function useWorkspaceData(enabled: boolean) {
       });
       setTasks((prev) => prev.map((t) => (t.id === optimistic.id ? created : t)));
     } catch {
-      // Backend unreachable — keep the optimistic task locally
-      syncStorage('wms_tasks', [optimistic, ...tasks]);
-      syncStorage('wms_notifications', [newNot, ...notifications]);
+      // Error toast is surfaced by the HTTP layer
     }
   };
 
@@ -502,11 +428,7 @@ export function useWorkspaceData(enabled: boolean) {
           .catch(() => {});
       }
     } catch {
-      // Error toast is already surfaced by the HTTP layer — local optimistic state stands in
-      syncStorage('wms_tasks', tasks.map((t) => (t.id === id ? { ...t, ...updated } : t)));
-      if (statusNotification) {
-        syncStorage('wms_notifications', [statusNotification, ...notifications]);
-      }
+      // Error toast is surfaced by the HTTP layer — local optimistic state stands in
     }
   };
 
@@ -575,34 +497,7 @@ export function useWorkspaceData(enabled: boolean) {
       createdAt: new Date().toISOString(),
       read: false,
     };
-    const updatedNots = [newNot, ...notifications];
-    setNotifications(updatedNots);
-    syncStorage('wms_notifications', updatedNots);
-  };
-
-  // Dev "Simulate Event Alert" — push a random system notification
-  const simulateEvent = async () => {
-    const nots = [
-      { title: 'Emergency Drill Scheduled', message: 'The annual building safety & health drill has been scheduled for Friday.', type: 'hr' },
-      { title: 'Project Milestone Achieved', message: 'Figma Design System was approved by QA lead.', type: 'task' },
-      { title: 'High-Priority Roster Change', message: 'Evening shift rosters updated to support server deployment cycles.', type: 'shift' },
-    ];
-    const selectedNot = nots[Math.floor(Math.random() * nots.length)];
-    try {
-      await notificationApi.createNotification({
-        title: selectedNot.title,
-        message: selectedNot.message,
-        type: selectedNot.type as SystemNotification['type'],
-      });
-      await refreshNotifications();
-    } catch {
-      // Fall back to local state if the backend is unavailable
-      addNotification(
-        selectedNot.title,
-        selectedNot.message,
-        selectedNot.type as SystemNotification['type'],
-      );
-    }
+    setNotifications((prev) => [newNot, ...prev]);
   };
 
   return {
@@ -616,6 +511,7 @@ export function useWorkspaceData(enabled: boolean) {
     leaveRequests,
     jobApplications,
     upcomingInterviews,
+    departments,
     handleAddRoster,
     handleCopyRoster,
     handleCheckIn,
@@ -639,6 +535,5 @@ export function useWorkspaceData(enabled: boolean) {
     handleMarkAllNotsRead,
     handleClearAllNots,
     addNotification,
-    simulateEvent,
   };
 }

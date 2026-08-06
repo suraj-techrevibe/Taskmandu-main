@@ -1,4 +1,5 @@
-import { apiDelete, apiGet, apiPatch, apiPost, unwrapItems } from './http';
+import { apiDelete, apiGet, apiList, apiPatch, apiPost, unwrapItems } from './http';
+import type { PaginatedResponse } from './http';
 import type { JobApplication, UpcomingInterview } from '../types';
 
 export interface JobApplicationDoc extends Omit<JobApplication, 'id'> {
@@ -45,6 +46,31 @@ export async function deleteApplication(id: string): Promise<void> {
   await apiDelete<void>(`/recruitment/${id}`);
 }
 
+export interface ListApplicationPageParams {
+  page?: number;
+  limit?: number;
+  search?: string;
+  stage?: string;
+  source?: string;
+  sortBy?: string;
+  sortOrder?: 'asc' | 'desc';
+}
+
+export async function listApplicationPage(
+  params: ListApplicationPageParams = {},
+): Promise<PaginatedResponse<JobApplication>> {
+  const query = new URLSearchParams();
+  query.set('page', String(params.page ?? 1));
+  query.set('limit', String(params.limit ?? 10));
+  query.set('sortBy', params.sortBy ?? 'appliedDate');
+  query.set('sortOrder', params.sortOrder ?? 'desc');
+  if (params.search) query.set('search', params.search);
+  if (params.stage) query.set('stage', params.stage);
+  if (params.source) query.set('source', params.source);
+  const res = await apiList<JobApplicationDoc>(`/recruitment?${query.toString()}`);
+  return { items: res.items.map(mapApplication), pagination: res.pagination };
+}
+
 // ---------- Upcoming Interviews ----------
 
 export async function listInterviews(limit = 100): Promise<UpcomingInterview[]> {
@@ -67,4 +93,31 @@ export async function updateInterview(
 
 export async function deleteInterview(id: string): Promise<void> {
   await apiDelete<void>(`/recruitment/interviews/${id}`);
+}
+
+export interface ListInterviewPageParams {
+  page?: number;
+  limit?: number;
+  search?: string;
+  status?: string;
+  from?: string;
+  to?: string;
+  sortBy?: string;
+  sortOrder?: 'asc' | 'desc';
+}
+
+export async function listInterviewPage(
+  params: ListInterviewPageParams = {},
+): Promise<PaginatedResponse<UpcomingInterview>> {
+  const query = new URLSearchParams();
+  query.set('page', String(params.page ?? 1));
+  query.set('limit', String(params.limit ?? 10));
+  query.set('sortBy', params.sortBy ?? 'date');
+  query.set('sortOrder', params.sortOrder ?? 'asc');
+  if (params.search) query.set('search', params.search);
+  if (params.status) query.set('status', params.status);
+  if (params.from) query.set('from', params.from);
+  if (params.to) query.set('to', params.to);
+  const res = await apiList<UpcomingInterviewDoc>(`/recruitment/interviews?${query.toString()}`);
+  return { items: res.items.map(mapInterview), pagination: res.pagination };
 }

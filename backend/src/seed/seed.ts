@@ -17,6 +17,7 @@ import { Notification } from '../features/notification/notification.model';
 import { Note } from '../features/note/note.model';
 import { ChatGroup, ChatMessage } from '../features/chat/chat.model';
 import { Project } from '../features/project/project.model';
+import { Department } from '../features/department/department.model';
 
 const DEMO_PASSWORD = 'Techmandu@123';
 
@@ -51,6 +52,7 @@ async function seed() {
     ChatGroup.deleteMany({}),
     ChatMessage.deleteMany({}),
     Project.deleteMany({}),
+    Department.deleteMany({}),
   ]);
   logger.info('Cleared existing collections');
 
@@ -60,6 +62,7 @@ async function seed() {
     'users:view',
     'users:invite',
     'users:update',
+    'users:delete',
     'roles:view',
     'employees:view',
     'employees:create',
@@ -87,6 +90,8 @@ async function seed() {
     'projects:create',
     'projects:update',
     'projects:delete',
+    'departments:view',
+    'departments:manage',
   ];
 
   const EMPLOYEE_PERMISSIONS = [
@@ -127,6 +132,17 @@ async function seed() {
     },
   ]);
   logger.info(`✅ Seeded 3 roles with ${ALL_PERMISSIONS.length} permissions in the catalog`);
+
+  // ---------- Departments ----------
+  await Department.insertMany([
+    { name: 'Engineering', description: 'Product engineering, development and platform reliability.' },
+    { name: 'HR', description: 'People operations: hiring, onboarding, attendance and payroll.' },
+    { name: 'Operations', description: 'Day-to-day business operations and process management.' },
+    { name: 'Marketing', description: 'Brand, growth, campaigns and communications.' },
+    { name: 'Finance', description: 'Accounting, budgeting and financial reporting.' },
+    { name: 'Support', description: 'Customer success and technical support.' },
+  ]);
+  logger.info('✅ Seeded 6 departments');
 
   // ---------- Employees ----------
   const demoEmployees = [

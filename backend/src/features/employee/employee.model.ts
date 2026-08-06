@@ -12,7 +12,7 @@ const employeeSchema = new Schema(
   {
     firstName: { type: String, required: true, trim: true, maxlength: 50 },
     lastName: { type: String, required: true, trim: true, maxlength: 50 },
-    email: { type: String, required: true, unique: true, lowercase: true, trim: true, index: true },
+    email: { type: String, required: true, unique: true, lowercase: true, trim: true },
     phone: { type: String, required: true, trim: true },
     dob: { type: String, required: true },
     gender: { type: String, enum: GENDERS, required: true },
@@ -22,7 +22,7 @@ const employeeSchema = new Schema(
       relationship: { type: String, default: '' },
       phone: { type: String, default: '' },
     },
-    employeeId: { type: String, required: true, unique: true, trim: true, index: true },
+    employeeId: { type: String, required: true, unique: true, trim: true },
     department: { type: String, required: true, trim: true, index: true },
     designation: { type: String, required: true, trim: true },
     employmentType: { type: String, enum: EMPLOYMENT_TYPES, required: true },

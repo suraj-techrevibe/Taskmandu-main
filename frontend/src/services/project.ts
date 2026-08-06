@@ -1,4 +1,5 @@
-import { apiGet, apiPost, apiPatch, apiDelete, unwrapItems } from './http';
+import { apiGet, apiList, apiPost, apiPatch, apiDelete, unwrapItems } from './http';
+import type { PaginatedResponse } from './http';
 import type { Task } from '../types';
 
 export interface ProjectDocumentDoc {
@@ -8,6 +9,8 @@ export interface ProjectDocumentDoc {
   uploadedBy: string;
   uploadedAt: string | null;
   description?: string;
+  filePath?: string;
+  mimeType?: string;
 }
 
 export interface SharedVariableDoc {
@@ -90,6 +93,29 @@ export async function listProjects(limit = 100): Promise<ProjectDoc[]> {
   return unwrapItems<ProjectDoc>(data).map(mapProject);
 }
 
+export interface ListProjectPageParams {
+  page?: number;
+  limit?: number;
+  search?: string;
+  status?: string;
+  sortBy?: string;
+  sortOrder?: 'asc' | 'desc';
+}
+
+export async function listProjectPage(
+  params: ListProjectPageParams = {},
+): Promise<PaginatedResponse<ProjectDoc>> {
+  const query = new URLSearchParams();
+  query.set('page', String(params.page ?? 1));
+  query.set('limit', String(params.limit ?? 8));
+  query.set('sortBy', params.sortBy ?? 'createdAt');
+  query.set('sortOrder', params.sortOrder ?? 'desc');
+  if (params.search) query.set('search', params.search);
+  if (params.status) query.set('status', params.status);
+  const res = await apiList<ProjectDoc>(`/projects?${query.toString()}`);
+  return { items: res.items.map(mapProject), pagination: res.pagination };
+}
+
 export async function createProject(input: CreateProjectInput): Promise<ProjectDoc> {
   const data = await apiPost<Record<string, any>>('/projects', input);
   return mapProject(data);
@@ -104,13 +130,23 @@ export async function deleteProject(id: string): Promise<void> {
   await apiDelete(`/projects/${id}`);
 }
 
-export async function addDocument(id: string, doc: { name: string; size: string; uploadedBy: string; description?: string }): Promise<ProjectDoc> {
-  const data = await apiPost<Record<string, any>>(`/projects/${id}/documents`, doc);
+export async function addDocument(id: string, doc: { file: File; name: string; uploadedBy: string; description?: string }): Promise<ProjectDoc> {
+  const form = new FormData();
+  form.append('file', doc.file);
+  form.append('name', doc.name);
+  form.append('uploadedBy', doc.uploadedBy);
+  if (doc.description) form.append('description', doc.description);
+  const data = await apiPost<Record<string, any>>(`/projects/${id}/documents`, form);
   return mapProject(data);
 }
 
 export async function deleteDocument(id: string, docId: string): Promise<ProjectDoc> {
   const data = await apiDelete<Record<string, any>>(`/projects/${id}/documents/${docId}`);
+  return mapProject(data);
+}
+
+export async function updateDocument(id: string, docId: string, patch: { name?: string; size?: string; description?: string }): Promise<ProjectDoc> {
+  const data = await apiPatch<Record<string, any>>(`/projects/${id}/documents/${docId}`, patch);
   return mapProject(data);
 }
 

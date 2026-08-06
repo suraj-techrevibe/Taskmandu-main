@@ -65,6 +65,15 @@
     color: var(--color-text-main);
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
+
+  /* Hide scrollbars everywhere (scrolling still works) */
+  * {
+    scrollbar-width: none; /* Firefox */
+    -ms-overflow-style: none; /* Legacy Edge/IE */
+  }
+  *::-webkit-scrollbar {
+    display: none; /* Chrome, Safari, Edge */
+  }
 }
 
 @layer utilities {
