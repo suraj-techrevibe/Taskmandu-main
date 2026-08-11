@@ -10,7 +10,7 @@ module.exports = {
       max_memory_restart: '1G',
       env: {
         NODE_ENV: 'production',
-        PORT: 5000
+        PORT: 5010
       }
     },
     {
@@ -22,7 +22,7 @@ module.exports = {
       watch: false,
       env: {
         PM2_SERVE_PATH: './dist',
-        PM2_SERVE_PORT: 3000,
+        PM2_SERVE_PORT: 3010,
         PM2_SERVE_SPA: 'true',
         PM2_SERVE_HOMEPAGE: '/index.html'
       }
