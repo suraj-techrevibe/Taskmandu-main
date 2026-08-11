@@ -38,29 +38,30 @@ jobs:
             echo "📥 Pulling latest code in $TARGET_DIR..."
             git pull origin main
 
-            echo "⚙️ Deploying Backend..."
+            echo "⚙️ Building Backend..."
             cd "$TARGET_DIR/backend"
             echo "📦 Installing backend dependencies..."
             npm install
-            echo "🏗️ Building backend..."
+            echo "🏗️ Building backend TypeScript..."
             npm run build
 
-            echo "🔄 Restarting Backend PM2..."
-            if pm2 describe taskmandu-backend > /dev/null 2>&1
-            then
-              pm2 restart taskmandu-backend
-            else
-              pm2 start dist/server.js --name "taskmandu-backend"
-            fi
-
-            echo "⚙️ Deploying Frontend..."
+            echo "⚙️ Building Frontend..."
             cd "$TARGET_DIR/frontend"
             echo "📦 Installing frontend dependencies..."
             npm install
-            echo "🏗️ Building frontend..."
+            echo "🏗️ Building frontend SPA..."
             npm run build
 
-            echo "🔄 Saving PM2 state..."
+            echo "🔄 Managing PM2 Processes for Backend & Frontend..."
+            cd "$TARGET_DIR"
+
+            # Remove stale/broken process registrations if any
+            pm2 delete taskmandu-backend taskmandu-frontend 12 2>/dev/null || true
+
+            # Start or restart both processes using ecosystem config
+            pm2 start ecosystem.config.cjs
+
+            echo "🔄 Saving PM2 process list..."
             pm2 save
 
             echo "✅ Deployment completed successfully!"
