@@ -6,8 +6,7 @@ import * as invitationService from './invitation.service';
 
 export const createInvitation = catchAsync(async (req: Request, res: Response) => {
   const result = await invitationService.createInvitation({
-    name: req.body.name,
-    email: req.body.email,
+    employeeId: req.body.employeeId,
     role: req.body.role,
     invitedBy: req.user!.id,
     invitedByName: req.user!.name,

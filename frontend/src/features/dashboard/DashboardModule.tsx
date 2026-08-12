@@ -67,7 +67,7 @@ export default function DashboardModule({
 
   // Quick Attendance states and handlers
   const [quickNotes, setQuickNotes] = useState('');
-  const [quickLocation, setQuickLocation] = useState<'hq' | 'remote'>('hq');
+  const [quickLocation, setQuickLocation] = useState<'onsite' | 'remote'>('onsite');
 
   // Find the current user's employee record from real data
   const myEmployee =
@@ -103,7 +103,7 @@ export default function DashboardModule({
 
   const handleQuickCheckIn = async () => {
     if (!onCheckIn) return;
-    const gps = quickLocation === 'hq'
+    const gps = quickLocation === 'onsite'
       ? { lat: 37.7749, lng: -122.4194, address: 'San Francisco Office HQ, 1st Floor' }
       : { lat: 37.3382, lng: -121.8863, address: 'Remote (Home / Cafe)' };
     const defaultPhoto = 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=200&h=200';
@@ -119,7 +119,7 @@ export default function DashboardModule({
 
   const handleQuickCheckOut = async () => {
     if (!onCheckOut) return;
-    const gps = quickLocation === 'hq'
+    const gps = quickLocation === 'onsite'
       ? { lat: 37.7749, lng: -122.4194, address: 'San Francisco Office HQ, 1st Floor' }
       : { lat: 37.3382, lng: -121.8863, address: 'Remote (Home / Cafe)' };
     setQuickBusy(true);
@@ -632,15 +632,15 @@ export default function DashboardModule({
                   <div className="grid grid-cols-2 gap-1.5 bg-slate-100/80 p-1 rounded-xl">
                     <button
                       type="button"
-                      onClick={() => setQuickLocation('hq')}
+                      onClick={() => setQuickLocation('onsite')}
                       className={`py-1.5 text-[10px] font-bold rounded-lg transition flex items-center justify-center gap-1 cursor-pointer ${
-                        quickLocation === 'hq'
+                        quickLocation === 'onsite'
                           ? 'bg-white text-slate-800 shadow-2xs font-extrabold'
                           : 'text-slate-500 hover:text-slate-800'
                       }`}
                     >
-                      <MapPin className={`w-3 h-3 ${quickLocation === 'hq' ? 'text-teal-600' : 'text-slate-400'}`} />
-                      <span>🏢 HQ</span>
+                      <MapPin className={`w-3 h-3 ${quickLocation === 'onsite' ? 'text-teal-600' : 'text-slate-400'}`} />
+                      <span>🏢 Onsite</span>
                     </button>
                     <button
                       type="button"

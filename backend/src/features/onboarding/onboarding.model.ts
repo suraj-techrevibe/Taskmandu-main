@@ -67,6 +67,15 @@ const onboardingSchema = new Schema(
     checklist: { type: checklistSchema, default: () => ({}) },
     currentStep: { type: Number, default: 0, min: 0, max: 4 },
     isCompleted: { type: Boolean, default: false },
+    linkedEmployeeId: { type: String, default: null },
+    activationStatus: {
+      type: String,
+      enum: ['Pending', 'Accepted', 'Expired'],
+      default: 'Pending',
+      index: true,
+    },
+    activationTokenHash: { type: String, select: false, default: null },
+    activationTokenExpiresAt: { type: Date, default: null },
   },
   {
     timestamps: true,

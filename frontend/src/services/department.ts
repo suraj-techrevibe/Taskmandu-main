@@ -1,4 +1,4 @@
-import { apiDelete, apiGet, apiPatch, apiPost, unwrapItems } from './http';
+import { apiDelete, apiGet, apiPatch, apiPost } from './http';
 import type { Department } from '../types';
 
 export interface DepartmentDoc extends Omit<Department, 'id'> {
@@ -6,8 +6,8 @@ export interface DepartmentDoc extends Omit<Department, 'id'> {
 }
 
 export async function listDepartments(): Promise<Department[]> {
-  const res = await apiGet<DepartmentDoc[]>(`/departments`);
-  return unwrapItems<DepartmentDoc>(res).map((dept) => ({ ...dept, id: dept._id }));
+  const res = await apiGet<{ departments: DepartmentDoc[] }>(`/departments?limit=100`);
+  return res.departments.map((d) => ({ ...d, id: d._id }));
 }
 
 export async function createDepartment(data: {

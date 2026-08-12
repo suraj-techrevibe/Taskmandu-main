@@ -55,6 +55,7 @@ export interface Invitation {
   name: string;
   email: string;
   role: Role;
+  employeeId?: string;
   status: InvitationStatus;
   expiresAt: string;
   invitedByName: string;
@@ -158,6 +159,17 @@ export interface OnboardingProfile {
   };
   currentStep: number; // 0: Details, 1: Documents, 2: Assets, 3: Checklist, 4: Activate
   isCompleted: boolean;
+  linkedEmployeeId?: string;
+  activationStatus?: 'Pending' | 'Accepted' | 'Expired';
+}
+
+export interface OnboardingDecision {
+  id: string;
+  name: string;
+  email: string;
+  designation: string;
+  status: 'Pending' | 'Accepted' | 'Expired';
+  expiresAt: string;
 }
 
 export interface OffboardingProfile {

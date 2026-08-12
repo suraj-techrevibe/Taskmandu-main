@@ -15,6 +15,7 @@ import RosterModule from './features/roster/RosterModule';
 import AttendanceModule from './features/attendance/AttendanceModule';
 import DepartmentModule from './features/departments/DepartmentModule';
 import OnboardingModule from './features/onboarding/OnboardingModule';
+import OnboardingDecisionModule from './features/onboarding/OnboardingDecisionModule';
 import OffboardingModule from './features/offboarding/OffboardingModule';
 import ProjectsModule from './features/project/ProjectsModule';
 import DashboardModule from './features/dashboard/DashboardModule';
@@ -158,6 +159,29 @@ export default function App() {
     return (
       <>
         <InviteAcceptModule token={inviteMatch[1]} onProceedToLogin={proceedToLogin} />
+        <ToastHost />
+      </>
+    );
+  }
+
+  // Public onboarding decision screen (accept) e.g. /onboarding/decision/<token>
+  const onboardingDecisionMatch = location.pathname.match(/^\/onboarding\/decision\/([a-f0-9]{64})$/);
+  if (onboardingDecisionMatch) {
+    const proceedToLogin = () => {
+      window.history.replaceState({}, '', '/');
+      if (getAccessToken()) {
+        setSessionStatus('authenticated');
+        navigate('/dashboard');
+      } else {
+        setSessionStatus('unauthenticated');
+      }
+    };
+    return (
+      <>
+        <OnboardingDecisionModule
+          token={onboardingDecisionMatch[1]}
+          onProceedToLogin={proceedToLogin}
+        />
         <ToastHost />
       </>
     );

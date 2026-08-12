@@ -240,17 +240,17 @@ export function useWorkspaceData(enabled: boolean) {
 
   const handleActivateEmployee = async (id: string) => {
     try {
-      const { employee, accountCreated, emailSent } = await onboardingApi.activateOnboarding(id);
+      const { accountCreated, emailSent, activationLink } = await onboardingApi.activateOnboarding(id);
       setOnboardings((prev) => prev.filter((p) => p.id !== id));
       await refreshEmployees();
       if (accountCreated) {
         toast.success(
           emailSent
-            ? `${employee.firstName}'s account activated. A set-password email has been sent to them.`
-            : `${employee.firstName}'s account activated. No email service configured - share the setup link with them.`,
+            ? 'Decision email sent to candidate to accept or decline the offer.'
+            : `No email service configured - share this link with the candidate: ${activationLink}`,
         );
       } else {
-        toast.success(`${employee.firstName} successfully activated! They are now on the company rosters.`);
+        toast.success('Candidate linked to an existing account. A decision email has been sent.');
       }
     } catch {
       // Error toast is already surfaced by the HTTP layer

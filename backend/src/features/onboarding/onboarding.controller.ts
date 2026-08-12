@@ -41,7 +41,21 @@ export const activateOnboarding = catchAsync(async (req: Request, res: Response)
   const result = await onboardingService.activateOnboarding(req.params.id);
   res
     .status(StatusCodes.OK)
-    .json(new ApiResponse(StatusCodes.OK, 'Candidate activated as employee', result));
+    .json(new ApiResponse(StatusCodes.OK, 'Decision email sent to candidate', result));
+});
+
+export const getOnboardingDecision = catchAsync(async (req: Request, res: Response) => {
+  const result = await onboardingService.getOnboardingDecisionByToken(req.params.token);
+  res
+    .status(StatusCodes.OK)
+    .json(new ApiResponse(StatusCodes.OK, 'Onboarding decision fetched', result));
+});
+
+export const acceptOnboarding = catchAsync(async (req: Request, res: Response) => {
+  const result = await onboardingService.acceptOnboarding(req.params.token, req.body.password);
+  res
+    .status(StatusCodes.OK)
+    .json(new ApiResponse(StatusCodes.OK, 'Onboarding accepted. Your account is active.', result));
 });
 
 export const deleteOnboarding = catchAsync(async (req: Request, res: Response) => {

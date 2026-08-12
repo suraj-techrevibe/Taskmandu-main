@@ -1,6 +1,6 @@
 import { apiGet, apiList, apiPatch, apiPost, unwrapItems } from './http';
 import type { PaginatedResponse } from './http';
-import type { Employee, OnboardingProfile } from '../types';
+import type { Employee, OnboardingDecision, OnboardingProfile } from '../types';
 import type { EmployeeDoc } from './employee';
 
 export interface OnboardingDoc extends Omit<OnboardingProfile, 'id'> {
@@ -34,15 +34,42 @@ export async function updateOnboarding(
 
 export async function activateOnboarding(
   id: string,
-): Promise<{ employee: Employee; accountCreated: boolean; emailSent: boolean }> {
-  const res = await apiPost<{ employee: EmployeeDoc; accountCreated: boolean; emailSent: boolean }>(
-    `/onboarding/${id}/activate`,
-  );
+): Promise<{
+  employee: Employee;
+  accountCreated: boolean;
+  emailSent: boolean;
+  activationLink: string;
+}> {
+  const res = await apiPost<{
+    employee: EmployeeDoc;
+    accountCreated: boolean;
+    emailSent: boolean;
+    activationLink: string;
+  }>(`/onboarding/${id}/activate`);
   return {
     employee: { ...res.employee, id: res.employee._id },
     accountCreated: Boolean(res.accountCreated),
     emailSent: Boolean(res.emailSent),
+    activationLink: res.activationLink,
   };
+}
+
+export async function getOnboardingDecision(token: string): Promise<OnboardingDecision> {
+  const res = await apiGet<OnboardingDecision>(`/onboarding/decision/${token}`, {
+    skipErrorToast: true,
+  });
+  return res;
+}
+
+export async function acceptOnboardingDecision(
+  token: string,
+  password: string,
+): Promise<{ email: string; name: string; role: string }> {
+  const res = await apiPost<{ email: string; name: string; role: string }>(
+    `/onboarding/decision/${token}/accept`,
+    { password },
+  );
+  return res;
 }
 
 export interface ListOnboardingPageParams {

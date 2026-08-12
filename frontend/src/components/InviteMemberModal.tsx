@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { Check, Copy, Loader2, Mail, User as UserIcon, X } from 'lucide-react';
+import { Check, Copy, Loader2, Mail, UserCheck, X } from 'lucide-react';
 import type { Role, RoleDef } from '../types';
 import { createInvitation } from '../services/access';
+import { listEmployees } from '../services/employee';
+import type { Employee } from '../types';
 import { toast } from '../services/toast';
 
 interface InviteMemberModalProps {
@@ -11,8 +13,8 @@ interface InviteMemberModalProps {
 }
 
 export default function InviteMemberModal({ roles, onClose, onInvited }: InviteMemberModalProps) {
-  const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
+  const [employees, setEmployees] = useState<Employee[]>([]);
+  const [selectedEmployeeId, setSelectedEmployeeId] = useState('');
   const [role, setRole] = useState<Role>('');
   const [loading, setLoading] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -20,17 +22,24 @@ export default function InviteMemberModal({ roles, onClose, onInvited }: InviteM
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
+    void listEmployees(200)
+      .then(setEmployees)
+      .catch(() => setEmployees([]));
+  }, []);
+
+  useEffect(() => {
     if (!role && roles.length > 0) setRole(roles[0].name);
   }, [roles, role]);
+
+  const selectedEmployee = employees.find((e) => e.id === selectedEmployeeId);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setFieldErrors({});
 
-    if (!name.trim() || !email.trim() || !role) {
+    if (!selectedEmployeeId || !role) {
       setFieldErrors({
-        name: !name.trim() ? 'Name is required' : '',
-        email: !email.trim() ? 'Email is required' : '',
+        employee: !selectedEmployeeId ? 'Select an employee to invite' : '',
         role: !role ? 'Role is required' : '',
       });
       return;
@@ -38,8 +47,8 @@ export default function InviteMemberModal({ roles, onClose, onInvited }: InviteM
 
     setLoading(true);
     try {
-      const result = await createInvitation({ name: name.trim(), email: email.trim(), role });
-      toast.success(`Invitation sent to ${email.trim()}`);
+      const result = await createInvitation({ employeeId: selectedEmployeeId, role });
+      toast.success(`Invitation sent to ${selectedEmployee!.email}`);
       if (result.inviteLink) setInviteLink(result.inviteLink);
       if (result.emailDelivered) {
         onClose();
@@ -73,7 +82,7 @@ export default function InviteMemberModal({ roles, onClose, onInvited }: InviteM
             </div>
             <div>
               <h3 className="text-sm font-black text-slate-900 uppercase tracking-tight">Invite Workspace Member</h3>
-              <p className="text-[10px] text-slate-400 font-bold">They'll receive an email to accept or decline</p>
+              <p className="text-[10px] text-slate-400 font-bold">Invite an existing employee to join your workspace</p>
             </div>
           </div>
           <button onClick={onClose} className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition cursor-pointer">
@@ -83,37 +92,30 @@ export default function InviteMemberModal({ roles, onClose, onInvited }: InviteM
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-1.5">
-            <label className="block text-[10px] font-black text-slate-400 uppercase tracking-wider">Full Name</label>
+            <label className="block text-[10px] font-black text-slate-400 uppercase tracking-wider">Employee</label>
             <div className="relative">
               <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400">
-                <UserIcon className="w-4 h-4" />
+                <UserCheck className="w-4 h-4" />
               </span>
-              <input
-                type="text"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="Jane Cooper"
-                className="w-full pl-10 pr-4 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-800 placeholder-slate-400 focus:outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-500/10 transition"
-              />
+              <select
+                value={selectedEmployeeId}
+                onChange={(e) => setSelectedEmployeeId(e.target.value)}
+                className="w-full pl-10 pr-4 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-800 focus:outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-500/10 transition cursor-pointer"
+              >
+                <option value="">Select an employee…</option>
+                {employees.map((emp) => (
+                  <option key={emp.id} value={emp.id}>
+                    {emp.firstName} {emp.lastName} — {emp.designation} ({emp.status})
+                  </option>
+                ))}
+              </select>
             </div>
-            {fieldErrors.name && <p className="text-[10px] font-bold text-rose-600">{fieldErrors.name}</p>}
-          </div>
-
-          <div className="space-y-1.5">
-            <label className="block text-[10px] font-black text-slate-400 uppercase tracking-wider">Work Email</label>
-            <div className="relative">
-              <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400">
-                <Mail className="w-4 h-4" />
-              </span>
-              <input
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="jane@techmandu.com"
-                className="w-full pl-10 pr-4 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-800 placeholder-slate-400 focus:outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-500/10 transition"
-              />
-            </div>
-            {fieldErrors.email && <p className="text-[10px] font-bold text-rose-600">{fieldErrors.email}</p>}
+            {selectedEmployee && (
+              <p className="text-[9px] text-slate-400 font-semibold">
+                Invite will be sent to <span className="text-teal-700 font-bold">{selectedEmployee.email}</span>
+              </p>
+            )}
+            {fieldErrors.employee && <p className="text-[10px] font-bold text-rose-600">{fieldErrors.employee}</p>}
           </div>
 
           <div className="space-y-1.5">
@@ -161,7 +163,7 @@ export default function InviteMemberModal({ roles, onClose, onInvited }: InviteM
             </button>
             <button
               type="submit"
-              disabled={loading}
+              disabled={loading || employees.length === 0}
               className="px-5 py-2.5 rounded-xl bg-teal-800 hover:bg-teal-700 text-white text-xs font-black flex items-center gap-2 transition disabled:opacity-50 cursor-pointer"
             >
               {loading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}

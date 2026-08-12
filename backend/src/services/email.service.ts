@@ -87,27 +87,31 @@ export async function sendPasswordResetEmail(options: {
   logger.info(`📧 Password reset email queued for ${to}`);
 }
 
-export async function sendEmployeeActivationEmail(options: {
+export async function sendOnboardingActivationEmail(options: {
   to: string;
   name: string;
-  setupLink: string;
+  acceptLink: string;
 }): Promise<void> {
-  const { to, name, setupLink } = options;
-  const subject = 'Your Taskmandu account has been activated';
+  const { to, name, acceptLink } = options;
+  const subject = 'Accept your Taskmandu onboarding invitation';
   const text = [
     `Hi ${name},`,
     '',
-    'Your Taskmandu workforce account has been created and activated. You can now set your password and sign in.',
+    'Your onboarding has been completed and an employee profile has been created for you.',
     '',
-    `Set your password here: ${setupLink}`,
+    'To create your employee account and join the workforce, please accept your invitation below:',
     '',
-    'This link is valid for 30 minutes. If you were not expecting this email, you can safely ignore it.',
+    `✅ Accept Invitation: ${acceptLink}`,
+    '',
+    'You will be asked to create your own password to activate the account.',
+    '',
+    'If you were not expecting this email, you can safely ignore it.',
   ].join('\n');
 
   const smtp = getTransporter();
   if (!smtp) {
-    logger.info(`📧 [DEV] Activation email for ${to}`);
-    logger.info(`🔗 [DEV] Setup link: ${setupLink}`);
+    logger.info(`📧 [DEV] Onboarding activation email for ${to}`);
+    logger.info(`🔗 [DEV] Accept link: ${acceptLink}`);
     return;
   }
 
@@ -117,5 +121,5 @@ export async function sendEmployeeActivationEmail(options: {
     subject,
     text,
   });
-  logger.info(`📧 Activation email queued for ${to}`);
+  logger.info(`📧 Onboarding activation email queued for ${to}`);
 }

@@ -5,6 +5,7 @@ import logger from '../../config/logger';
 import { sendInvitationEmail } from '../../services/email.service';
 import { User } from '../auth/auth.model';
 import { Role } from '../role/role.model';
+import { Employee } from '../employee/employee.model';
 import { Invitation, type InvitationStatus } from './invitation.model';
 
 const INVITATION_EXPIRES_MS = env.INVITATION_EXPIRES_HOURS * 60 * 60 * 1000;
@@ -18,13 +19,18 @@ export function buildInviteLink(token: string): string {
 }
 
 export async function createInvitation(data: {
-  name: string;
-  email: string;
+  employeeId: string;
   role: string;
   invitedBy: string;
   invitedByName: string;
 }): Promise<{ invitation: ReturnType<typeof Invitation.prototype.toJSON>; inviteLink: string; emailDelivered: boolean }> {
-  const email = data.email.toLowerCase();
+  const employee = await Employee.findById(data.employeeId);
+  if (!employee) {
+    throw ApiError.badRequest('Invitations can only be sent to existing employees');
+  }
+
+  const name = `${employee.firstName} ${employee.lastName}`;
+  const email = employee.email.toLowerCase();
 
   const [existingUser, existingRole, pendingInvite] = await Promise.all([
     User.findOne({ email }),
@@ -44,9 +50,10 @@ export async function createInvitation(data: {
 
   const token = crypto.randomBytes(32).toString('hex');
   const invitation = await Invitation.create({
-    name: data.name,
+    name,
     email,
     role: data.role,
+    employeeId: employee._id.toString(),
     tokenHash: hashToken(token),
     status: 'Pending',
     expiresAt: new Date(Date.now() + INVITATION_EXPIRES_MS),
@@ -57,7 +64,7 @@ export async function createInvitation(data: {
   const inviteLink = buildInviteLink(token);
   await sendInvitationEmail({
     to: email,
-    name: data.name,
+    name,
     roleName: data.role,
     inviteLink,
     invitedByName: data.invitedByName,
@@ -156,8 +163,16 @@ export async function acceptInvitation(
     email: invitation.email,
     password,
     role: invitation.role,
+    employeeId: invitation.employeeId,
     isActive: true,
   });
+
+  if (invitation.employeeId) {
+    await Employee.updateOne(
+      { _id: invitation.employeeId },
+      { status: 'Active' },
+    );
+  }
 
   invitation.status = 'Accepted';
   invitation.acceptedAt = new Date();

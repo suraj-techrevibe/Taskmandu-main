@@ -8,6 +8,7 @@ const invitationSchema = new Schema(
     email: { type: String, required: true, lowercase: true, trim: true, index: true },
     name: { type: String, required: true, trim: true, maxlength: 100 },
     role: { type: String, required: true, trim: true },
+    employeeId: { type: String, default: null, trim: true },
     tokenHash: { type: String, required: true, select: false },
     status: { type: String, enum: INVITATION_STATUSES, default: 'Pending', index: true },
     expiresAt: { type: Date, required: true, index: true },

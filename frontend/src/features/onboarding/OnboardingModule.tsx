@@ -671,7 +671,7 @@ export default function OnboardingModule({
                     <div className="space-y-2">
                       <h4 className="text-sm font-bold text-gray-900">Final Verification Complete!</h4>
                       <p className="text-xs text-gray-500 max-w-md mx-auto">
-                        Once activated, {activeProfile.personalDetails.firstName} will automatically be provisioned as an **Active Employee** in the Roster schedules, and will be able to perform GPS Check-Ins and pick up tasks.
+                        Once sent, {activeProfile.personalDetails.firstName} will receive an invitation email to accept the offer. On acceptance they will be provisioned as an **Active Employee**, set their own password, and be able to perform GPS Check-Ins and pick up tasks.
                       </p>
                     </div>
 
@@ -696,7 +696,7 @@ export default function OnboardingModule({
                         ) : (
                           <UserCheck className="w-4 h-4" />
                         )}
-                        <span>{activating ? 'ACTIVATING ACCOUNT…' : 'ACTIVATE EMPLOYEE ACCOUNT'}</span>
+                        <span>{activating ? 'SENDING INVITATION…' : 'SEND INVITATION EMAIL'}</span>
                       </button>
                     </div>
                   </div>

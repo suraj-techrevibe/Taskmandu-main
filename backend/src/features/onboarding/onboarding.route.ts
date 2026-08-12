@@ -1,11 +1,26 @@
 import { Router } from 'express';
 import { authenticate } from '../../middlewares/authenticate';
 import { requirePermission } from '../../middlewares/requirePermission';
+import { authRateLimiter } from '../../middlewares/rate-limiter';
 import { validate } from '../../middlewares/validate';
 import * as onboardingController from './onboarding.controller';
 import * as onboardingValidation from './onboarding.validation';
 
 const router = Router();
+
+// Public onboarding decision endpoints (accept / reject invite)
+router.get(
+  '/decision/:token',
+  authRateLimiter,
+  validate(onboardingValidation.getOnboardingDecisionSchema),
+  onboardingController.getOnboardingDecision,
+);
+router.post(
+  '/decision/:token/accept',
+  authRateLimiter,
+  validate(onboardingValidation.acceptOnboardingDecisionSchema),
+  onboardingController.acceptOnboarding,
+);
 
 router.use(authenticate, requirePermission('onboarding:manage'));
 

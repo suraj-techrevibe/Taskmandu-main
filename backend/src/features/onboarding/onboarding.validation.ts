@@ -123,3 +123,28 @@ export const advanceStepSchema = {
   params: idParamsSchema,
   headers: commonHeadersSchema,
 };
+
+const decisionTokenParamSchema = z.object({
+  token: z.string().trim().min(1),
+});
+
+const passwordSchema = z
+  .string()
+  .min(8, 'Password must be at least 8 characters')
+  .max(72, 'Password must be at most 72 characters')
+  .regex(/[A-Z]/, 'Password must contain at least one uppercase letter')
+  .regex(/[0-9]/, 'Password must contain at least one number');
+
+export const getOnboardingDecisionSchema = {
+  body: z.object({}),
+  query: z.object({}),
+  params: decisionTokenParamSchema,
+};
+
+export const acceptOnboardingDecisionSchema = {
+  body: z.object({
+    password: passwordSchema,
+  }),
+  query: z.object({}),
+  params: decisionTokenParamSchema,
+};

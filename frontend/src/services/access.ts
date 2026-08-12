@@ -2,8 +2,7 @@ import { apiDelete, apiGet, apiPatch, apiPost } from './http';
 import type { Invitation, ManagedUser, PermissionDef, Role, RoleDef } from '../types';
 
 export interface InviteInput {
-  name: string;
-  email: string;
+  employeeId: string;
   role: Role;
 }
 

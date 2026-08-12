@@ -4,7 +4,7 @@ import { Onboarding, type Onboarding as OnboardingDoc } from './onboarding.model
 import { Employee } from '../employee/employee.model';
 import { env } from '../../config/env';
 import logger from '../../config/logger';
-import { isEmailEnabled, sendEmployeeActivationEmail } from '../../services/email.service';
+import { isEmailEnabled, sendOnboardingActivationEmail } from '../../services/email.service';
 import { ApiError } from '../../utils/ApiError';
 import { parsePagination, type PaginatedResult } from '../../types/pagination';
 import type { Lean } from '../../types/lean';
@@ -134,18 +134,31 @@ export async function advanceOnboardingStep(id: string, step: number): Promise<L
   return onboarding.toObject();
 }
 
-const RESET_TOKEN_TTL_MINUTES = 30;
-
-function hashResetToken(token: string): string {
+function hashActivationToken(token: string): string {
   return createHash('sha256').update(token).digest('hex');
+}
+
+export function buildActivationLink(token: string): string {
+  return `${env.FRONTEND_URL}/onboarding/decision/${token}`;
 }
 
 export async function activateOnboarding(
   id: string,
-): Promise<{ employee: Lean<Employee>; accountCreated: boolean; emailSent: boolean }> {
+): Promise<{
+  employee: Lean<Employee>;
+  accountCreated: boolean;
+  emailSent: boolean;
+  activationLink: string;
+}> {
   const onboarding = await Onboarding.findById(id);
   if (!onboarding) {
     throw ApiError.notFound('Onboarding profile not found');
+  }
+
+  if (onboarding.activationStatus !== 'Pending') {
+    throw ApiError.conflict(
+      `This onboarding profile has already been ${onboarding.activationStatus.toLowerCase()}`,
+    );
   }
 
   const { personalDetails, employmentInfo } = onboarding;
@@ -175,54 +188,165 @@ export async function activateOnboarding(
     joiningDate: employmentInfo.joiningDate,
     reportingManagerId: employmentInfo.reportingManagerId,
     salary: employmentInfo.salary,
-    status: 'Active',
+    status: 'Onboarding',
   });
 
   const fullName = `${personalDetails.firstName} ${personalDetails.lastName}`;
   const existingUser = await User.findOne({ email: personalDetails.email });
 
   if (existingUser) {
-    // Link any existing user account with the same email to this employee
+    // Link any existing user account with the same email to this pending employee
     await User.updateOne(
       { email: personalDetails.email },
-      { employeeId: employee._id.toString(), isActive: true },
+      { employeeId: employee._id.toString() },
     );
   } else {
-    // Create a login account for the new hire and let them set their own password
+    // Create a pending login account — activated only when the invite is accepted
     const temporaryPassword = randomBytes(24).toString('base64url');
-    const resetToken = randomBytes(32).toString('hex');
     await User.create({
       name: fullName,
       email: personalDetails.email,
       password: temporaryPassword,
       role: 'Employee',
       employeeId: employee._id.toString(),
-      isActive: true,
-      passwordResetToken: hashResetToken(resetToken),
-      passwordResetExpires: new Date(Date.now() + RESET_TOKEN_TTL_MINUTES * 60 * 1000),
+      isActive: false,
     });
-
-    const setupLink = `${env.FRONTEND_URL}/reset-password/${resetToken}`;
-    if (isEmailEnabled()) {
-      await sendEmployeeActivationEmail({
-        to: personalDetails.email,
-        name: personalDetails.firstName,
-        setupLink,
-      });
-    } else {
-      logger.info(`🔗 [DEV] Activation setup link: ${setupLink}`);
-    }
   }
 
-  await Onboarding.updateOne({ _id: id }, { isCompleted: true });
-  onboarding.isCompleted = true;
-  await onboarding.save();
+  const token = randomBytes(32).toString('hex');
+  await Onboarding.updateOne(
+    { _id: id },
+    {
+      linkedEmployeeId: employee._id.toString(),
+      activationStatus: 'Pending',
+      activationTokenHash: hashActivationToken(token),
+      activationTokenExpiresAt: new Date(
+        Date.now() + env.INVITATION_EXPIRES_HOURS * 60 * 60 * 1000,
+      ),
+      isCompleted: true,
+    },
+  );
+
+  const acceptLink = buildActivationLink(token);
+
+  const emailSent = isEmailEnabled();
+  if (emailSent) {
+    await sendOnboardingActivationEmail({
+      to: personalDetails.email,
+      name: personalDetails.firstName,
+      acceptLink,
+    });
+  } else {
+    logger.info(`🔗 [DEV] Accept link: ${acceptLink}`);
+  }
 
   return {
     employee: employee.toObject(),
     accountCreated: !existingUser,
-    emailSent: !existingUser,
+    emailSent,
+    activationLink: env.isProduction ? '' : acceptLink,
   };
+}
+
+export async function getOnboardingDecisionByToken(
+  token: string,
+): Promise<{
+  id: string;
+  name: string;
+  email: string;
+  designation: string;
+  status: string;
+  expiresAt: Date;
+}> {
+  const onboarding = await Onboarding.findOne({
+    activationTokenHash: hashActivationToken(token),
+  });
+  if (!onboarding) {
+    throw ApiError.notFound('Onboarding decision link not found or already used');
+  }
+
+  const status = resolveActivationStatus(onboarding);
+  if (status === 'Expired' && onboarding.activationStatus !== 'Expired') {
+    await Onboarding.updateOne({ _id: onboarding._id }, { activationStatus: 'Expired' });
+  }
+
+  return {
+    id: onboarding._id.toString(),
+    name: `${onboarding.personalDetails.firstName} ${onboarding.personalDetails.lastName}`,
+    email: onboarding.personalDetails.email,
+    designation: onboarding.employmentInfo.designation,
+    status,
+    expiresAt: onboarding.activationTokenExpiresAt!,
+  };
+}
+
+export async function acceptOnboarding(
+  token: string,
+  password: string,
+): Promise<{ email: string; name: string; role: string }> {
+  const onboarding = await Onboarding.findOne({
+    activationTokenHash: hashActivationToken(token),
+  });
+  if (!onboarding) {
+    throw ApiError.notFound('Onboarding decision link not found or already used');
+  }
+
+  const status = resolveActivationStatus(onboarding);
+  if (status === 'Expired') {
+    throw ApiError.badRequest('This decision link has expired. Please contact HR.');
+  }
+  if (onboarding.activationStatus === 'Accepted') {
+    throw ApiError.badRequest('This onboarding has already been accepted');
+  }
+
+  const employee = onboarding.linkedEmployeeId
+    ? await Employee.findById(onboarding.linkedEmployeeId)
+    : null;
+
+  const user = await User.findOne({ email: onboarding.personalDetails.email });
+  if (!user) {
+    throw ApiError.badRequest('Account setup is incomplete. Please contact HR.');
+  }
+  if (!user.isActive) {
+    user.isActive = true;
+  }
+  if (password) {
+    user.password = password;
+  }
+  await user.save();
+
+  if (employee) {
+    await Employee.updateOne(
+      { _id: employee._id },
+      { status: 'Active' },
+    );
+  }
+
+  await Onboarding.updateOne(
+    { _id: onboarding._id },
+    { activationStatus: 'Accepted', activationTokenHash: null, activationTokenExpiresAt: null },
+  );
+
+  logger.info(`✅ Onboarding accepted: ${onboarding.personalDetails.email}`);
+
+  return {
+    email: onboarding.personalDetails.email,
+    name: `${onboarding.personalDetails.firstName} ${onboarding.personalDetails.lastName}`,
+    role: 'Employee',
+  };
+}
+
+function resolveActivationStatus(
+  onboarding: { activationStatus: string; activationTokenExpiresAt?: Date | null },
+): string {
+  if (
+    onboarding.activationStatus === 'Pending' &&
+    onboarding.activationTokenExpiresAt &&
+    onboarding.activationTokenExpiresAt.getTime() < Date.now()
+  ) {
+    return 'Expired';
+  }
+  return onboarding.activationStatus;
 }
 
 export async function deleteOnboarding(id: string): Promise<void> {
