@@ -1,4 +1,4 @@
-import { apiGet, apiPost, clearSessionTokens, setSessionTokens } from './http';
+import { apiGet, apiPatch, apiPost, clearSessionTokens, setSessionTokens } from './http';
 import type { AuthTokens, AuthUser, Role } from '../types';
 
 const USER_KEY = 'wms_user';
@@ -33,6 +33,20 @@ export function getStoredUser(): AuthUser | null {
   } catch {
     return null;
   }
+}
+
+export function updateStoredUser(user: AuthUser): void {
+  localStorage.setItem(USER_KEY, JSON.stringify(user));
+}
+
+export interface UpdateProfileInput {
+  name?: string;
+  email?: string;
+  phone?: string | null;
+}
+
+export async function updateMyProfile(input: UpdateProfileInput): Promise<AuthUser> {
+  return apiPatch<AuthUser>('/auth/profile', input);
 }
 
 export async function login(email: string, password: string): Promise<LoginResponse> {

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
-import type { Role, SystemNotification } from '../../types';
+import type { SystemNotification } from '../../types';
 import NotificationCenter from '../../features/notification/NotificationCenter';
-import { Bell, Menu, MessageSquare, MoreHorizontal, Share2, UserRoundPlus } from 'lucide-react';
+import { Bell, Menu, MessageSquare, Share2, UserRoundPlus } from 'lucide-react';
 
 interface TopbarProps {
   title: string;
@@ -9,15 +9,11 @@ interface TopbarProps {
   notifications: SystemNotification[];
   onMarkAllRead: () => void;
   onClearAll: () => void;
-  currentRole: Role;
-  onSwitchRole: (role: Role) => void;
   onNavigateChat: () => void;
   canInvite: boolean;
   onInvite: () => void;
   onToast: (message: string, duration?: number) => void;
 }
-
-const ROLE_PLAY_OPTIONS: Role[] = ['Super Admin', 'HR', 'Manager', 'Team Lead', 'Employee'];
 
 export default function Topbar({
   title,
@@ -25,15 +21,12 @@ export default function Topbar({
   notifications,
   onMarkAllRead,
   onClearAll,
-  currentRole,
-  onSwitchRole,
   onNavigateChat,
   canInvite,
   onInvite,
   onToast,
 }: TopbarProps) {
   const [showNotifications, setShowNotifications] = useState(false);
-  const [showMoreDropdown, setShowMoreDropdown] = useState(false);
 
   const unreadCount = notifications.filter((n) => !n.read).length;
 
@@ -120,51 +113,6 @@ export default function Topbar({
             <Share2 className="w-3.5 h-3.5 text-slate-500" />
             <span>Share</span>
           </button>
-
-          {/* More Actions Dropdown */}
-          <div className="relative">
-            <button
-              onClick={() => setShowMoreDropdown(!showMoreDropdown)}
-              className={`p-2 rounded-xl border transition cursor-pointer ${
-                showMoreDropdown
-                  ? 'text-teal-800 bg-teal-50 border-teal-200'
-                  : 'text-slate-400 hover:text-slate-650 hover:bg-slate-50 border-slate-100'
-              }`}
-              title="Workspace Settings & Role Play"
-            >
-              <MoreHorizontal className="w-4 h-4" />
-            </button>
-
-            {showMoreDropdown && (
-              <div className="absolute right-0 mt-2 w-56 bg-white border border-slate-150 rounded-2xl shadow-xl z-50 p-3.5 space-y-3.5 animate-fadeIn text-left">
-                <div>
-                  <span className="block text-[9px] font-black text-slate-400 uppercase tracking-widest mb-2">
-                    Role Play Mode (Dev)
-                  </span>
-                  <div className="grid grid-cols-1 gap-1">
-                    {ROLE_PLAY_OPTIONS.map((r) => (
-                      <button
-                        key={r}
-                        onClick={() => {
-                          void onSwitchRole(r);
-                          setShowMoreDropdown(false);
-                          onToast(`Switched perspective to ${r}!`, 3500);
-                        }}
-                        className={`w-full text-left text-[11px] font-bold p-2 rounded-lg transition flex items-center justify-between cursor-pointer ${
-                          currentRole === r
-                            ? 'bg-teal-50 text-teal-800 font-extrabold'
-                            : 'text-slate-600 hover:bg-slate-50'
-                        }`}
-                      >
-                        <span>{r}</span>
-                        {currentRole === r && <span className="h-1.5 w-1.5 rounded-full bg-teal-600"></span>}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            )}
-          </div>
         </div>
       </div>
     </div>

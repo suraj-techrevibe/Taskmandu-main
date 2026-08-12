@@ -131,3 +131,28 @@ export const deleteUserSchema = {
   query: z.object({}),
   headers: commonHeadersSchema,
 };
+
+export const updateProfileSchema = {
+  body: z
+    .object({
+      name: z
+        .string()
+        .trim()
+        .min(2, 'Name must be at least 2 characters')
+        .max(100, 'Name cannot exceed 100 characters')
+        .optional(),
+      email: z.string().trim().email('A valid email is required').optional(),
+      phone: z
+        .string()
+        .trim()
+        .max(30, 'Phone cannot exceed 30 characters')
+        .nullable()
+        .optional(),
+    })
+    .refine((data) => data.name !== undefined || data.email !== undefined || data.phone !== undefined, {
+      message: 'Provide at least one field to update (name, email or phone)',
+    }),
+  query: z.object({}),
+  params: z.object({}),
+  headers: commonHeadersSchema,
+};

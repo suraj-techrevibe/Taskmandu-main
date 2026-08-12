@@ -218,6 +218,36 @@ export async function getUserProfile(userId: string): Promise<AuthUserJson | nul
   return attachPermissions(user);
 }
 
+export async function updateMyProfile(
+  userId: string,
+  data: { name?: string; email?: string; phone?: string | null },
+): Promise<AuthUserJson> {
+  const user = await User.findById(userId);
+  if (!user) {
+    throw ApiError.notFound('User not found');
+  }
+
+  if (data.email !== undefined) {
+    const normalized = data.email.toLowerCase().trim();
+    if (normalized !== user.email) {
+      const existing = await User.findOne({ email: normalized, _id: { $ne: userId } });
+      if (existing) {
+        throw ApiError.conflict('An account with this email already exists');
+      }
+    }
+    user.email = normalized;
+  }
+  if (data.name !== undefined) {
+    user.name = data.name.trim();
+  }
+  if (data.phone !== undefined) {
+    user.phone = data.phone;
+  }
+
+  await user.save({ validateModifiedOnly: true });
+  return attachPermissions(user);
+}
+
 const RESET_TOKEN_TTL_MINUTES = 30;
 
 function hashResetToken(token: string): string {

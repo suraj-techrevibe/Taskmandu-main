@@ -30,11 +30,11 @@ import PermissionGate from './components/PermissionGate';
 import Sidebar from './components/layout/Sidebar';
 import Topbar from './components/layout/Topbar';
 
-import { clearSession, getStoredUser, logout as apiLogout, me } from './services/auth';
+import { clearSession, getStoredUser, logout as apiLogout, me, updateStoredUser } from './services/auth';
 import { AUTH_EXPIRED_EVENT, getAccessToken } from './services/http';
-import { listRoles } from './services/access';
 import { toast } from './services/toast';
 import { Shield, Sparkles } from 'lucide-react';
+import ProfileModule from './features/profile/ProfileModule';
 
 export default function App() {
   // Session / Authentication state variables
@@ -43,7 +43,6 @@ export default function App() {
   );
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(() => getStoredUser());
   const [currentRole, setCurrentRole] = useState<Role>(() => getStoredUser()?.role ?? 'Super Admin');
-  const [overridePermissions, setOverridePermissions] = useState<string[] | null>(null);
   const [showChangePassword, setShowChangePassword] = useState(false);
   const [isSidebarExpanded, setIsSidebarExpanded] = useState(true);
   const [showInviteModal, setShowInviteModal] = useState(false);
@@ -68,7 +67,6 @@ export default function App() {
   const handleLoginSuccess = (user: AuthUser) => {
     setCurrentUser(user);
     setCurrentRole(user.role);
-    setOverridePermissions(null);
     setSessionStatus('authenticated');
 
     if (!user.permissions?.includes('dashboard:view')) {
@@ -131,24 +129,6 @@ export default function App() {
     toast.info('You have been signed out.');
   };
 
-  // Switch role and update default views (dev Role Play Mode)
-  const handleChangeRole = async (role: Role) => {
-    setCurrentRole(role);
-    localStorage.setItem('wms_current_role', role);
-
-    try {
-      const roles = await listRoles();
-      const matched = roles.find((r) => r.name === role);
-      setOverridePermissions(matched?.permissions ?? []);
-    } catch {
-      setOverridePermissions([]);
-    }
-
-    // Auto shift views to fit permissions
-    navigate(role === 'Employee' ? '/attendance' : '/dashboard');
-  };
-
-  // Public password-reset screen (e.g. /reset-password/<token>, linked from email)
   const resetMatch = location.pathname.match(/^\/reset-password\/([a-f0-9]{64})$/);
   if (resetMatch) {
     const proceedToLogin = () => {
@@ -213,8 +193,8 @@ export default function App() {
 
   const currentUserNonNull = currentUser!;
 
-  // Permission set driving sidebar visibility (dev Role Play Mode can override)
-  const effectivePermissions: string[] = overridePermissions ?? currentUserNonNull.permissions ?? [];
+  // Permission set driving sidebar visibility
+  const effectivePermissions: string[] = currentUserNonNull.permissions ?? [];
 
   // Current route (tab) derived from the URL path
   const activeTab = APP_ROUTES.find((r) => r.path === location.pathname)?.id ?? 'dashboard';
@@ -245,8 +225,6 @@ export default function App() {
             notifications={workspace.notifications}
             onMarkAllRead={workspace.handleMarkAllNotsRead}
             onClearAll={workspace.handleClearAllNots}
-            currentRole={currentRole}
-            onSwitchRole={handleChangeRole}
             onNavigateChat={() => navigate('/chat')}
             canInvite={effectivePermissions.includes('users:invite')}
             onInvite={() => setShowInviteModal(true)}
@@ -256,6 +234,21 @@ export default function App() {
           {/* Module Router View */}
           <div className="animate-fadeIn">
             <Routes>
+              <Route
+                path="/profile"
+                element={
+                  <ProfileModule
+                    user={currentUserNonNull}
+                    employees={workspace.employees}
+                    onUserUpdated={(user) => {
+                      setCurrentUser(user);
+                      setCurrentRole(user.role);
+                      updateStoredUser(user);
+                    }}
+                  />
+                }
+              />
+
               <Route
                 path="/dashboard"
                 element={

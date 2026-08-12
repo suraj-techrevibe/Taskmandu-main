@@ -15,6 +15,7 @@ import {
   requestPasswordReset,
   resetUserPassword,
   softDeleteUser,
+  updateMyProfile,
   updateUser,
   type TokenPair,
 } from './auth.service';
@@ -115,6 +116,11 @@ export const changePassword = catchAsync(async (req: Request, res: Response) => 
   res
     .status(StatusCodes.OK)
     .json(new ApiResponse(StatusCodes.OK, 'Password changed successfully. Please log in again.'));
+});
+
+export const updateProfile = catchAsync(async (req: Request, res: Response) => {
+  const user = await updateMyProfile(req.user!.id, req.body);
+  res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Profile updated successfully', user));
 });
 
 export const getUsers = catchAsync(async (_req: Request, res: Response) => {

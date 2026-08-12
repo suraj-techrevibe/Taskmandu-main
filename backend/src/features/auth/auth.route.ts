@@ -26,6 +26,12 @@ router.post('/refresh', validate(authValidation.refreshTokenSchema), authControl
 router.post('/logout', validate(authValidation.logoutSchema), authController.logout);
 
 router.get('/me', authenticate, authController.me);
+router.patch(
+  '/profile',
+  authenticate,
+  validate(authValidation.updateProfileSchema),
+  authController.updateProfile,
+);
 router.post(
   '/change-password',
   authenticate,

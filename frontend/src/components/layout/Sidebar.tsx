@@ -20,6 +20,7 @@ import {
   ShieldCheck,
   Umbrella,
   UserCog,
+  UserRound,
   Users,
 } from 'lucide-react';
 
@@ -43,6 +44,7 @@ const NAV_GROUPS: {
   {
     section: 'Main Menu',
     items: [
+      { id: 'profile', label: 'My Profile', icon: <UserRound className="w-4 h-4" />, permissions: [] },
       { id: 'dashboard', label: 'Dashboard', icon: <BarChart3 className="w-4 h-4" />, permissions: ['dashboard:view'] },
       { id: 'projects', label: 'Projects', icon: <Layers className="w-4 h-4" />, permissions: ['tasks:view'] },
       { id: 'notes', label: 'Notes', icon: <Bookmark className="w-4 h-4" />, permissions: ['notes:view'] },
@@ -89,6 +91,7 @@ export default function Sidebar({
 
   // Dynamic search data matching pages, employees, and projects
   const searchItems = [
+    { name: 'My Profile', type: 'Page', tab: 'profile' },
     { name: 'Dashboard', type: 'Page', tab: 'dashboard' },
     { name: 'Employee Roster', type: 'Page', tab: 'roster' },
     { name: 'Attendance Check-In', type: 'Page', tab: 'attendance' },
@@ -230,7 +233,7 @@ export default function Sidebar({
                 </p>
               )}
               {group.items
-                .filter((tab) => tab.permissions.some((p) => permissions.includes(p)))
+                .filter((tab) => tab.permissions.length === 0 || tab.permissions.some((p) => permissions.includes(p)))
                 .map((tab) => {
                   const isActive = activeTab === tab.id;
                   return (
@@ -259,15 +262,19 @@ export default function Sidebar({
 
         {/* Sidebar Footer detailing Active User info & sign-out button */}
         <div className="px-3 py-3 border-t border-slate-100 flex items-center justify-between gap-2 bg-slate-50/50 shrink-0 mt-auto">
-          <div className="flex items-center gap-2.5 overflow-hidden">
-            <div className="h-7 w-7 shrink-0 rounded-lg bg-teal-50 text-teal-800 font-extrabold flex items-center justify-center text-xs ring-1 ring-teal-100">
+          <div
+            onClick={() => onNavigate('profile')}
+            className="flex items-center gap-2.5 overflow-hidden cursor-pointer group"
+            title="My Profile"
+          >
+            <div className="h-7 w-7 shrink-0 rounded-lg bg-teal-50 text-teal-800 font-extrabold flex items-center justify-center text-xs ring-1 ring-teal-100 group-hover:bg-teal-100 transition">
               {user.name
                 .split(' ')
                 .map((n) => n[0])
                 .join('')}
             </div>
             {expanded && (
-              <div className="truncate animate-fadeIn text-left leading-tight">
+              <div className="truncate animate-fadeIn text-left leading-tight group-hover:opacity-70 transition">
                 <p className="font-extrabold text-xs text-slate-900">{user.name}</p>
                 <p className="text-[9px] text-slate-400 font-black uppercase tracking-wider">{user.role}</p>
               </div>

@@ -6,6 +6,7 @@ export interface AppRouteInfo {
 }
 
 export const APP_ROUTES: AppRouteInfo[] = [
+  { id: 'profile', path: '/profile', label: 'My Profile', permissions: [] },
   { id: 'dashboard', path: '/dashboard', label: 'Dashboard', permissions: ['dashboard:view'] },
   { id: 'projects', path: '/projects', label: 'Projects', permissions: ['tasks:view'] },
   { id: 'notes', path: '/notes', label: 'Notes', permissions: ['notes:view'] },

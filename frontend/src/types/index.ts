@@ -5,9 +5,11 @@ export interface AuthUser {
   name: string;
   email: string;
   role: Role;
+  phone?: string | null;
   employeeId: string | null;
   isActive: boolean;
   lastLoginAt?: string | null;
+  createdAt?: string;
   permissions: string[];
 }
 
@@ -22,6 +24,7 @@ export interface ManagedUser {
   name: string;
   email: string;
   role: Role;
+  phone?: string | null;
   employeeId: string | null;
   isActive: boolean;
   lastLoginAt?: string | null;
