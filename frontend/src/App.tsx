@@ -461,7 +461,7 @@ export default function App() {
                     <ChatModule
                       employees={workspace.employees}
                       currentRole={currentRole}
-                      currentUserId={currentRole === 'Employee' ? 'emp-101' : 'admin'}
+                      currentUserId={currentUserNonNull.id}
                       currentUserName={currentUserNonNull.name}
                     />
                   </PermissionGate>
