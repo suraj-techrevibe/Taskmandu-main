@@ -24,7 +24,7 @@ export interface ListProjectsOptions {
   status?: string;
 }
 
-function buildFilter(options: ListProjectsOptions, userId?: string): FilterQuery<ProjectDoc> {
+function buildFilter(options: ListProjectsOptions, userId?: string, userRole?: string): FilterQuery<ProjectDoc> {
   const filter: FilterQuery<ProjectDoc> = {};
   if (options.search) {
     filter.$text = { $search: options.search };
@@ -32,7 +32,7 @@ function buildFilter(options: ListProjectsOptions, userId?: string): FilterQuery
   if (options.status) {
     filter.status = options.status;
   }
-  if (userId) {
+  if (userId && userRole !== 'Super Admin') {
     filter.$or = [
       { createdBy: userId },
       { 'members.userId': userId },
@@ -44,8 +44,9 @@ function buildFilter(options: ListProjectsOptions, userId?: string): FilterQuery
 export async function listProjects(
   options: ListProjectsOptions,
   userId?: string,
+  userRole?: string,
 ): Promise<PaginatedResult<Lean<Project>>> {
-  const filter = buildFilter(options, userId);
+  const filter = buildFilter(options, userId, userRole);
   const sort: Record<string, 1 | -1> = { [options.sortBy]: options.sortOrder };
 
   const [items, totalItems] = await Promise.all([
@@ -66,12 +67,12 @@ export async function listProjects(
   };
 }
 
-export async function getProjectById(id: string, userId?: string): Promise<Lean<Project>> {
+export async function getProjectById(id: string, userId?: string, userRole?: string): Promise<Lean<Project>> {
   const project = await Project.findById(id).lean();
   if (!project) {
     throw ApiError.notFound('Project not found');
   }
-  if (userId) {
+  if (userId && userRole !== 'Super Admin') {
     const isMember = project.createdBy === userId ||
       project.members?.some((m: any) => m.userId === userId);
     if (!isMember) {

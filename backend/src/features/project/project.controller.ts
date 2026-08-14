@@ -28,12 +28,12 @@ export const createProject = catchAsync(async (req: Request, res: Response) => {
 
 export const getProjects = catchAsync(async (req: Request, res: Response) => {
   const options = projectService.buildListOptions(req.query);
-  const result = await projectService.listProjects(options, req.user!.id);
+  const result = await projectService.listProjects(options, req.user!.id, req.user!.role);
   res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Projects fetched', result.items, result));
 });
 
 export const getProject = catchAsync(async (req: Request, res: Response) => {
-  const project = await projectService.getProjectById(req.params.id, req.user!.id);
+  const project = await projectService.getProjectById(req.params.id, req.user!.id, req.user!.role);
   res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Project fetched', project));
 });
 
