@@ -242,6 +242,7 @@ export default function ProjectsModule({
   const [isInviteOpen, setIsInviteOpen] = useState(false);
   const [inviteSearch, setInviteSearch] = useState('');
   const [inviteRole, setInviteRole] = useState<'owner' | 'admin' | 'member' | 'viewer'>('member');
+  const [assigneeSearch, setAssigneeSearch] = useState('');
 
   // Sync to Storage
   // Load real projects from the backend when reachable
@@ -1746,18 +1747,59 @@ export default function ProjectsModule({
 
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1">
-                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Project Manager</label>
-                  <select
-                    value={newProjManager}
-                    onChange={(e) => setNewProjManager(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-150 px-3 py-2 rounded-xl text-xs font-bold text-slate-700 focus:outline-none"
-                  >
-                    {employees.map(emp => (
-                      <option key={emp.id} value={`${emp.firstName} ${emp.lastName}`}>
-                        {emp.firstName} {emp.lastName}
-                      </option>
-                    ))}
-                  </select>
+                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Assignee</label>
+                  <div className="relative">
+                    <Search className="absolute left-3 top-2.5 w-3.5 h-3.5 text-slate-400" />
+                    <input
+                      type="text"
+                      placeholder={newTaskAssigneeId ? employees.find(e => e.id === newTaskAssigneeId) ? `${employees.find(e => e.id === newTaskAssigneeId)!.firstName} ${employees.find(e => e.id === newTaskAssigneeId)!.lastName}` : 'Search assignee...' : 'Search assignee... (optional)'}
+                      value={assigneeSearch}
+                      onChange={(e) => { setAssigneeSearch(e.target.value); if (newTaskAssigneeId) setNewTaskAssigneeId(''); }}
+                      onFocus={() => setAssigneeSearch('')}
+                      className="w-full bg-slate-50 border border-slate-150 pl-9 pr-3 py-2 rounded-xl text-xs font-bold text-slate-700 focus:outline-none focus:border-teal-500"
+                    />
+                    {newTaskAssigneeId && (
+                      <button
+                        onClick={() => { setNewTaskAssigneeId(''); setAssigneeSearch(''); }}
+                        className="absolute right-2 top-2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                  {assigneeSearch && (
+                    <div className="mt-1 max-h-40 overflow-y-auto border border-slate-100 rounded-xl divide-y divide-slate-50">
+                      {employees
+                        .filter(e => {
+                          const query = assigneeSearch.toLowerCase();
+                          const fullName = `${e.firstName} ${e.lastName}`.toLowerCase();
+                          return fullName.includes(query) || e.email.toLowerCase().includes(query);
+                        })
+                        .slice(0, 8)
+                        .map(emp => (
+                          <button
+                            key={emp.id}
+                            onClick={() => { setNewTaskAssigneeId(emp.id); setAssigneeSearch(''); }}
+                            className="w-full text-left px-3 py-2 hover:bg-teal-50 transition flex items-center gap-2.5 cursor-pointer"
+                          >
+                            <div className="h-6 w-6 shrink-0 rounded-lg bg-teal-50 text-teal-800 font-extrabold flex items-center justify-center text-[9px]">
+                              {emp.firstName[0]}{emp.lastName[0]}
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <p className="text-[11px] font-bold text-slate-800 truncate">{emp.firstName} {emp.lastName}</p>
+                              <p className="text-[9px] text-slate-400 truncate">{emp.designation}</p>
+                            </div>
+                          </button>
+                        ))}
+                      {employees.filter(e => {
+                        const query = assigneeSearch.toLowerCase();
+                        const fullName = `${e.firstName} ${e.lastName}`.toLowerCase();
+                        return fullName.includes(query) || e.email.toLowerCase().includes(query);
+                      }).length === 0 && (
+                        <div className="text-center py-3 text-slate-400 text-[10px] font-semibold">No users found</div>
+                      )}
+                    </div>
+                  )}
                 </div>
 
                 <div className="space-y-1">
@@ -1890,18 +1932,59 @@ export default function ProjectsModule({
 
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1">
-                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Project Manager</label>
-                  <select
-                    value={editProjManager}
-                    onChange={(e) => setEditProjManager(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-150 px-3 py-2 rounded-xl text-xs font-bold text-slate-700 focus:outline-none"
-                  >
-                    {employees.map(emp => (
-                      <option key={emp.id} value={`${emp.firstName} ${emp.lastName}`}>
-                        {emp.firstName} {emp.lastName}
-                      </option>
-                    ))}
-                  </select>
+                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Assignee</label>
+                  <div className="relative">
+                    <Search className="absolute left-3 top-2.5 w-3.5 h-3.5 text-slate-400" />
+                    <input
+                      type="text"
+                      placeholder={newTaskAssigneeId ? employees.find(e => e.id === newTaskAssigneeId) ? `${employees.find(e => e.id === newTaskAssigneeId)!.firstName} ${employees.find(e => e.id === newTaskAssigneeId)!.lastName}` : 'Search assignee...' : 'Search assignee... (optional)'}
+                      value={assigneeSearch}
+                      onChange={(e) => { setAssigneeSearch(e.target.value); if (newTaskAssigneeId) setNewTaskAssigneeId(''); }}
+                      onFocus={() => setAssigneeSearch('')}
+                      className="w-full bg-slate-50 border border-slate-150 pl-9 pr-3 py-2 rounded-xl text-xs font-bold text-slate-700 focus:outline-none focus:border-teal-500"
+                    />
+                    {newTaskAssigneeId && (
+                      <button
+                        onClick={() => { setNewTaskAssigneeId(''); setAssigneeSearch(''); }}
+                        className="absolute right-2 top-2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                  {assigneeSearch && (
+                    <div className="mt-1 max-h-40 overflow-y-auto border border-slate-100 rounded-xl divide-y divide-slate-50">
+                      {employees
+                        .filter(e => {
+                          const query = assigneeSearch.toLowerCase();
+                          const fullName = `${e.firstName} ${e.lastName}`.toLowerCase();
+                          return fullName.includes(query) || e.email.toLowerCase().includes(query);
+                        })
+                        .slice(0, 8)
+                        .map(emp => (
+                          <button
+                            key={emp.id}
+                            onClick={() => { setNewTaskAssigneeId(emp.id); setAssigneeSearch(''); }}
+                            className="w-full text-left px-3 py-2 hover:bg-teal-50 transition flex items-center gap-2.5 cursor-pointer"
+                          >
+                            <div className="h-6 w-6 shrink-0 rounded-lg bg-teal-50 text-teal-800 font-extrabold flex items-center justify-center text-[9px]">
+                              {emp.firstName[0]}{emp.lastName[0]}
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <p className="text-[11px] font-bold text-slate-800 truncate">{emp.firstName} {emp.lastName}</p>
+                              <p className="text-[9px] text-slate-400 truncate">{emp.designation}</p>
+                            </div>
+                          </button>
+                        ))}
+                      {employees.filter(e => {
+                        const query = assigneeSearch.toLowerCase();
+                        const fullName = `${e.firstName} ${e.lastName}`.toLowerCase();
+                        return fullName.includes(query) || e.email.toLowerCase().includes(query);
+                      }).length === 0 && (
+                        <div className="text-center py-3 text-slate-400 text-[10px] font-semibold">No users found</div>
+                      )}
+                    </div>
+                  )}
                 </div>
 
                 <div className="space-y-1">

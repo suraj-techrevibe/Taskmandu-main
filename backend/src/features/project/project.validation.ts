@@ -52,7 +52,7 @@ const sharedVariableSchema = z.object({
 const projectTaskSchema = z.object({
   title: z.string().trim().min(1, 'Task title is required').max(200),
   description: z.string().trim().max(5000).optional().default(''),
-  assignedToId: z.string().trim().min(1, 'Assignee is required').max(50),
+  assignedToId: z.string().trim().max(50).optional().default(''),
   assignedByName: z.string().trim().max(100).optional().default(''),
   priority: z.enum(TASK_PRIORITIES).optional().default('Medium'),
   dueDate: dateSchema,
