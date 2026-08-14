@@ -207,8 +207,9 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<A
   }
 
   if (!res.ok || !payload?.success) {
-    const message = payload?.message || `Request failed with status ${res.status}`;
     const details = (payload as unknown as { details?: ErrorDetails })?.details;
+    const firstError = details?.errors?.[0]?.message;
+    const message = firstError || payload?.message || `Request failed with status ${res.status}`;
     const fieldErrors: Record<string, string> = {};
     details?.errors?.forEach((err) => {
       if (err.field && err.message) fieldErrors[err.field] = err.message;

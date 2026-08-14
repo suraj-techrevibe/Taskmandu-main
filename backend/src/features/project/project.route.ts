@@ -30,4 +30,13 @@ router.patch('/:id/tasks/:subId', requirePermission('projects:update'), validate
 router.post('/:id/tasks/:subId/comments', requirePermission('projects:update'), validate(projectValidation.addCommentSchema), projectController.addComment);
 router.delete('/:id/tasks/:subId', requirePermission('projects:update'), validate(projectValidation.deleteTaskSchema), projectController.deleteTask);
 
+router.post('/:id/tasks/:subId/subtasks', requirePermission('projects:update'), validate(projectValidation.addSubTaskSchema), projectController.addSubTask);
+router.patch('/:id/tasks/:subId/subtasks/:subSubId', requirePermission('projects:update'), validate(projectValidation.updateSubTaskSchema), projectController.updateSubTask);
+router.post('/:id/tasks/:subId/subtasks/:subSubId/comments', requirePermission('projects:update'), validate(projectValidation.addSubTaskCommentSchema), projectController.addSubTaskComment);
+router.delete('/:id/tasks/:subId/subtasks/:subSubId', requirePermission('projects:update'), validate(projectValidation.deleteSubTaskSchema), projectController.deleteSubTask);
+
+router.get('/:id/members', requirePermission('projects:view'), validate(projectValidation.getProjectSchema), projectController.listMembers);
+router.post('/:id/members', requirePermission('projects:update'), validate(projectValidation.addMemberSchema), projectController.addMember);
+router.delete('/:id/members/:subId', requirePermission('projects:update'), validate(projectValidation.removeMemberSchema), projectController.removeMember);
+
 export default router;

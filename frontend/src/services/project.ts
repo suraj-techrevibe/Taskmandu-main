@@ -1,6 +1,6 @@
 import { apiGet, apiList, apiPost, apiPatch, apiDelete, unwrapItems } from './http';
 import type { PaginatedResponse } from './http';
-import type { Task } from '../types';
+import type { Task, SubTask } from '../types';
 
 export interface ProjectDocumentDoc {
   _id: string;
@@ -24,6 +24,15 @@ export interface SharedVariableDoc {
   updatedAt: string | null;
 }
 
+export interface ProjectMemberDoc {
+  _id: string;
+  userId: string;
+  name: string;
+  email: string;
+  role: 'owner' | 'admin' | 'member' | 'viewer';
+  joinedAt: string;
+}
+
 export interface ProjectDoc {
   _id: string;
   name: string;
@@ -33,9 +42,11 @@ export interface ProjectDoc {
   startDate: string | null;
   endDate: string | null;
   color: string;
+  createdBy: string;
   documents: ProjectDocumentDoc[];
   sharedVariables: SharedVariableDoc[];
   tasks: Task[];
+  members: ProjectMemberDoc[];
   createdAt: string;
   updatedAt: string;
 }
@@ -69,6 +80,21 @@ function mapProject(doc: Record<string, any>): ProjectDoc {
       text: c.text ?? '',
       createdAt: c.createdAt,
     })),
+    subTasks: (t.subTasks ?? []).map((st: Record<string, any>) => ({
+      id: st._id ?? st.id,
+      title: st.title ?? '',
+      assignedToId: st.assignedToId ?? '',
+      assignedByName: st.assignedByName ?? '',
+      status: st.status ?? 'Assigned',
+      completedAt: st.completedAt ?? null,
+      comments: (st.comments ?? []).map((c: Record<string, any>) => ({
+        id: c._id ?? c.id ?? `${c.authorId}-${c.createdAt ?? Date.now()}`,
+        authorName: c.authorName ?? '',
+        authorRole: c.authorRole ?? '',
+        text: c.text ?? '',
+        createdAt: c.createdAt,
+      })),
+    })),
   }));
 
   return {
@@ -80,9 +106,18 @@ function mapProject(doc: Record<string, any>): ProjectDoc {
     startDate: doc.startDate ?? null,
     endDate: doc.endDate ?? null,
     color: doc.color ?? '',
+    createdBy: doc.createdBy ?? '',
     documents: doc.documents ?? [],
     sharedVariables: doc.sharedVariables ?? [],
     tasks,
+    members: (doc.members ?? []).map((m: Record<string, any>) => ({
+      _id: m._id ?? m.id,
+      userId: m.userId ?? '',
+      name: m.name ?? '',
+      email: m.email ?? '',
+      role: m.role ?? 'member',
+      joinedAt: m.joinedAt ?? '',
+    })),
     createdAt: doc.createdAt,
     updatedAt: doc.updatedAt,
   };
@@ -165,7 +200,7 @@ export async function deleteVariable(id: string, varId: string): Promise<Project
   return mapProject(data);
 }
 
-export interface AddProjectTaskInput extends Omit<Task, 'id' | 'comments' | 'attachments' | 'status'> {
+export interface AddProjectTaskInput extends Omit<Task, 'id' | 'comments' | 'attachments' | 'status' | 'subTasks'> {
   assignedByName: string;
   status?: Task['status'];
 }
@@ -187,5 +222,40 @@ export async function addTaskComment(id: string, taskId: string, text: string): 
 
 export async function deleteProjectTask(id: string, taskId: string): Promise<ProjectDoc> {
   const data = await apiDelete<Record<string, any>>(`/projects/${id}/tasks/${taskId}`);
+  return mapProject(data);
+}
+
+export async function addSubTask(projectId: string, taskId: string, subTask: { title: string; assignedToId?: string; assignedByName?: string }): Promise<ProjectDoc> {
+  const data = await apiPost<Record<string, any>>(`/projects/${projectId}/tasks/${taskId}/subtasks`, subTask);
+  return mapProject(data);
+}
+
+export async function updateSubTask(projectId: string, taskId: string, subTaskId: string, patch: Partial<SubTask>): Promise<ProjectDoc> {
+  const data = await apiPatch<Record<string, any>>(`/projects/${projectId}/tasks/${taskId}/subtasks/${subTaskId}`, patch);
+  return mapProject(data);
+}
+
+export async function deleteSubTask(projectId: string, taskId: string, subTaskId: string): Promise<ProjectDoc> {
+  const data = await apiDelete<Record<string, any>>(`/projects/${projectId}/tasks/${taskId}/subtasks/${subTaskId}`);
+  return mapProject(data);
+}
+
+export async function addSubTaskComment(projectId: string, taskId: string, subTaskId: string, text: string): Promise<ProjectDoc> {
+  const data = await apiPost<Record<string, any>>(`/projects/${projectId}/tasks/${taskId}/subtasks/${subTaskId}/comments`, { text });
+  return mapProject(data);
+}
+
+export async function listMembers(projectId: string): Promise<ProjectMemberDoc[]> {
+  const data = await apiGet<ProjectMemberDoc[]>(`/projects/${projectId}/members`);
+  return unwrapItems<ProjectMemberDoc>(data);
+}
+
+export async function addMember(projectId: string, member: { userId: string; name: string; email: string; role?: string }): Promise<ProjectDoc> {
+  const data = await apiPost<Record<string, any>>(`/projects/${projectId}/members`, member);
+  return mapProject(data);
+}
+
+export async function removeMember(projectId: string, memberId: string): Promise<ProjectDoc> {
+  const data = await apiDelete<Record<string, any>>(`/projects/${projectId}/members/${memberId}`);
   return mapProject(data);
 }

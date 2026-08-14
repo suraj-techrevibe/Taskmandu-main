@@ -107,12 +107,8 @@ export interface Attendance {
   id: string;
   employeeId: string;
   checkInTime: string; // ISO string
-  checkInGps?: { lat: number; lng: number; address: string };
-  checkInPhoto?: string; // base64 or placeholder
-  checkInNotes?: string;
+  locationType: 'Onsite' | 'WFH';
   checkOutTime?: string; // ISO string
-  checkOutGps?: { lat: number; lng: number; address: string };
-  checkOutNotes?: string;
   date: string; // YYYY-MM-DD
   status: 'Present' | 'Late' | 'Half Day' | 'Absent' | 'Leave' | 'Holiday';
   workingHours?: number;
@@ -200,6 +196,22 @@ export interface OffboardingProfile {
   isCompleted: boolean;
 }
 
+export interface SubTask {
+  id: string;
+  title: string;
+  assignedToId: string;
+  assignedByName: string;
+  status: 'Assigned' | 'Pending' | 'In Progress' | 'Blocked' | 'Completed' | 'Cancelled';
+  completedAt?: string | null;
+  comments: {
+    id: string;
+    authorName: string;
+    authorRole: string;
+    text: string;
+    createdAt: string;
+  }[];
+}
+
 export interface Task {
   id: string;
   title: string;
@@ -218,6 +230,16 @@ export interface Task {
     text: string;
     createdAt: string; // ISO string
   }[];
+  subTasks: SubTask[];
+}
+
+export interface ProjectMember {
+  id: string;
+  userId: string;
+  name: string;
+  email: string;
+  role: 'owner' | 'admin' | 'member' | 'viewer';
+  joinedAt: string;
 }
 
 export interface LeaveRequest {

@@ -10,19 +10,11 @@ const idParamsSchema = z.object({
   id: z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid attendance id format'),
 });
 
-const gpsSchema = z.object({
-  lat: z.number().min(-90).max(90),
-  lng: z.number().min(-180).max(180),
-  address: z.string().trim().max(300).optional().default(''),
-});
-
 const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must be in YYYY-MM-DD format');
 
 export const checkInSchema = {
   body: z.object({
-    notes: z.string().trim().max(1000).optional().default(''),
-    photo: z.string().max(5_000_000).optional(),
-    gps: gpsSchema.optional(),
+    locationType: z.enum(['Onsite', 'WFH']).default('Onsite'),
   }),
   query: z.object({}),
   params: z.object({}),
@@ -30,10 +22,7 @@ export const checkInSchema = {
 };
 
 export const checkOutSchema = {
-  body: z.object({
-    notes: z.string().trim().max(1000).optional().default(''),
-    gps: gpsSchema.optional(),
-  }),
+  body: z.object({}),
   query: z.object({}),
   params: z.object({}),
   headers: commonHeadersSchema,
@@ -81,10 +70,7 @@ export const updateAttendanceSchema = {
       checkOutTime: z.string().datetime().nullable().optional(),
       status: z.enum(ATTENDANCE_STATUSES, { errorMap: () => ({ message: 'Invalid status' }) }).optional(),
       workingHours: z.number().min(0).max(24).optional(),
-      checkInNotes: z.string().trim().max(1000).optional(),
-      checkOutNotes: z.string().trim().max(1000).optional(),
-      checkInGps: gpsSchema.optional().nullable(),
-      checkOutGps: gpsSchema.optional().nullable(),
+      locationType: z.enum(['Onsite', 'WFH']).optional(),
     })
     .refine((data) => Object.keys(data).length > 0, { message: 'At least one field required' }),
   query: z.object({}),

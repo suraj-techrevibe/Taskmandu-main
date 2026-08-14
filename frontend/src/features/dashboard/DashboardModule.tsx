@@ -36,8 +36,8 @@ interface DashboardModuleProps {
   currentEmployeeId?: string | null;
   onNavigateTab?: (tabId: string) => void;
   onViewRecruitment: () => void;
-  onCheckIn?: (notes: string, photo: string, gps: { lat: number; lng: number; address: string }) => void;
-  onCheckOut?: (notes: string, gps: { lat: number; lng: number; address: string }) => void;
+  onCheckIn?: (locationType: 'Onsite' | 'WFH') => void;
+  onCheckOut?: () => void;
 }
 
 export default function DashboardModule({
@@ -103,13 +103,9 @@ export default function DashboardModule({
 
   const handleQuickCheckIn = async () => {
     if (!onCheckIn) return;
-    const gps = quickLocation === 'onsite'
-      ? { lat: 37.7749, lng: -122.4194, address: 'San Francisco Office HQ, 1st Floor' }
-      : { lat: 37.3382, lng: -121.8863, address: 'Remote (Home / Cafe)' };
-    const defaultPhoto = 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=200&h=200';
     setQuickBusy(true);
     try {
-      await onCheckIn(quickNotes.trim() || 'Instant Check-In from Dashboard', defaultPhoto, gps);
+      await onCheckIn(quickLocation === 'onsite' ? 'Onsite' : 'WFH');
       setQuickNotes('');
       void refreshMyToday();
     } finally {
@@ -119,12 +115,9 @@ export default function DashboardModule({
 
   const handleQuickCheckOut = async () => {
     if (!onCheckOut) return;
-    const gps = quickLocation === 'onsite'
-      ? { lat: 37.7749, lng: -122.4194, address: 'San Francisco Office HQ, 1st Floor' }
-      : { lat: 37.3382, lng: -121.8863, address: 'Remote (Home / Cafe)' };
     setQuickBusy(true);
     try {
-      await onCheckOut(quickNotes.trim() || 'Instant Check-Out from Dashboard', gps);
+      await onCheckOut();
       setQuickNotes('');
       void refreshMyToday();
     } finally {

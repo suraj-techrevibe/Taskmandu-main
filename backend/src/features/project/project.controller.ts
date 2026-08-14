@@ -12,18 +12,28 @@ function formatBytes(bytes: number): string {
 }
 
 export const createProject = catchAsync(async (req: Request, res: Response) => {
-  const project = await projectService.createProject(req.body);
+  const project = await projectService.createProject({
+    ...req.body,
+    createdBy: req.user!.id,
+    members: [{
+      userId: req.user!.id,
+      name: req.user!.name,
+      email: req.user!.email || '',
+      role: 'owner',
+      joinedAt: new Date(),
+    }],
+  });
   res.status(StatusCodes.CREATED).json(new ApiResponse(StatusCodes.CREATED, 'Project created', project));
 });
 
 export const getProjects = catchAsync(async (req: Request, res: Response) => {
   const options = projectService.buildListOptions(req.query);
-  const result = await projectService.listProjects(options);
+  const result = await projectService.listProjects(options, req.user!.id);
   res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Projects fetched', result.items, result));
 });
 
 export const getProject = catchAsync(async (req: Request, res: Response) => {
-  const project = await projectService.getProjectById(req.params.id);
+  const project = await projectService.getProjectById(req.params.id, req.user!.id);
   res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Project fetched', project));
 });
 
@@ -107,4 +117,58 @@ export const addComment = catchAsync(async (req: Request, res: Response) => {
     { id: req.user!.id, name: req.user!.name, role: req.user!.role },
   );
   res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Comment added', project));
+});
+
+export const addSubTask = catchAsync(async (req: Request, res: Response) => {
+  const project = await projectService.addSubTask(
+    req.params.id,
+    req.params.subId,
+    req.body,
+  );
+  res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Sub-task added', project));
+});
+
+export const updateSubTask = catchAsync(async (req: Request, res: Response) => {
+  const project = await projectService.updateSubTask(
+    req.params.id,
+    req.params.subId,
+    req.params.subSubId,
+    req.body,
+  );
+  res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Sub-task updated', project));
+});
+
+export const deleteSubTask = catchAsync(async (req: Request, res: Response) => {
+  const project = await projectService.deleteSubTask(
+    req.params.id,
+    req.params.subId,
+    req.params.subSubId,
+  );
+  res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Sub-task removed', project));
+});
+
+export const addSubTaskComment = catchAsync(async (req: Request, res: Response) => {
+  const project = await projectService.addSubTaskComment(
+    req.params.id,
+    req.params.subId,
+    req.params.subSubId,
+    req.body.text,
+    { id: req.user!.id, name: req.user!.name, role: req.user!.role },
+  );
+  res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Comment added', project));
+});
+
+export const addMember = catchAsync(async (req: Request, res: Response) => {
+  const project = await projectService.addMember(req.params.id, req.body);
+  res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Member added', project));
+});
+
+export const removeMember = catchAsync(async (req: Request, res: Response) => {
+  const project = await projectService.removeMember(req.params.id, req.params.subId);
+  res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Member removed', project));
+});
+
+export const listMembers = catchAsync(async (req: Request, res: Response) => {
+  const members = await projectService.listMembers(req.params.id);
+  res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Members fetched', members));
 });

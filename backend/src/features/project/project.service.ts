@@ -24,7 +24,7 @@ export interface ListProjectsOptions {
   status?: string;
 }
 
-function buildFilter(options: ListProjectsOptions): FilterQuery<ProjectDoc> {
+function buildFilter(options: ListProjectsOptions, userId?: string): FilterQuery<ProjectDoc> {
   const filter: FilterQuery<ProjectDoc> = {};
   if (options.search) {
     filter.$text = { $search: options.search };
@@ -32,13 +32,20 @@ function buildFilter(options: ListProjectsOptions): FilterQuery<ProjectDoc> {
   if (options.status) {
     filter.status = options.status;
   }
+  if (userId) {
+    filter.$or = [
+      { createdBy: userId },
+      { 'members.userId': userId },
+    ];
+  }
   return filter;
 }
 
 export async function listProjects(
   options: ListProjectsOptions,
+  userId?: string,
 ): Promise<PaginatedResult<Lean<Project>>> {
-  const filter = buildFilter(options);
+  const filter = buildFilter(options, userId);
   const sort: Record<string, 1 | -1> = { [options.sortBy]: options.sortOrder };
 
   const [items, totalItems] = await Promise.all([
@@ -59,10 +66,17 @@ export async function listProjects(
   };
 }
 
-export async function getProjectById(id: string): Promise<Lean<Project>> {
+export async function getProjectById(id: string, userId?: string): Promise<Lean<Project>> {
   const project = await Project.findById(id).lean();
   if (!project) {
     throw ApiError.notFound('Project not found');
+  }
+  if (userId) {
+    const isMember = project.createdBy === userId ||
+      project.members?.some((m: any) => m.userId === userId);
+    if (!isMember) {
+      throw ApiError.forbidden('You do not have access to this project');
+    }
   }
   return project;
 }
@@ -272,6 +286,143 @@ export async function addComment(
     throw ApiError.notFound('Project or task not found');
   }
   return project;
+}
+
+export async function addSubTask(
+  id: string,
+  taskId: string,
+  data: Record<string, unknown>,
+): Promise<Lean<Project>> {
+  const project = await Project.findOneAndUpdate(
+    { _id: id, 'tasks._id': taskId },
+    { $push: { 'tasks.$.subTasks': data } },
+    { new: true, runValidators: true },
+  ).lean();
+  if (!project) {
+    throw ApiError.notFound('Project or task not found');
+  }
+  return project;
+}
+
+export async function updateSubTask(
+  id: string,
+  taskId: string,
+  subTaskId: string,
+  data: Record<string, unknown>,
+): Promise<Lean<Project>> {
+  const project = await Project.findById(id).lean();
+  if (!project) {
+    throw ApiError.notFound('Project not found');
+  }
+  const task = project.tasks.find((t) => t._id.toString() === taskId);
+  if (!task) {
+    throw ApiError.notFound('Task not found');
+  }
+  const subTask = (task.subTasks as any[])?.find((st: any) => st._id.toString() === subTaskId);
+  if (!subTask) {
+    throw ApiError.notFound('Sub-task not found');
+  }
+  const updated = await Project.findOneAndUpdate(
+    { _id: id, 'tasks._id': taskId, 'tasks.subTasks._id': subTaskId },
+    { $set: { 'tasks.$[task].subTasks.$[subTask]': { ...subTask, ...data } } },
+    { new: true, runValidators: true, arrayFilters: [
+      { 'task._id': taskId },
+      { 'subTask._id': subTaskId },
+    ] },
+  ).lean();
+  if (!updated) {
+    throw ApiError.notFound('Project, task, or sub-task not found');
+  }
+  return updated;
+}
+
+export async function deleteSubTask(
+  id: string,
+  taskId: string,
+  subTaskId: string,
+): Promise<Lean<Project>> {
+  const project = await Project.findOneAndUpdate(
+    { _id: id, 'tasks._id': taskId },
+    { $pull: { 'tasks.$.subTasks': { _id: subTaskId } } },
+    { new: true },
+  ).lean();
+  if (!project) {
+    throw ApiError.notFound('Project or task not found');
+  }
+  return project;
+}
+
+export async function addSubTaskComment(
+  id: string,
+  taskId: string,
+  subTaskId: string,
+  text: string,
+  actor: { id: string; name: string; role: string },
+): Promise<Lean<Project>> {
+  const comment = {
+    authorId: actor.id,
+    authorName: actor.name,
+    authorRole: actor.role,
+    text,
+  };
+  const project = await Project.findOneAndUpdate(
+    { _id: id, 'tasks._id': taskId, 'tasks.subTasks._id': subTaskId },
+    { $push: { 'tasks.$[task].subTasks.$[subTask].comments': comment } },
+    { new: true, runValidators: true, arrayFilters: [
+      { 'task._id': taskId },
+      { 'subTask._id': subTaskId },
+    ] },
+  ).lean();
+  if (!project) {
+    throw ApiError.notFound('Project, task, or sub-task not found');
+  }
+  return project;
+}
+
+export async function addMember(
+  id: string,
+  data: Record<string, unknown>,
+): Promise<Lean<Project>> {
+  const project = await Project.findById(id).lean();
+  if (!project) {
+    throw ApiError.notFound('Project not found');
+  }
+  const existingMember = project.members?.find((m: any) => m.userId === data.userId);
+  if (existingMember) {
+    throw ApiError.conflict('User is already a member of this project');
+  }
+  const updated = await Project.findByIdAndUpdate(
+    id,
+    { $push: { members: data } },
+    { new: true, runValidators: true },
+  ).lean();
+  if (!updated) {
+    throw ApiError.notFound('Project not found');
+  }
+  return updated;
+}
+
+export async function removeMember(
+  id: string,
+  memberId: string,
+): Promise<Lean<Project>> {
+  const project = await Project.findByIdAndUpdate(
+    id,
+    { $pull: { members: { _id: memberId } } },
+    { new: true },
+  ).lean();
+  if (!project) {
+    throw ApiError.notFound('Project not found');
+  }
+  return project;
+}
+
+export async function listMembers(id: string): Promise<any[]> {
+  const project = await Project.findById(id).lean();
+  if (!project) {
+    throw ApiError.notFound('Project not found');
+  }
+  return project.members || [];
 }
 
 export function buildListOptions(query: Record<string, unknown>): ListProjectsOptions {

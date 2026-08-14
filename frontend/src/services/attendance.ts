@@ -2,33 +2,18 @@ import { apiGet, apiList, apiPost, unwrapItems } from './http';
 import type { PaginatedResponse } from './http';
 import type { Attendance } from '../types';
 
-export interface GpsInput {
-  lat: number;
-  lng: number;
-  address: string;
-}
-
 export interface CheckInInput {
-  notes?: string;
-  photo?: string;
-  gps?: GpsInput;
+  locationType: 'Onsite' | 'WFH';
 }
 
-export interface CheckOutInput {
-  notes?: string;
-  gps?: GpsInput;
-}
+export interface CheckOutInput {}
 
 export interface AttendanceDoc {
   _id: string;
   employeeId: string;
   checkInTime: string;
-  checkInGps?: GpsInput | null;
-  checkInPhoto?: string | null;
-  checkInNotes?: string | null;
+  locationType: 'Onsite' | 'WFH';
   checkOutTime?: string | null;
-  checkOutGps?: GpsInput | null;
-  checkOutNotes?: string | null;
   date: string;
   status: Attendance['status'];
   workingHours?: number;
@@ -39,12 +24,8 @@ function mapAttendance(doc: AttendanceDoc): Attendance {
     id: doc._id,
     employeeId: doc.employeeId,
     checkInTime: doc.checkInTime,
-    checkInGps: doc.checkInGps ?? undefined,
-    checkInPhoto: doc.checkInPhoto ?? undefined,
-    checkInNotes: doc.checkInNotes ?? undefined,
+    locationType: doc.locationType ?? 'Onsite',
     checkOutTime: doc.checkOutTime ?? undefined,
-    checkOutGps: doc.checkOutGps ?? undefined,
-    checkOutNotes: doc.checkOutNotes ?? undefined,
     date: doc.date,
     status: doc.status,
     workingHours: doc.workingHours,
@@ -56,7 +37,7 @@ export async function checkIn(input: CheckInInput): Promise<Attendance> {
   return mapAttendance(res);
 }
 
-export async function checkOut(input: CheckOutInput): Promise<Attendance> {
+export async function checkOut(input: CheckOutInput = {}): Promise<Attendance> {
   const res = await apiPost<AttendanceDoc>('/attendance/check-out', input);
   return mapAttendance(res);
 }

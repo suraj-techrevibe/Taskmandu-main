@@ -433,7 +433,7 @@ async function seed() {
       date: dateStr(a.offset),
       status: a.status,
       workingHours: a.hours,
-      checkInNotes: a.notes ?? '',
+      locationType: 'Onsite',
     })),
   );
   logger.info(`✅ Seeded ${attendanceDocs.length} attendance records`);

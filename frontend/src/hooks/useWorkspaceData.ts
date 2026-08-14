@@ -189,13 +189,9 @@ export function useWorkspaceData(enabled: boolean) {
   };
 
   // ─── ATTENDANCE ─────────────────────────────────────────────────────────────
-  const handleCheckIn = async (
-    notes: string,
-    photo: string,
-    gps: { lat: number; lng: number; address: string },
-  ) => {
+  const handleCheckIn = async (locationType: 'Onsite' | 'WFH' = 'Onsite') => {
     try {
-      const record = await attendanceApi.checkIn({ notes, photo, gps });
+      const record = await attendanceApi.checkIn({ locationType });
       setAttendances((prev) => [record, ...prev]);
       toast.success('Check-in recorded successfully.');
     } catch {
@@ -203,9 +199,9 @@ export function useWorkspaceData(enabled: boolean) {
     }
   };
 
-  const handleCheckOut = async (notes: string, gps: { lat: number; lng: number; address: string }) => {
+  const handleCheckOut = async () => {
     try {
-      const record = await attendanceApi.checkOut({ notes, gps });
+      const record = await attendanceApi.checkOut();
       setAttendances((prev) => {
         const exists = prev.some((att) => att.id === record.id);
         return exists ? prev.map((att) => (att.id === record.id ? record : att)) : [record, ...prev];

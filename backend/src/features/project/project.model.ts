@@ -55,6 +55,18 @@ const commentSchema = new Schema(
   { timestamps: { createdAt: true, updatedAt: false } },
 );
 
+const subTaskSchema = new Schema(
+  {
+    title: { type: String, required: true, trim: true, maxlength: 200 },
+    assignedToId: { type: String, default: '' },
+    assignedByName: { type: String, trim: true, default: '' },
+    status: { type: String, enum: TASK_STATUSES, default: 'Assigned' },
+    completedAt: { type: Date, default: null },
+    comments: { type: [commentSchema], default: [] },
+  },
+  { _id: true, timestamps: { createdAt: true, updatedAt: false } },
+);
+
 const projectTaskSchema = new Schema(
   {
     title: { type: String, required: true, trim: true, maxlength: 200 },
@@ -68,6 +80,18 @@ const projectTaskSchema = new Schema(
     attachments: { type: [attachmentSchema], default: [] },
     tags: { type: [String], default: [] },
     comments: { type: [commentSchema], default: [] },
+    subTasks: { type: [subTaskSchema], default: [] },
+  },
+  { _id: true },
+);
+
+const projectMemberSchema = new Schema(
+  {
+    userId: { type: String, required: true },
+    name: { type: String, required: true, trim: true },
+    email: { type: String, required: true, trim: true, lowercase: true },
+    role: { type: String, default: 'member' },
+    joinedAt: { type: Date, default: Date.now },
   },
   { _id: true },
 );
@@ -81,9 +105,11 @@ const projectSchema = new Schema(
     startDate: { type: String, trim: true, default: '' },
     endDate: { type: String, trim: true, default: '' },
     color: { type: String, trim: true, maxlength: 200, default: '' },
+    createdBy: { type: String, default: '' },
     documents: { type: [documentSchema], default: [] },
     sharedVariables: { type: [sharedVariableSchema], default: [] },
     tasks: { type: [projectTaskSchema], default: [] },
+    members: { type: [projectMemberSchema], default: [] },
   },
   {
     timestamps: true,

@@ -52,7 +52,7 @@ export default function ReportsModule({
             att.checkInTime ? new Date(att.checkInTime).toLocaleTimeString('en-US', { hour12: false }) : '--',
             att.checkOutTime ? new Date(att.checkOutTime).toLocaleTimeString('en-US', { hour12: false }) : '--',
             att.workingHours ? att.workingHours.toFixed(2) : '--',
-            att.checkInGps?.address ?? 'N/A',
+            att.locationType ?? 'Onsite',
             att.status,
           ]),
         };
@@ -60,7 +60,7 @@ export default function ReportsModule({
 
       if (selectedReportType === 'late-compliance') {
         return {
-          header: ['Employee', 'Department', 'Check-in Time', 'Shift Standard In', 'Notes'],
+          header: ['Employee', 'Department', 'Check-in Time', 'Shift Standard In', 'Location'],
           rows: filtered
             .filter((att) => att.status === 'Late')
             .map((att) => [
@@ -68,7 +68,7 @@ export default function ReportsModule({
               att.emp?.department ?? '',
               att.checkInTime ? new Date(att.checkInTime).toLocaleTimeString('en-US', { hour12: false }) : '--',
               '08:00',
-              att.checkInNotes || 'No reason submitted',
+              att.locationType ?? 'Onsite',
             ]),
         };
       }
@@ -335,7 +335,15 @@ export default function ReportsModule({
                         <td className="px-6 py-3.5 font-semibold text-gray-900">
                           {att.workingHours ? `${att.workingHours.toFixed(2)} hrs` : '--'}
                         </td>
-                        <td className="px-6 py-3.5 max-w-[120px] truncate">{att.checkInGps?.address}</td>
+                        <td className="px-6 py-3.5 max-w-[120px] truncate">
+                          <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold ${
+                            (att.locationType || 'Onsite') === 'WFH' 
+                              ? 'bg-purple-50 text-purple-800' 
+                              : 'bg-blue-50 text-blue-800'
+                          }`}>
+                            {att.locationType || 'Onsite'}
+                          </span>
+                        </td>
                         <td className="px-6 py-3.5 text-right">
                           <span className={`px-2 py-0.5 rounded-full text-[9px] font-bold border ${
                             att.status === 'Present' ? 'bg-emerald-50 text-emerald-800 border-emerald-150' : 'bg-amber-50 text-amber-800 border-amber-150'
@@ -357,7 +365,7 @@ export default function ReportsModule({
                     <th className="px-6 py-3">Department</th>
                     <th className="px-6 py-3">Check-in Time</th>
                     <th className="px-6 py-3">Shift Standard In</th>
-                    <th className="px-6 py-3">Lateness Reason Notes</th>
+                    <th className="px-6 py-3">Location</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
@@ -372,8 +380,14 @@ export default function ReportsModule({
                           {new Date(att.checkInTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                         </td>
                         <td className="px-6 py-3.5 font-mono text-gray-400">08:00 AM</td>
-                        <td className="px-6 py-3.5 italic text-gray-600 font-medium">
-                          {att.checkInNotes || 'No reason submitted'}
+                        <td className="px-6 py-3.5">
+                          <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold ${
+                            (att.locationType || 'Onsite') === 'WFH' 
+                              ? 'bg-purple-50 text-purple-800' 
+                              : 'bg-blue-50 text-blue-800'
+                          }`}>
+                            {att.locationType || 'Onsite'}
+                          </span>
                         </td>
                       </tr>
                     ))}

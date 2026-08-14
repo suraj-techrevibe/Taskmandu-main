@@ -15,6 +15,12 @@ const subIdParamsSchema = z.object({
   subId: z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid nested item id format'),
 });
 
+const subSubIdParamsSchema = z.object({
+  id: z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid project id format'),
+  subId: z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid task id format'),
+  subSubId: z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid sub-task id format'),
+});
+
 const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must be in YYYY-MM-DD format');
 
 const projectBaseSchema = z.object({
@@ -53,6 +59,20 @@ const projectTaskSchema = z.object({
   estimatedHours: z.coerce.number().min(0).max(1000).optional().default(0),
   status: z.enum(TASK_STATUSES).optional().default('Assigned'),
   tags: z.array(z.string().trim().max(50)).max(20).optional().default([]),
+});
+
+const subTaskSchema = z.object({
+  title: z.string().trim().min(1, 'Sub-task title is required').max(200),
+  assignedToId: z.string().trim().max(50).optional().default(''),
+  assignedByName: z.string().trim().max(100).optional().default(''),
+  status: z.enum(TASK_STATUSES).optional().default('Assigned'),
+});
+
+const memberSchema = z.object({
+  userId: z.string().trim().min(1, 'User ID is required'),
+  name: z.string().trim().min(1, 'Name is required').max(100),
+  email: z.string().trim().email('Invalid email address'),
+  role: z.enum(['owner', 'admin', 'member', 'viewer']).optional().default('member'),
 });
 
 const listQuerySchema = z.object({
@@ -166,6 +186,50 @@ export const addCommentSchema = {
   body: z.object({
     text: z.string().trim().min(1, 'Comment text is required').max(2000),
   }),
+  query: z.object({}),
+  params: subIdParamsSchema,
+  headers: commonHeadersSchema,
+};
+
+export const addSubTaskSchema = {
+  body: subTaskSchema,
+  query: z.object({}),
+  params: subIdParamsSchema,
+  headers: commonHeadersSchema,
+};
+
+export const updateSubTaskSchema = {
+  body: subTaskSchema.partial(),
+  query: z.object({}),
+  params: subSubIdParamsSchema,
+  headers: commonHeadersSchema,
+};
+
+export const deleteSubTaskSchema = {
+  body: z.object({}),
+  query: z.object({}),
+  params: subSubIdParamsSchema,
+  headers: commonHeadersSchema,
+};
+
+export const addSubTaskCommentSchema = {
+  body: z.object({
+    text: z.string().trim().min(1, 'Comment text is required').max(2000),
+  }),
+  query: z.object({}),
+  params: subSubIdParamsSchema,
+  headers: commonHeadersSchema,
+};
+
+export const addMemberSchema = {
+  body: memberSchema,
+  query: z.object({}),
+  params: idParamsSchema,
+  headers: commonHeadersSchema,
+};
+
+export const removeMemberSchema = {
+  body: z.object({}),
   query: z.object({}),
   params: subIdParamsSchema,
   headers: commonHeadersSchema,

@@ -31,10 +31,10 @@ import {
   UserCheck,
   X
 } from 'lucide-react';
-import { Employee, Role, Task } from '../../types';
+import { Employee, Role, Task, SubTask, ProjectMember } from '../../types';
 import RichTextEditor from '../../components/RichTextEditor';
 import * as projectApi from '../../services/project';
-import type { ProjectDoc } from '../../services/project';
+import type { ProjectDoc, ProjectMemberDoc } from '../../services/project';
 import { API_BASE_URL } from '../../services/http';
 
 const UPLOADS_BASE_URL = API_BASE_URL.replace(/\/api\/v1\/?$/, '') + '/uploads';
@@ -69,7 +69,26 @@ function toLocalProject(doc: ProjectDoc): Project {
       updatedBy: v.updatedBy,
       updatedAt: v.updatedAt ?? '',
     })),
-    tasks: doc.tasks,
+    tasks: doc.tasks.map(t => ({
+      ...t,
+      subTasks: (t.subTasks ?? []).map((st: any) => ({
+        id: st.id ?? st._id,
+        title: st.title ?? '',
+        assignedToId: st.assignedToId ?? '',
+        assignedByName: st.assignedByName ?? '',
+        status: st.status ?? 'Assigned',
+        completedAt: st.completedAt ?? null,
+        comments: st.comments ?? [],
+      })),
+    })),
+    members: (doc.members ?? []).map((m: any) => ({
+      id: m._id ?? m.id,
+      userId: m.userId ?? '',
+      name: m.name ?? '',
+      email: m.email ?? '',
+      role: m.role ?? 'member',
+      joinedAt: m.joinedAt ?? '',
+    })),
   };
 }
 
@@ -106,7 +125,8 @@ export interface Project {
   color: string;
   documents: ProjectDocument[];
   sharedVariables: SharedVariable[];
-  tasks: Task[]; // Scoped tasks directly inside the project!
+  tasks: Task[];
+  members: ProjectMember[];
 }
 
 interface ProjectsModuleProps {
@@ -130,7 +150,7 @@ export default function ProjectsModule({
 
   const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
 
-  const [workspaceTab, setWorkspaceTab] = useState<'details' | 'documents' | 'secrets' | 'tasks'>('details');
+  const [workspaceTab, setWorkspaceTab] = useState<'details' | 'documents' | 'secrets' | 'tasks' | 'members'>('details');
 
   // Search/Filters
   const [projectSearch, setProjectSearch] = useState('');
@@ -191,7 +211,7 @@ export default function ProjectsModule({
   // Form Fields: Add Scoped Task
   const [newTaskTitle, setNewTaskTitle] = useState('');
   const [newTaskDesc, setNewTaskDesc] = useState('');
-  const [newTaskAssigneeId, setNewTaskAssigneeId] = useState('');
+  const [newTaskAssigneeId, setNewTaskAssigneeId] = useState(() => employees.length > 0 ? employees[0].id : '');
   const [newTaskPriority, setNewTaskPriority] = useState<Task['priority']>('High');
   const [newTaskDue, setNewTaskDue] = useState(todayStr);
   const [newTaskEst, setNewTaskEst] = useState(4);
@@ -210,6 +230,19 @@ export default function ProjectsModule({
   // Comment Field per Task State
   const [newTaskComment, setNewTaskComment] = useState('');
   const [activeTaskId, setActiveTaskId] = useState<string | null>(null);
+
+  // Sub-Task State
+  const [activeSubTaskTaskId, setActiveSubTaskTaskId] = useState<string | null>(null);
+  const [newSubTaskTitle, setNewSubTaskTitle] = useState('');
+  const [newSubTaskComment, setNewSubTaskComment] = useState('');
+  const [activeSubTaskId, setActiveSubTaskId] = useState<string | null>(null);
+
+  // Members State
+  const [isMembersOpen, setIsMembersOpen] = useState(false);
+  const [isInviteOpen, setIsInviteOpen] = useState(false);
+  const [inviteEmail, setInviteEmail] = useState('');
+  const [inviteName, setInviteName] = useState('');
+  const [inviteRole, setInviteRole] = useState<'admin' | 'member' | 'viewer'>('member');
 
   // Sync to Storage
   // Load real projects from the backend when reachable
@@ -714,6 +747,77 @@ export default function ProjectsModule({
       .catch(() => {});
   };
 
+  // Sub-Task Handlers
+  const handleAddSubTask = (e: React.FormEvent, taskId: string) => {
+    e.preventDefault();
+    if (!newSubTaskTitle.trim() || !activeProject) return;
+
+    projectApi.addSubTask(activeProject.id, taskId, {
+      title: newSubTaskTitle,
+      assignedToId: newTaskAssigneeId,
+      assignedByName: employees.find(emp => emp.id === newTaskAssigneeId)
+        ? `${employees.find(emp => emp.id === newTaskAssigneeId)!.firstName} ${employees.find(emp => emp.id === newTaskAssigneeId)!.lastName}`
+        : '',
+    }).then(replaceProject).catch(() => {});
+
+    setNewSubTaskTitle('');
+    setActiveSubTaskTaskId(null);
+  };
+
+  const handleUpdateSubTaskStatus = (taskId: string, subTaskId: string, newStatus: SubTask['status']) => {
+    if (!activeProject) return;
+
+    projectApi.updateSubTask(activeProject.id, taskId, subTaskId, {
+      status: newStatus,
+      completedAt: newStatus === 'Completed' ? new Date().toISOString() : null,
+    }).then(replaceProject).catch(() => {});
+  };
+
+  const handleDeleteSubTask = (taskId: string, subTaskId: string) => {
+    if (!activeProject || !confirm('Delete this sub-task?')) return;
+
+    projectApi.deleteSubTask(activeProject.id, taskId, subTaskId)
+      .then(replaceProject)
+      .catch(() => {});
+  };
+
+  const handleAddSubTaskComment = (e: React.FormEvent, taskId: string, subTaskId: string) => {
+    e.preventDefault();
+    if (!newSubTaskComment.trim() || !activeProject) return;
+
+    projectApi.addSubTaskComment(activeProject.id, taskId, subTaskId, newSubTaskComment)
+      .then(replaceProject)
+      .catch(() => {});
+
+    setNewSubTaskComment('');
+  };
+
+  // Member Handlers
+  const handleInviteMember = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeProject || !inviteEmail.trim() || !inviteName.trim()) return;
+
+    projectApi.addMember(activeProject.id, {
+      userId: `user-${Date.now()}`,
+      name: inviteName,
+      email: inviteEmail,
+      role: inviteRole,
+    }).then(replaceProject).catch(() => {});
+
+    setInviteName('');
+    setInviteEmail('');
+    setInviteRole('member');
+    setIsInviteOpen(false);
+  };
+
+  const handleRemoveMember = (memberId: string) => {
+    if (!activeProject || !confirm('Remove this member from the project?')) return;
+
+    projectApi.removeMember(activeProject.id, memberId)
+      .then(replaceProject)
+      .catch(() => {});
+  };
+
   const getStatusBadgeColor = (status: Project['status']) => {
     switch (status) {
       case 'Active': return 'bg-emerald-50 text-emerald-800 border-emerald-200';
@@ -960,6 +1064,18 @@ export default function ProjectsModule({
               >
                 <ListTodo className="w-3.5 h-3.5" />
                 <span>Task Management ({activeProject.tasks.length})</span>
+              </button>
+
+              <button
+                onClick={() => setWorkspaceTab('members')}
+                className={`flex-1 sm:flex-initial py-2.5 px-5 text-xs font-bold transition rounded-xl flex items-center justify-center gap-1.5 cursor-pointer ${
+                  workspaceTab === 'members' 
+                    ? 'bg-white text-teal-900 shadow-xs ring-1 ring-slate-100' 
+                    : 'text-slate-500 hover:text-slate-900 hover:bg-slate-100/50'
+                }`}
+              >
+                <Users className="w-3.5 h-3.5" />
+                <span>Members ({activeProject.members?.length || 0})</span>
               </button>
             </div>
 
@@ -1364,6 +1480,74 @@ export default function ProjectsModule({
                             <span className="text-slate-500">Due: {task.dueDate}</span>
                           </div>
 
+                          {/* Sub-Tasks Section */}
+                          <div className="border-t border-slate-100 pt-2">
+                            <div className="flex items-center justify-between mb-1.5">
+                              <button
+                                type="button"
+                                onClick={() => setActiveSubTaskTaskId(activeSubTaskTaskId === task.id ? null : task.id)}
+                                className="text-[10px] font-extrabold text-teal-850 hover:text-teal-700 flex items-center gap-1 cursor-pointer"
+                              >
+                                <ListTodo className="w-3 h-3" />
+                                <span>Sub-Tasks ({task.subTasks?.length || 0})</span>
+                                <ChevronRight className={`w-3 h-3 transition ${activeSubTaskTaskId === task.id ? 'rotate-90' : ''}`} />
+                              </button>
+                              {activeSubTaskTaskId === task.id && (
+                                <button
+                                  type="button"
+                                  onClick={() => { setActiveSubTaskTaskId(task.id); setNewSubTaskTitle(''); }}
+                                  className="text-[9px] font-bold text-teal-850 hover:text-teal-700 cursor-pointer"
+                                >
+                                  + Add
+                                </button>
+                              )}
+                            </div>
+
+                            {/* Sub-Tasks List */}
+                            {activeSubTaskTaskId === task.id && (
+                              <div className="space-y-1.5 mt-1 bg-slate-50 p-2 rounded-lg border border-slate-150 animate-fadeIn">
+                                {(task.subTasks || []).map(subTask => (
+                                  <div key={subTask.id} className="flex items-center gap-2 p-1.5 bg-white rounded border border-slate-100">
+                                    <input
+                                      type="checkbox"
+                                      checked={subTask.status === 'Completed'}
+                                      onChange={(e) => handleUpdateSubTaskStatus(task.id, subTask.id, e.target.checked ? 'Completed' : 'In Progress')}
+                                      className="w-3 h-3 rounded border-slate-300 text-teal-600 focus:ring-teal-500 cursor-pointer"
+                                    />
+                                    <span className={`flex-1 text-[10px] font-semibold ${subTask.status === 'Completed' ? 'line-through text-slate-400' : 'text-slate-700'}`}>
+                                      {subTask.title}
+                                    </span>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleDeleteSubTask(task.id, subTask.id)}
+                                      className="p-0.5 text-slate-400 hover:text-rose-500 cursor-pointer"
+                                    >
+                                      <X className="w-2.5 h-2.5" />
+                                    </button>
+                                  </div>
+                                ))}
+
+                                {/* Add Sub-Task Form */}
+                                <form onSubmit={(e) => handleAddSubTask(e, task.id)} className="flex gap-1.5 pt-1 border-t border-slate-150">
+                                  <input
+                                    type="text"
+                                    required
+                                    placeholder="New sub-task..."
+                                    value={newSubTaskTitle}
+                                    onChange={(e) => setNewSubTaskTitle(e.target.value)}
+                                    className="flex-1 bg-white border border-slate-150 px-2 py-1 rounded text-[10px] font-semibold focus:outline-none"
+                                  />
+                                  <button
+                                    type="submit"
+                                    className="px-2 py-1 bg-teal-850 hover:bg-teal-750 text-white rounded text-[10px] font-bold transition cursor-pointer"
+                                  >
+                                    Add
+                                  </button>
+                                </form>
+                              </div>
+                            )}
+                          </div>
+
                           {/* Expand Comment Drawer */}
                           <div className="border-t border-slate-100 pt-2 flex flex-col gap-2">
                             <button
@@ -1421,6 +1605,74 @@ export default function ProjectsModule({
                     {activeProject.tasks.length === 0 && (
                       <div className="col-span-2 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 p-4 border border-dashed border-slate-200 rounded-xl">
                         <p className="text-slate-400 text-xs font-semibold">No tasks are scoped specifically to this project yet.</p>
+                      </div>
+                    )}
+                  </div>
+
+                </div>
+              )}
+
+              {/* TAB 5: MEMBERS */}
+              {workspaceTab === 'members' && (
+                <div className="space-y-4 animate-fadeIn">
+                  
+                  {/* Members action header */}
+                  <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                    <div>
+                      <h4 className="font-extrabold text-xs text-slate-900 uppercase">Project Members</h4>
+                      <p className="text-[10px] text-slate-400 font-bold">Manage who has access to this project workspace.</p>
+                    </div>
+
+                    <button
+                      onClick={() => setIsInviteOpen(true)}
+                      className="px-3 py-1.5 bg-teal-850 hover:bg-teal-750 text-white rounded-lg text-[10px] font-bold transition flex items-center gap-1 cursor-pointer"
+                    >
+                      <Plus className="w-3 h-3" />
+                      <span>Invite Member</span>
+                    </button>
+                  </div>
+
+                  {/* Members List */}
+                  <div className="space-y-2.5 max-h-[380px] overflow-y-auto pr-1">
+                    {(activeProject.members || []).map(member => (
+                      <div 
+                        key={member.id}
+                        className="p-4 bg-slate-50/40 hover:bg-slate-50 border border-slate-150/70 rounded-xl flex items-center justify-between gap-4 transition"
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="h-9 w-9 bg-teal-50 text-teal-800 rounded-full flex items-center justify-center shrink-0 font-bold text-xs">
+                            {member.name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
+                          </div>
+                          <div className="min-w-0">
+                            <p className="font-extrabold text-xs text-slate-900 truncate">{member.name}</p>
+                            <p className="text-[10px] text-slate-500 font-semibold truncate">{member.email}</p>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-2 shrink-0">
+                          <span className={`text-[8px] px-2 py-0.5 rounded font-black uppercase ${
+                            member.role === 'owner' ? 'bg-amber-50 text-amber-800' :
+                            member.role === 'admin' ? 'bg-blue-50 text-blue-800' :
+                            'bg-slate-100 text-slate-600'
+                          }`}>
+                            {member.role}
+                          </span>
+                          {member.role !== 'owner' && (
+                            <button
+                              onClick={() => handleRemoveMember(member.id)}
+                              className="p-1 hover:bg-rose-50 text-slate-400 hover:text-rose-600 rounded border border-transparent hover:border-rose-150 transition shrink-0 cursor-pointer"
+                              title="Remove member"
+                            >
+                              <Trash2 className="w-3 h-3" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+
+                    {(!activeProject.members || activeProject.members.length === 0) && (
+                      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 p-4 border border-dashed border-slate-200 rounded-xl">
+                        <p className="text-slate-400 text-xs font-semibold">No members have been added to this project yet.</p>
                       </div>
                     )}
                   </div>
@@ -2368,6 +2620,85 @@ export default function ProjectsModule({
                     Save Changes
                   </button>
                 </div>
+              </div>
+
+            </form>
+
+          </div>
+        </div>
+      )}
+
+      {/* INVITE MEMBER DIALOG */}
+      {isInviteOpen && activeProject && (
+        <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl border border-slate-150 shadow-xl max-w-sm w-full overflow-hidden animate-fadeIn text-left">
+            
+            <div className="p-5 border-b border-slate-100 flex items-center justify-between">
+              <h3 className="text-sm font-black text-slate-900 uppercase tracking-tight flex items-center gap-2">
+                <Users className="w-4 h-4 text-teal-850" />
+                <span>Invite Project Member</span>
+              </h3>
+              <button 
+                onClick={() => setIsInviteOpen(false)}
+                className="text-slate-400 hover:text-slate-600 hover:bg-slate-50 p-1.5 rounded-lg transition cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleInviteMember} className="p-5 space-y-4">
+              
+              <div className="space-y-1">
+                <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Full Name</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. John Doe"
+                  value={inviteName}
+                  onChange={(e) => setInviteName(e.target.value)}
+                  className="w-full bg-slate-50 border border-slate-150 px-3.5 py-2 rounded-xl text-xs font-bold text-slate-700 focus:outline-none"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Email Address</label>
+                <input
+                  type="email"
+                  required
+                  placeholder="e.g. john@example.com"
+                  value={inviteEmail}
+                  onChange={(e) => setInviteEmail(e.target.value)}
+                  className="w-full bg-slate-50 border border-slate-150 px-3.5 py-2 rounded-xl text-xs font-bold text-slate-700 focus:outline-none"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Role</label>
+                <select
+                  value={inviteRole}
+                  onChange={(e) => setInviteRole(e.target.value as any)}
+                  className="w-full bg-slate-50 border border-slate-150 px-3 py-2 rounded-xl text-xs font-bold text-slate-700 focus:outline-none"
+                >
+                  <option value="viewer">Viewer - Can view project only</option>
+                  <option value="member">Member - Can view and comment</option>
+                  <option value="admin">Admin - Full project access</option>
+                </select>
+              </div>
+
+              <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setIsInviteOpen(false)}
+                  className="px-4 py-2.5 bg-slate-50 border border-slate-150 rounded-xl text-xs font-bold text-slate-600 hover:text-slate-800 transition cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2.5 bg-teal-800 hover:bg-teal-700 text-white rounded-xl text-xs font-bold transition shadow-sm cursor-pointer"
+                >
+                  Send Invite
+                </button>
               </div>
 
             </form>

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Attendance, Employee, Role } from '../../types';
-import { Clock, MapPin, Camera, AlertCircle, CheckCircle2, UserCheck, Play, Power, Calendar, Search, Loader2 } from 'lucide-react';
+import { Clock, AlertCircle, CheckCircle2, UserCheck, Play, Power, Calendar, Search, Loader2, Building, Home } from 'lucide-react';
 import { useServerList } from '../../hooks/useServerList';
 import Pager from '../../components/list/Pager';
 import { listAttendancePage } from '../../services/attendance';
@@ -11,8 +11,8 @@ interface AttendanceModuleProps {
   currentRole: Role;
   currentEmployeeId?: string | null;
   todayDate?: string;
-  onCheckIn: (notes: string, photo: string, gps: { lat: number; lng: number; address: string }) => void;
-  onCheckOut: (notes: string, gps: { lat: number; lng: number; address: string }) => void;
+  onCheckIn: (locationType: 'Onsite' | 'WFH') => void;
+  onCheckOut: () => void;
 }
 
 export default function AttendanceModule({
@@ -24,24 +24,7 @@ export default function AttendanceModule({
   onCheckIn,
   onCheckOut
 }: AttendanceModuleProps) {
-  const [notes, setNotes] = useState('');
-  const [selfieOption, setSelfieOption] = useState('selfie_office.jpg');
-  const [gpsSimIndex, setGpsSimIndex] = useState(0);
-
-  // Location presets for check-in / check-out
-  const gpsPresets = [
-    { name: 'San Francisco Headquarters', lat: 37.7749, lng: -122.4194, address: 'San Francisco Office HQ, 1st Floor' },
-    { name: 'Oakland Branch Office', lat: 37.8044, lng: -122.2711, address: 'Oakland Tech Center, Floor 4' },
-    { name: 'Remote (Home / Cafe)', lat: 37.3382, lng: -121.8863, address: 'Residential Area, San Jose, CA' },
-    { name: 'San Jose Logistics Center', lat: 37.3352, lng: -121.8811, address: 'Logistics Depot A, Gate 3' }
-  ];
-
-  // Selfies list
-  const selfies = [
-    { id: 'selfie_office.jpg', label: 'Office Professional', url: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=200&h=200' },
-    { id: 'selfie_remote.jpg', label: 'Casual Tech', url: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&q=80&w=200&h=200' },
-    { id: 'selfie_site.jpg', label: 'On-site Vest', url: 'https://images.unsplash.com/photo-1560250097-0b93528c311a?auto=format&fit=crop&q=80&w=200&h=200' }
-  ];
+  const [locationType, setLocationType] = useState<'Onsite' | 'WFH'>('Onsite');
 
   // Live clock for the logging terminal
   const [liveTime, setLiveTime] = useState(new Date());
@@ -99,16 +82,11 @@ export default function AttendanceModule({
     : Math.round((myLogs.filter((log) => log.status !== 'Leave').length / myLogs.length) * 100);
 
   const handleCheckInSubmit = () => {
-    const chosenGps = gpsPresets[gpsSimIndex];
-    const selfieUrl = selfies.find(s => s.id === selfieOption)?.url || '';
-    onCheckIn(notes, selfieUrl, { lat: chosenGps.lat, lng: chosenGps.lng, address: chosenGps.address });
-    setNotes('');
+    onCheckIn(locationType);
   };
 
   const handleCheckOutSubmit = () => {
-    const chosenGps = gpsPresets[gpsSimIndex];
-    onCheckOut(notes, { lat: chosenGps.lat, lng: chosenGps.lng, address: chosenGps.address });
-    setNotes('');
+    onCheckOut();
   };
 
   const allLogsWithDetails = logRows;
@@ -118,7 +96,7 @@ export default function AttendanceModule({
       {/* Module Title */}
       <div>
         <h2 className="text-xl font-bold text-gray-900 tracking-tight">Check-In / Check-Out Tracker</h2>
-        <p className="text-sm text-gray-500">Log work hours, track secure GPS check-ins, verify face snapshots, and monitor attendance histories.</p>
+        <p className="text-sm text-gray-500">Log work hours, track attendance, and monitor team presence.</p>
       </div>
 
       {/* 1. Employee View */}
@@ -183,66 +161,39 @@ export default function AttendanceModule({
 
             {/* Check-In / Check-Out Actions */}
             <div className="p-5 border-t border-gray-100 bg-gray-50/50 space-y-4">
-              {/* Optional Notes */}
-              {!myTodayLog?.checkOutTime && (
-                <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-gray-700">Optional Shift Notes</label>
-                  <input
-                    type="text"
-                    value={notes}
-                    onChange={(e) => setNotes(e.target.value)}
-                    placeholder="e.g., Starting on Q3 DB indexes..."
-                    className="w-full text-xs border border-gray-200 rounded-lg p-2.5 bg-white shadow-xs"
-                  />
-                </div>
-              )}
-
               {/* Action Buttons */}
               {!myTodayLog ? (
                 /* CHECK IN PROCESS */
                 <div className="space-y-4">
-                  {/* Select Photo */}
+                  {/* Location Type Selection */}
                   <div className="space-y-2">
-                    <div className="flex items-center justify-between">
-                      <label className="text-xs font-semibold text-gray-700 flex items-center gap-1.5">
-                        <Camera className="w-4 h-4 text-gray-400" />
-                        <span>Selfie Verification</span>
-                      </label>
+                    <label className="text-xs font-semibold text-gray-700">Work Location</label>
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setLocationType('Onsite')}
+                        className={`flex items-center justify-center gap-2 p-3 rounded-xl border-2 transition cursor-pointer ${
+                          locationType === 'Onsite'
+                            ? 'border-indigo-500 bg-indigo-50 text-indigo-700'
+                            : 'border-gray-200 bg-white text-gray-600 hover:border-gray-300'
+                        }`}
+                      >
+                        <Building className="w-5 h-5" />
+                        <span className="text-xs font-bold">Onsite</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setLocationType('WFH')}
+                        className={`flex items-center justify-center gap-2 p-3 rounded-xl border-2 transition cursor-pointer ${
+                          locationType === 'WFH'
+                            ? 'border-indigo-500 bg-indigo-50 text-indigo-700'
+                            : 'border-gray-200 bg-white text-gray-600 hover:border-gray-300'
+                        }`}
+                      >
+                        <Home className="w-5 h-5" />
+                        <span className="text-xs font-bold">WFH</span>
+                      </button>
                     </div>
-                    <div className="grid grid-cols-3 gap-2">
-                      {selfies.map((s) => (
-                        <button
-                          key={s.id}
-                          onClick={() => setSelfieOption(s.id)}
-                          className={`border rounded-lg p-1 text-center transition overflow-hidden relative cursor-pointer ${
-                            selfieOption === s.id ? 'border-indigo-600 bg-indigo-50/20' : 'border-gray-200'
-                          }`}
-                        >
-                          <img src={s.url} alt={s.label} className="w-full h-12 object-cover rounded-md" />
-                          <span className="text-[9px] font-medium text-gray-600 block mt-1 truncate">{s.label}</span>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* GPS Coordinates */}
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-semibold text-gray-700 flex items-center gap-1.5">
-                      <MapPin className="w-4 h-4 text-gray-400" />
-                      <span>GPS Geolocation</span>
-                    </label>
-                    <select
-                      value={gpsSimIndex}
-                      onChange={(e) => setGpsSimIndex(Number(e.target.value))}
-                      className="w-full text-xs border border-gray-200 p-2 bg-white rounded-lg"
-                    >
-                      {gpsPresets.map((g, idx) => (
-                        <option key={idx} value={idx}>{g.name} ({g.lat.toFixed(4)}, {g.lng.toFixed(4)})</option>
-                      ))}
-                    </select>
-                    <p className="text-[10px] text-gray-400 italic">
-                      Locked to: {gpsPresets[gpsSimIndex].address}
-                    </p>
                   </div>
 
                   <button
@@ -257,27 +208,10 @@ export default function AttendanceModule({
               ) : !myTodayLog.checkOutTime ? (
                 /* CHECK OUT PROCESS */
                 <div className="space-y-4">
-                  {/* GPS Coordinates */}
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-semibold text-gray-700 flex items-center gap-1.5">
-                      <MapPin className="w-4 h-4 text-gray-400" />
-                      <span>GPS Checkout Location</span>
-                    </label>
-                    <select
-                      value={gpsSimIndex}
-                      onChange={(e) => setGpsSimIndex(Number(e.target.value))}
-                      className="w-full text-xs border border-gray-200 p-2 bg-white rounded-lg"
-                    >
-                      {gpsPresets.map((g, idx) => (
-                        <option key={idx} value={idx}>{g.name}</option>
-                      ))}
-                    </select>
-                  </div>
-
                   <div className="bg-indigo-50 border border-indigo-100 rounded-lg p-3 text-xs text-indigo-800 space-y-1">
-                    <p className="font-bold">Active Attendance details:</p>
+                    <p className="font-bold">Active Attendance Details:</p>
                     <p>In-Time: {new Date(myTodayLog.checkInTime).toLocaleTimeString('en-US', { hour12: false })}</p>
-                    <p>Verified GPS: {myTodayLog.checkInGps?.address}</p>
+                    <p>Location: {myTodayLog.locationType || 'Onsite'}</p>
                   </div>
 
                   <button
@@ -341,7 +275,7 @@ export default function AttendanceModule({
                       <th className="px-5 py-3">Date</th>
                       <th className="px-5 py-3">Check-In</th>
                       <th className="px-5 py-3">Check-Out</th>
-                      <th className="px-5 py-3">GPS Location</th>
+                      <th className="px-5 py-3">Location</th>
                       <th className="px-5 py-3">Working Hours</th>
                       <th className="px-5 py-3 text-right">Status</th>
                     </tr>
@@ -360,8 +294,15 @@ export default function AttendanceModule({
                           <td className="px-5 py-3.5 font-bold text-gray-900">{log.date}</td>
                           <td className="px-5 py-3.5 font-semibold text-gray-700">{checkInFormatted}</td>
                           <td className="px-5 py-3.5 font-semibold text-gray-700">{checkOutFormatted}</td>
-                          <td className="px-5 py-3.5 max-w-[150px] truncate" title={log.checkInGps?.address}>
-                            {log.checkInGps?.address || 'N/A'}
+                          <td className="px-5 py-3.5">
+                            <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold ${
+                              log.locationType === 'WFH' 
+                                ? 'bg-purple-50 text-purple-800' 
+                                : 'bg-blue-50 text-blue-800'
+                            }`}>
+                              {log.locationType === 'WFH' ? <Home className="w-2.5 h-2.5" /> : <Building className="w-2.5 h-2.5" />}
+                              {log.locationType || 'Onsite'}
+                            </span>
                           </td>
                           <td className="px-5 py-3.5 font-mono text-gray-900">
                             {log.workingHours ? `${log.workingHours.toFixed(2)} hrs` : '--'}
@@ -493,11 +434,9 @@ export default function AttendanceModule({
                   <thead className="text-[10px] uppercase tracking-wider text-gray-400 bg-gray-50/50 border-b border-gray-100">
                     <tr>
                       <th className="px-6 py-3">Employee</th>
-                      <th className="px-6 py-3">Photo Snapshot</th>
                       <th className="px-6 py-3">Log Times</th>
-                      <th className="px-6 py-3">Location Details</th>
+                      <th className="px-6 py-3">Location</th>
                       <th className="px-6 py-3">Working Hours</th>
-                      <th className="px-6 py-3">Shift Notes</th>
                       <th className="px-6 py-3 text-right">Status</th>
                     </tr>
                   </thead>
@@ -535,26 +474,22 @@ export default function AttendanceModule({
                               </div>
                             )}
                           </td>
-                          <td className="px-6 py-4">
-                            {log.checkInPhoto ? (
-                              <img src={log.checkInPhoto} alt="Verification Snapshot" className="h-8 w-8 rounded-md object-cover border border-gray-200 shadow-xs" />
-                            ) : (
-                              <span className="text-[10px] text-gray-400 italic">No Photo</span>
-                            )}
-                          </td>
                           <td className="px-6 py-4 space-y-0.5">
                             <p className="font-semibold text-gray-800"><span className="text-[10px] text-gray-400">IN:</span> {checkInFormatted}</p>
                             <p className="font-semibold text-gray-800"><span className="text-[10px] text-gray-400">OUT:</span> {checkOutFormatted}</p>
                           </td>
-                          <td className="px-6 py-4 space-y-0.5 max-w-[200px] truncate">
-                            <p className="font-semibold text-gray-700">{log.checkInGps?.address || 'N/A'}</p>
-                            <p className="text-[10px] text-gray-400">({log.checkInGps?.lat.toFixed(4)}, {log.checkInGps?.lng.toFixed(4)})</p>
+                          <td className="px-6 py-4">
+                            <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold ${
+                              (log.locationType || 'Onsite') === 'WFH' 
+                                ? 'bg-purple-50 text-purple-800' 
+                                : 'bg-blue-50 text-blue-800'
+                            }`}>
+                              {(log.locationType || 'Onsite') === 'WFH' ? <Home className="w-2.5 h-2.5" /> : <Building className="w-2.5 h-2.5" />}
+                              {log.locationType || 'Onsite'}
+                            </span>
                           </td>
                           <td className="px-6 py-4 font-mono text-gray-900 font-semibold">
                             {log.workingHours ? `${log.workingHours.toFixed(2)} hrs` : '--'}
-                          </td>
-                          <td className="px-6 py-4 max-w-[180px] truncate text-gray-600 italic">
-                            {log.checkInNotes || log.checkOutNotes || '--'}
                           </td>
                           <td className="px-6 py-4 text-right">
                             <span className={`px-2.5 py-0.5 rounded-full text-[9px] font-bold border ${

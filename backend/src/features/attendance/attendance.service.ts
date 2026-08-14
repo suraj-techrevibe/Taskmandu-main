@@ -7,12 +7,6 @@ import type { Lean } from '../../types/lean';
 export const LATE_GRACE_MINUTES = 15;
 export const STANDARD_SHIFT_START_HOUR = 8;
 
-export interface GpsData {
-  lat: number;
-  lng: number;
-  address: string;
-}
-
 function toDateString(date: Date): string {
   return date.toISOString().slice(0, 10);
 }
@@ -27,7 +21,7 @@ function deriveStatus(checkInTime: Date): 'Present' | 'Late' {
 
 export async function checkIn(
   employeeId: string,
-  data: { notes?: string; photo?: string; gps?: GpsData },
+  data: { locationType?: 'Onsite' | 'WFH' },
 ): Promise<Lean<Attendance>> {
   const now = new Date();
   const date = toDateString(now);
@@ -40,9 +34,7 @@ export async function checkIn(
   const attendance = await Attendance.create({
     employeeId,
     checkInTime: now,
-    checkInGps: data.gps ?? null,
-    checkInPhoto: data.photo ?? null,
-    checkInNotes: data.notes ?? '',
+    locationType: data.locationType ?? 'Onsite',
     date,
     status: deriveStatus(now),
     workingHours: 0,
@@ -53,7 +45,6 @@ export async function checkIn(
 
 export async function checkOut(
   employeeId: string,
-  data: { notes?: string; gps?: GpsData },
 ): Promise<Lean<Attendance>> {
   const date = toDateString(new Date());
 
@@ -69,8 +60,6 @@ export async function checkOut(
   const workingHours = Math.abs(checkOutTime.getTime() - attendance.checkInTime.getTime()) / 36e5;
 
   attendance.checkOutTime = checkOutTime;
-  attendance.checkOutGps = data.gps ?? null;
-  attendance.checkOutNotes = data.notes ?? '';
   attendance.workingHours = Math.round(workingHours * 100) / 100;
 
   await attendance.save();
