@@ -41,7 +41,7 @@ const idParamsSchema = z.object({
 
 const listQuerySchema = z.object({
   page: z.coerce.number().int().min(1).optional().default(1),
-  limit: z.coerce.number().int().min(1).max(100).optional().default(10),
+  limit: z.coerce.number().int().min(1).max(200).optional().default(10),
   sortBy: z.string().optional(),
   sortOrder: z.enum(['asc', 'desc']).optional(),
   search: z.string().trim().max(100).optional(),
