@@ -300,6 +300,12 @@ export default function ProjectsModule({
       startDate: newProject.startDate || null,
       endDate: newProject.endDate || null,
       color: newProject.color,
+      members: [{
+        userId: currentUserId,
+        name: currentUserName,
+        email: '',
+        role: 'owner',
+      }],
     })
       .then(created => {
         setProjects(prev => [toLocalProject(created), ...prev.filter(p => p.id !== newProject.id)]);

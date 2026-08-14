@@ -85,7 +85,10 @@ const listQuerySchema = z.object({
 });
 
 export const createProjectSchema = {
-  body: projectBaseSchema,
+  body: projectBaseSchema.extend({
+    members: z.array(memberSchema).optional().default([]),
+    createdBy: z.string().trim().optional(),
+  }),
   query: z.object({}),
   params: z.object({}),
   headers: commonHeadersSchema,

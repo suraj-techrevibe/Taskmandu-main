@@ -59,6 +59,7 @@ export interface CreateProjectInput {
   startDate: string | null;
   endDate: string | null;
   color: string;
+  members?: { userId: string; name: string; email: string; role: string }[];
 }
 
 function mapProject(doc: Record<string, any>): ProjectDoc {
