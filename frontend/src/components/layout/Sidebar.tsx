@@ -127,7 +127,7 @@ export default function Sidebar({
       {/* Docked Sidebar - Bright, Clean White/Light Styling */}
       <div
         id="docked-navigation-sidebar"
-        className={`shrink-0 bg-white text-slate-850 border-r border-slate-100/90 transition-all duration-300 ease-in-out flex flex-col overflow-hidden fixed inset-y-0 left-0 z-40 w-full lg:w-auto lg:inset-y-auto lg:sticky lg:top-0 lg:max-h-screen ${
+        className={`shrink-0 bg-white text-slate-850 border-r border-slate-100/90 transition-all duration-300 ease-in-out flex flex-col overflow-hidden fixed inset-y-0 left-0 z-40 w-1/2 max-w-[280px] lg:w-auto lg:inset-y-auto lg:sticky lg:top-0 lg:max-h-screen lg:max-w-none ${
           expanded ? 'translate-x-0 lg:translate-x-0 lg:w-64' : '-translate-x-full lg:translate-x-0 lg:w-20'
         }`}
       >
