@@ -35,6 +35,21 @@ function mapTask(doc: Record<string, any>): Task {
     attachments: doc.attachments ?? [],
     tags: doc.tags ?? [],
     comments: (doc.comments ?? []).map(mapComment),
+    subTasks: (doc.subTasks ?? []).map((st: Record<string, any>) => ({
+      id: st._id ?? st.id,
+      title: st.title ?? '',
+      assignedToId: st.assignedToId ?? '',
+      assignedByName: st.assignedByName ?? '',
+      status: st.status ?? 'Assigned',
+      completedAt: st.completedAt ?? null,
+      comments: (st.comments ?? []).map((c: Record<string, any>) => ({
+        id: c._id ?? c.id ?? `${c.authorId}-${c.createdAt ?? Date.now()}`,
+        authorName: c.authorName ?? '',
+        authorRole: c.authorRole ?? '',
+        text: c.text ?? '',
+        createdAt: c.createdAt,
+      })),
+    })),
   };
 }
 

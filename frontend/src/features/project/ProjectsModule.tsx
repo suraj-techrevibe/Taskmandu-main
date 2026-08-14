@@ -278,7 +278,8 @@ export default function ProjectsModule({
       color: newProjColor,
       documents: [],
       sharedVariables: [],
-      tasks: []
+      tasks: [],
+      members: []
     };
 
     setProjects(prev => [...prev, newProject]);
@@ -585,7 +586,8 @@ export default function ProjectsModule({
       status: 'Assigned',
       attachments: [],
       tags,
-      comments: []
+      comments: [],
+      subTasks: []
     };
 
     setProjects(prev => prev.map(p => {
