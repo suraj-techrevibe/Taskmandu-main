@@ -194,6 +194,19 @@ export default function ChatModule({ employees, currentRole, currentUserId, curr
   };
 
   // Create group handler
+  const resetCreateForm = () => {
+    setNewGroupName('');
+    setNewGroupDesc('');
+    setNewGroupCategory('General');
+    setNewGroupMembers([]);
+    setNewGroupLocked(false);
+  };
+
+  const openCreateModal = () => {
+    resetCreateForm();
+    setIsCreateModalOpen(true);
+  };
+
   const handleCreateGroup = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newGroupName.trim()) return;
@@ -399,7 +412,7 @@ export default function ChatModule({ employees, currentRole, currentUserId, curr
             {/* Admin Create Chat Option */}
             {isAdminRole && (
               <button
-                onClick={() => setIsCreateModalOpen(true)}
+                onClick={openCreateModal}
                 className="p-1.5 bg-teal-800 hover:bg-teal-700 text-white rounded-lg transition shadow-xs flex items-center justify-center cursor-pointer"
                 title="Create New Group Channel"
               >
@@ -697,7 +710,7 @@ export default function ChatModule({ employees, currentRole, currentUserId, curr
                 <span>Create Group Channel</span>
               </h3>
               <button 
-                onClick={() => setIsCreateModalOpen(false)}
+                  onClick={() => { resetCreateForm(); setIsCreateModalOpen(false); }}
                 className="text-slate-400 hover:text-slate-600 hover:bg-slate-50 p-1.5 rounded-lg transition"
               >
                 <X className="w-4 h-4" />
@@ -793,7 +806,7 @@ export default function ChatModule({ employees, currentRole, currentUserId, curr
               <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-2.5">
                 <button
                   type="button"
-                  onClick={() => setIsCreateModalOpen(false)}
+                onClick={() => { resetCreateForm(); setIsCreateModalOpen(false); }}
                   className="px-4 py-2.5 bg-slate-50 border border-slate-150 rounded-xl text-xs font-bold text-slate-600 hover:text-slate-800 transition cursor-pointer"
                 >
                   Cancel
