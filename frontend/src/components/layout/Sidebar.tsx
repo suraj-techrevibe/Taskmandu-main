@@ -10,7 +10,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
-  FileText,
   Key,
   Layers,
   LogOut,
@@ -49,7 +48,6 @@ const NAV_GROUPS: {
       { id: 'projects', label: 'Projects', icon: <Layers className="w-4 h-4" />, permissions: ['tasks:view'] },
       { id: 'notes', label: 'Notes', icon: <Bookmark className="w-4 h-4" />, permissions: ['notes:view'] },
       { id: 'chat', label: 'Group Chat', icon: <MessageSquare className="w-4 h-4" />, permissions: ['chat:manage'] },
-      { id: 'reports', label: 'Reports', icon: <FileText className="w-4 h-4" />, permissions: ['reports:view'] },
     ],
   },
   {
@@ -102,7 +100,6 @@ export default function Sidebar({
     { name: 'Projects', type: 'Page', tab: 'projects' },
     { name: 'Notes', type: 'Page', tab: 'notes' },
     { name: 'Group Chat', type: 'Page', tab: 'chat' },
-    { name: 'Reports', type: 'Page', tab: 'reports' },
     { name: 'User Management', type: 'Page', tab: 'team' },
     { name: 'Roles & Permissions', type: 'Page', tab: 'roles' },
     { name: 'Permission Catalog', type: 'Page', tab: 'permissions' },
