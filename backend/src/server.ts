@@ -4,6 +4,7 @@ import { createApp } from './app';
 import { env } from './config/env';
 import { connectDatabase, disconnectDatabase } from './config/database';
 import logger from './config/logger';
+import { attachRealtimeServer } from './services/realtime';
 
 async function bootstrap(): Promise<void> {
   try {
@@ -11,6 +12,7 @@ async function bootstrap(): Promise<void> {
 
     const app = createApp();
     const server = http.createServer(app);
+    attachRealtimeServer(server);
 
     server.listen(env.PORT, () => {
       const address = server.address() as AddressInfo;

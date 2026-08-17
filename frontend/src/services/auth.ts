@@ -15,6 +15,15 @@ export interface RegisterInput {
   role?: Role;
 }
 
+/**
+ * The backend serializes users with `_id`; map it to the frontend's `id`
+ * shape so identifiers like `req.user.id` match the chat `senderId`.
+ */
+export function mapUser(doc: Record<string, any>): AuthUser {
+  const { _id, ...rest } = doc;
+  return { ...rest, id: _id ?? doc.id } as AuthUser;
+}
+
 export function saveSession(user: AuthUser, tokens: AuthTokens): void {
   setSessionTokens(tokens.accessToken, tokens.refreshToken);
   localStorage.setItem(USER_KEY, JSON.stringify(user));
@@ -46,15 +55,20 @@ export interface UpdateProfileInput {
 }
 
 export async function updateMyProfile(input: UpdateProfileInput): Promise<AuthUser> {
-  return apiPatch<AuthUser>('/auth/profile', input);
+  return mapUser(await apiPatch<Record<string, any>>('/auth/profile', input));
 }
 
 export async function login(email: string, password: string): Promise<LoginResponse> {
-  return apiPost<LoginResponse>('/auth/login', { email, password });
+  const res = await apiPost<{ user: Record<string, any>; tokens: AuthTokens }>('/auth/login', {
+    email,
+    password,
+  });
+  return { user: mapUser(res.user), tokens: res.tokens };
 }
 
 export async function register(input: RegisterInput): Promise<LoginResponse> {
-  return apiPost<LoginResponse>('/auth/register', input);
+  const res = await apiPost<{ user: Record<string, any>; tokens: AuthTokens }>('/auth/register', input);
+  return { user: mapUser(res.user), tokens: res.tokens };
 }
 
 export async function logout(refreshToken: string | null): Promise<void> {
@@ -70,7 +84,7 @@ export async function logout(refreshToken: string | null): Promise<void> {
 }
 
 export async function me(): Promise<AuthUser> {
-  return apiGet<AuthUser>('/auth/me', { skipErrorToast: true });
+  return mapUser(await apiGet<Record<string, any>>('/auth/me', { skipErrorToast: true }));
 }
 
 export async function changePassword(currentPassword: string, newPassword: string): Promise<void> {

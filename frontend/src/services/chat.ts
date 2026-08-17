@@ -47,7 +47,7 @@ function mapGroup(doc: Record<string, any>): ChatGroupDoc {
   };
 }
 
-function mapMessage(doc: Record<string, any>): ChatMessageDoc {
+export function mapMessage(doc: Record<string, any>): ChatMessageDoc {
   return {
     id: doc._id ?? doc.id,
     groupId: doc.groupId?._id ?? doc.groupId,
@@ -84,3 +84,5 @@ export async function sendMessage(groupId: string, text: string): Promise<ChatMe
   const data = await apiPost<Record<string, any>>(`/chat/${groupId}/messages`, { text });
   return mapMessage(data);
 }
+
+export { mapMessage as mapChatMessage }; // re-export for realtime consumers

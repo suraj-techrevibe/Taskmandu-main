@@ -1,29 +1,30 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { 
   MessageSquare, 
   Send, 
   Plus, 
   UserPlus, 
   Users, 
-  Bell, 
-  Volume2, 
   Check, 
   Lock, 
   Clock, 
-  Hash, 
   X,
-  FileText,
   AlertCircle,
-  ShieldCheck,
   Zap,
-  ArrowLeft
+  ArrowLeft,
+  Wifi,
+  WifiOff
 } from 'lucide-react';
 import { Employee, Role } from '../../types';
 import * as chatApi from '../../services/chat';
+import { mapChatMessage } from '../../services/chat';
+import { createChatSocket } from '../../services/chatSocket';
 import type { ChatGroupDoc, ChatMessageDoc } from '../../services/chat';
 
 type ChatGroup = ChatGroupDoc;
 type ChatMessage = ChatMessageDoc;
+
+const UNREAD_STORAGE_KEY = 'taskmandu_chat_unread_v1';
 
 interface ChatModuleProps {
   employees: Employee[];
@@ -56,7 +57,20 @@ export default function ChatModule({ employees, currentRole, currentUserId, curr
   // Invite Form States
   const [inviteEmployeeIds, setInviteEmployeeIds] = useState<string[]>([]);
 
+  // Realtime presence + unread tracking
+  const [isSocketConnected, setIsSocketConnected] = useState(false);
+  const unreadStorageKey = `${UNREAD_STORAGE_KEY}:${currentUserId}`;
+  const [unread, setUnread] = useState<Record<string, number>>(() => {
+    try {
+      return JSON.parse(localStorage.getItem(unreadStorageKey) ?? '{}') as Record<string, number>;
+    } catch {
+      return {};
+    }
+  });
+
   const messageEndRef = useRef<HTMLDivElement>(null);
+  const activeGroupRef = useRef(activeGroupId);
+  activeGroupRef.current = activeGroupId;
 
   // Load real group + message data from the backend when reachable
   useEffect(() => {
@@ -64,20 +78,65 @@ export default function ChatModule({ employees, currentRole, currentUserId, curr
       .then(async (remoteGroups) => {
         if (remoteGroups.length === 0) return;
         const msgsByGroup = await Promise.all(remoteGroups.map(g => chatApi.listMessages(g.id).catch(() => [])));
-        setMessages(msgsByGroup.flat());
+        const all = msgsByGroup.flat();
+        const deduped = Array.from(new Map(all.map(m => [m.id, m])).values());
+        setMessages(deduped);
         setGroups(remoteGroups);
-        setActiveGroupId(remoteGroups[0].id);
+        setActiveGroupId(prev => prev || remoteGroups[0].id);
       })
       .catch(() => {});
   }, []);
 
+  // Persist unread counts locally
+  useEffect(() => {
+    localStorage.setItem(unreadStorageKey, JSON.stringify(unread));
+  }, [unread, unreadStorageKey]);
+
+  // Merge a (real) message into the list, replacing any matching optimistic temp
+  const addMessage = useCallback((msg: ChatMessage, groupId?: string) => {
+    const targetGroupId = groupId ?? msg.groupId;
+    setMessages(prev => {
+      if (prev.some(m => m.id === msg.id)) return prev;
+      const cleaned = prev.filter(m => !(
+        m.id.startsWith('temp-') &&
+        m.groupId === targetGroupId &&
+        m.senderId === msg.senderId &&
+        m.text === msg.text
+      ));
+      return [...cleaned, msg];
+    });
+  }, []);
+
+  // Realtime event handler for `message:new`
+  const handleRealtimeMessage = useCallback((msg: ChatMessage, groupId: string) => {
+    const targetGroupId = groupId || msg.groupId;
+    addMessage(msg, targetGroupId);
+    if (msg.senderId !== currentUserId && targetGroupId !== activeGroupRef.current) {
+      setUnread(prev => ({ ...prev, [targetGroupId]: (prev[targetGroupId] ?? 0) + 1 }));
+    }
+  }, [addMessage, currentUserId]);
+
+  // Live socket connection for realtime chat updates
+  useEffect(() => {
+    if (!currentUserId) return;
+    const socket = createChatSocket(
+      (evt) => {
+        if (evt.event !== 'message:new' || !evt.data) return;
+        const data = evt.data as { groupId: string; message: Record<string, any> };
+        handleRealtimeMessage(mapChatMessage(data.message), data.groupId);
+      },
+      (connected) => setIsSocketConnected(connected),
+    );
+    return () => socket.close();
+  }, [currentUserId, handleRealtimeMessage]);
+
   // Scroll message pane to bottom
-  const scrollToBottom = () => {
-    messageEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  const scrollToBottom = (behavior: ScrollBehavior = 'smooth') => {
+    messageEndRef.current?.scrollIntoView({ behavior });
   };
 
   useEffect(() => {
-    scrollToBottom();
+    scrollToBottom('auto');
   }, [activeGroupId]);
 
   const activeGroup = groups.find(g => g.id === activeGroupId) || groups[0];
@@ -97,25 +156,30 @@ export default function ChatModule({ employees, currentRole, currentUserId, curr
     e.preventDefault();
     if (!newMessageText.trim() || !activeGroup) return;
 
-    const newMsg: ChatMessage = {
-      id: `msg-${Date.now()}`,
+    const text = newMessageText.trim();
+    const tempId = `temp-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+
+    const optimistic: ChatMessage = {
+      id: tempId,
       groupId: activeGroup.id,
       senderName: currentUserName,
       senderRole: currentRole,
       senderId: currentUserId,
-      text: newMessageText,
+      text,
       createdAt: new Date().toISOString(),
       isNotice: activeGroup.category === 'Notice'
     };
 
-    const updatedMessages = [...messages, newMsg];
-    setMessages(updatedMessages);
+    setMessages(prev => [...prev, optimistic]);
     setNewMessageText('');
     scrollToBottom();
 
-    chatApi.sendMessage(activeGroup.id, newMessageText)
-      .then(saved => setMessages(prev => prev.map(m => m.id === newMsg.id ? saved : m)))
-      .catch(() => {});
+    chatApi.sendMessage(activeGroup.id, text)
+      .then(saved => addMessage(saved, activeGroup.id))
+      .catch(() => {
+        // Roll back the optimistic message if the send failed
+        setMessages(prev => prev.filter(m => m.id !== tempId));
+      });
   };
 
   // EOD Template trigger
@@ -245,8 +309,54 @@ export default function ChatModule({ employees, currentRole, currentUserId, curr
     return g.memberIds.includes(currentUserId);
   });
 
-  // Filter messages for current selected group
-  const activeMessages = messages.filter(m => m.groupId === activeGroupId);
+  // Latest message per group (used for conversation list previews + ordering)
+  const lastMsgByGroup = useMemo(() => {
+    const map: Record<string, ChatMessage> = {};
+    for (const m of messages) {
+      if (!map[m.groupId] || new Date(m.createdAt).getTime() > new Date(map[m.groupId].createdAt).getTime()) {
+        map[m.groupId] = m;
+      }
+    }
+    return map;
+  }, [messages]);
+
+  // Order conversations by most recent activity (like Messenger)
+  const sortedVisibleGroups = useMemo(() => {
+    return [...visibleGroups].sort((a, b) => {
+      const ta = lastMsgByGroup[a.id]?.createdAt ?? a.createdAt ?? '';
+      const tb = lastMsgByGroup[b.id]?.createdAt ?? b.createdAt ?? '';
+      return new Date(tb).getTime() - new Date(ta).getTime();
+    });
+  }, [visibleGroups, lastMsgByGroup]);
+
+  // Messages for current selected group, oldest first (recent at the bottom)
+  const activeMessages = useMemo(() => {
+    return messages
+      .filter(m => m.groupId === activeGroupId)
+      .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+  }, [messages, activeGroupId]);
+
+  // Keep the newest messages in view (recent at the bottom, like Messenger)
+  useEffect(() => {
+    scrollToBottom('smooth');
+  }, [activeMessages.length]);
+
+  const handleSelectGroup = (id: string) => {
+    setActiveGroupId(id);
+    setUnread(prev => (prev[id] ? { ...prev, [id]: 0 } : prev));
+  };
+
+  const formatRelativeTime = (iso: string): string => {
+    const diff = Date.now() - new Date(iso).getTime();
+    const mins = Math.floor(diff / 60_000);
+    if (mins < 1) return 'now';
+    if (mins < 60) return `${mins}m`;
+    const hours = Math.floor(mins / 60);
+    if (hours < 24) return `${hours}h`;
+    const days = Math.floor(hours / 24);
+    if (days < 7) return `${days}d`;
+    return new Date(iso).toLocaleDateString([], { month: 'short', day: 'numeric' });
+  };
 
   const getCategoryColor = (cat: ChatGroup['category']) => {
     switch (cat) {
@@ -272,52 +382,90 @@ export default function ChatModule({ employees, currentRole, currentUserId, curr
             <span className="font-black text-sm tracking-tight text-slate-900 uppercase">Group Channels</span>
           </div>
 
-          {/* Admin Create Chat Option */}
-          {isAdminRole && (
-            <button
-              onClick={() => setIsCreateModalOpen(true)}
-              className="p-1.5 bg-teal-800 hover:bg-teal-700 text-white rounded-lg transition shadow-xs flex items-center justify-center cursor-pointer"
-              title="Create New Group Channel"
+          <div className="flex items-center gap-1.5">
+            {/* Realtime connection status */}
+            <span
+              className={`hidden sm:flex items-center gap-1 text-[9px] font-black uppercase px-2 py-1 rounded-md border transition ${
+                isSocketConnected
+                  ? 'text-emerald-700 bg-emerald-50 border-emerald-100'
+                  : 'text-slate-400 bg-slate-100 border-slate-150'
+              }`}
+              title={isSocketConnected ? 'Live updates connected' : 'Reconnecting to live updates...'}
             >
-              <Plus className="w-3.5 h-3.5" />
-            </button>
-          )}
+              {isSocketConnected ? <Wifi className="w-3 h-3" /> : <WifiOff className="w-3 h-3" />}
+              <span>{isSocketConnected ? 'Live' : 'Offline'}</span>
+            </span>
+
+            {/* Admin Create Chat Option */}
+            {isAdminRole && (
+              <button
+                onClick={() => setIsCreateModalOpen(true)}
+                className="p-1.5 bg-teal-800 hover:bg-teal-700 text-white rounded-lg transition shadow-xs flex items-center justify-center cursor-pointer"
+                title="Create New Group Channel"
+              >
+                <Plus className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
         </div>
 
         {/* Channels Feed List */}
         <div className="flex-1 overflow-y-auto p-3 space-y-1.5">
-          {visibleGroups.map(g => {
+          {sortedVisibleGroups.map(g => {
             const isSelected = activeGroupId === g.id;
-            const lastMsg = messages.filter(m => m.groupId === g.id).slice(-1)[0];
+            const lastMsg = lastMsgByGroup[g.id];
+            const unreadCount = unread[g.id] ?? 0;
             
             return (
               <button
                 key={g.id}
-                onClick={() => setActiveGroupId(g.id)}
+                onClick={() => handleSelectGroup(g.id)}
                 className={`w-full text-left p-3 rounded-xl transition border cursor-pointer flex flex-col gap-1.5 ${
                   isSelected 
                     ? 'bg-white border-slate-200 shadow-xs ring-1 ring-slate-100' 
                     : 'bg-transparent border-transparent hover:bg-slate-100/70'
                 }`}
               >
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5 font-extrabold text-xs text-slate-900 truncate">
                     <span className="text-slate-400">#</span>
                     <span className="truncate">{g.name}</span>
                   </div>
-                  <span className={`text-[9px] font-black uppercase px-2 py-0.5 rounded border ${getCategoryColor(g.category)}`}>
-                    {g.category}
-                  </span>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <span className={`text-[9px] font-black uppercase px-2 py-0.5 rounded border ${getCategoryColor(g.category)}`}>
+                      {g.category}
+                    </span>
+                  </div>
                 </div>
 
-                <p className="text-[10px] text-slate-500 font-semibold line-clamp-1 leading-relaxed">
-                  {g.description}
-                </p>
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-[10px] text-slate-500 font-semibold line-clamp-1 leading-relaxed">
+                    {g.description}
+                  </p>
+                  {lastMsg && (
+                    <span className="text-[9px] font-bold text-slate-400 shrink-0">
+                      {formatRelativeTime(lastMsg.createdAt)}
+                    </span>
+                  )}
+                </div>
 
-                {lastMsg && (
-                  <div className="text-[10px] text-slate-400 font-medium truncate flex items-center gap-1 mt-0.5 border-t border-slate-100 pt-1.5">
-                    <span className="font-bold text-slate-600 shrink-0">{lastMsg.senderName}:</span>
-                    <span className="truncate">{lastMsg.text}</span>
+                {lastMsg ? (
+                  <div className="flex items-center gap-1.5 mt-0.5 border-t border-slate-100 pt-1.5">
+                    <div className="text-[10px] text-slate-400 font-medium truncate flex items-center gap-1 min-w-0">
+                      <span className="font-bold text-slate-600 shrink-0">
+                        {lastMsg.senderId === currentUserId ? 'You' : lastMsg.senderName}:
+                      </span>
+                      <span className="truncate">{lastMsg.text}</span>
+                    </div>
+                    {unreadCount > 0 && (
+                      <span className="ml-auto shrink-0 min-w-[18px] h-[18px] px-1.5 rounded-full bg-teal-700 text-white text-[9px] font-black flex items-center justify-center">
+                        {unreadCount > 99 ? '99+' : unreadCount}
+                      </span>
+                    )}
+                  </div>
+                ) : (
+                  <div className="text-[10px] text-slate-300 font-medium truncate mt-0.5 border-t border-slate-100 pt-1.5">
+                    No messages yet
                   </div>
                 )}
               </button>
@@ -423,20 +571,22 @@ export default function ChatModule({ employees, currentRole, currentUserId, curr
                       {/* Avatar */}
                       <div className={`h-8 w-8 shrink-0 rounded-xl flex items-center justify-center text-xs font-bold ring-1 ${
                         isMe 
-                          ? 'bg-teal-800 text-white ring-teal-900/10' 
+                          ? 'bg-[#0084FF] text-white ring-blue-500/20' 
                           : 'bg-indigo-50 text-indigo-800 ring-indigo-100'
                       }`}>
                         {initials}
                       </div>
 
-                      <div className="space-y-1">
+                      <div className={`space-y-1 ${isMe ? 'flex flex-col items-end min-w-0' : ''}`}>
                         {/* Name & Role & time */}
                         <div className={`flex items-baseline gap-2 text-[10px] ${isMe ? 'flex-row-reverse' : ''}`}>
-                          <span className="font-black text-slate-900">{msg.senderName}</span>
-                          <span className="text-[8px] font-black uppercase text-teal-700 bg-teal-50 px-1 py-0.2 rounded">
+                          <span className={`font-black ${isMe ? 'text-blue-900' : 'text-slate-900'}`}>{msg.senderName}</span>
+                          <span className={`text-[8px] font-black uppercase px-1 py-0.2 rounded ${
+                            isMe ? 'text-blue-700 bg-blue-50' : 'text-teal-700 bg-teal-50'
+                          }`}>
                             {msg.senderRole}
                           </span>
-                          <span className="text-slate-400 font-medium text-[8px]">
+                          <span className={`font-medium text-[8px] ${isMe ? 'text-blue-400/80' : 'text-slate-400'}`}>
                             {new Date(msg.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                           </span>
                         </div>
@@ -444,7 +594,7 @@ export default function ChatModule({ employees, currentRole, currentUserId, curr
                         {/* Content text */}
                         <div className={`text-xs p-3 rounded-2xl whitespace-pre-line border leading-relaxed font-medium ${
                           isMe 
-                            ? 'bg-teal-50 border-teal-100 text-slate-900 rounded-tr-none' 
+                            ? 'bg-blue-100 border-blue-200 text-slate-800 rounded-tr-none w-fit max-w-full'
                             : msg.isNotice 
                               ? 'bg-rose-50 border-rose-100 text-slate-900 rounded-tl-none ring-1 ring-rose-200/20'
                               : 'bg-white border-slate-150 text-slate-800 rounded-tl-none'

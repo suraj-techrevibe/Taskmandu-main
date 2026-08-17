@@ -3,6 +3,7 @@ import { ChatGroup, ChatMessage, type ChatGroup as GroupDoc, type ChatMessage as
 import { ApiError } from '../../utils/ApiError';
 import { parsePagination, type PaginatedResult } from '../../types/pagination';
 import type { Lean } from '../../types/lean';
+import { broadcastNewMessage } from '../../services/realtime';
 
 export interface ListGroupsOptions {
   page: number;
@@ -152,7 +153,7 @@ export async function sendMessage(
     throw ApiError.notFound('Chat group not found');
   }
 
-  const isAdmin = actor.role === 'Super Admin' || actor.role === 'HR';
+  const isAdmin = actor.role === 'Super Admin' || actor.role === 'HR' || actor.role === 'Manager' || actor.role === 'Team Lead';
   if (group.isLocked && !isAdmin) {
     throw ApiError.forbidden('This group is locked. Only administrators can post messages.');
   }
@@ -166,7 +167,10 @@ export async function sendMessage(
     isNotice: data.isNotice && isAdmin,
   });
 
-  return message.toObject();
+  const savedMessage = message.toObject();
+  broadcastNewMessage(group, savedMessage);
+
+  return savedMessage;
 }
 
 export async function deleteMessage(id: string): Promise<void> {
