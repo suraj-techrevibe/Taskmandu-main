@@ -215,6 +215,61 @@ export async function sendPasswordResetEmail(options: {
   logger.info(`📧 Password reset email queued for ${to}`);
 }
 
+export async function sendTaskAssignmentEmail(options: {
+  to: string;
+  name: string;
+  taskTitle: string;
+  projectName: string;
+  taskLink: string;
+  assignedByName?: string;
+}): Promise<void> {
+  const { to, name, taskTitle, projectName, taskLink, assignedByName } = options;
+  const subject = `Task assigned to you: ${taskTitle}`;
+  const text = [
+    `Hi ${name},`,
+    '',
+    `A task has been assigned to you in the project "${projectName}".`,
+    '',
+    `Task: ${taskTitle}`,
+    ...(assignedByName ? [`Assigned by: ${assignedByName}`] : []),
+    '',
+    `Open the task here: ${taskLink}`,
+    '',
+    'You can view the full details and update its status from your Taskmandu workspace.',
+  ].join('\n');
+
+  const html = renderLayout({
+    subject,
+    headline: 'You have a new task',
+    greeting: `Hi ${name},`,
+    bodyHtml: `
+      <p style="margin:0 0 6px;">A task has been assigned to you in the project <strong>${escapeHtml(projectName)}</strong>.</p>
+      <p style="margin:0 0 10px;"><strong>${escapeHtml(taskTitle)}</strong></p>
+      ${assignedByName ? `<p style="margin:0;">Assigned by ${escapeHtml(assignedByName)}.</p>` : ''}
+    `,
+    actionLabel: 'View Task',
+    actionUrl: taskLink,
+    noteHtml:
+      'Open the task from your Taskmandu workspace to see the full details, add comments, and update its status.',
+  });
+
+  const smtp = getTransporter();
+  if (!smtp) {
+    logger.info(`📧 [DEV] Task assignment email for ${to} (${taskTitle})`);
+    logger.info(`🔗 [DEV] Task link: ${taskLink}`);
+    return;
+  }
+
+  await smtp.sendMail({
+    from: env.SMTP_FROM,
+    to,
+    subject,
+    text,
+    html,
+  });
+  logger.info(`📧 Task assignment email queued for ${to}`);
+}
+
 export async function sendOnboardingActivationEmail(options: {
   to: string;
   name: string;

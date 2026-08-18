@@ -3,9 +3,13 @@ import fs from 'fs';
 import path from 'path';
 import { Project, type Project as ProjectDoc } from './project.model';
 import { User } from '../auth/auth.model';
+import { Employee } from '../employee/employee.model';
 import { ApiError } from '../../utils/ApiError';
 import { parsePagination, type PaginatedResult } from '../../types/pagination';
 import { UPLOAD_ROOT } from '../../middlewares/upload';
+import { sendTaskAssignmentEmail } from '../../services/email.service';
+import { env } from '../../config/env';
+import logger from '../../config/logger';
 import type { Lean } from '../../types/lean';
 
 function removeUploadedFile(relativePath?: string): void {
@@ -13,6 +17,31 @@ function removeUploadedFile(relativePath?: string): void {
   const absolute = path.resolve(UPLOAD_ROOT, relativePath);
   if (absolute.startsWith(UPLOAD_ROOT)) {
     fs.unlink(absolute, () => undefined);
+  }
+}
+
+async function notifyAssignee(
+  project: { _id: unknown; name: string },
+  task: { _id: unknown; title: string },
+  assigneeId: unknown,
+  assignedByName?: string,
+): Promise<void> {
+  if (!assigneeId || typeof assigneeId !== 'string') return;
+  try {
+    const assignee = await Employee.findById(assigneeId)
+      .select('firstName lastName email')
+      .lean();
+    if (!assignee?.email) return;
+    await sendTaskAssignmentEmail({
+      to: assignee.email,
+      name: `${assignee.firstName} ${assignee.lastName}`,
+      taskTitle: task.title || 'Untitled task',
+      projectName: project.name,
+      taskLink: `${env.FRONTEND_URL}/projects/${String(project._id)}/tasks/${String(task._id)}`,
+      assignedByName,
+    });
+  } catch (err) {
+    logger.warn({ err }, 'Failed to send task assignment email');
   }
 }
 
@@ -232,14 +261,17 @@ export async function deleteVariable(id: string, varId: string): Promise<Lean<Pr
 }
 
 export async function addTask(id: string, data: Record<string, unknown>): Promise<Lean<Project>> {
+  const createdAt = new Date().toISOString();
   const project = await Project.findByIdAndUpdate(
     id,
-    { $push: { tasks: { ...data, createdAt: new Date().toISOString() } } },
+    { $push: { tasks: { ...data, createdAt } } },
     { new: true, runValidators: true },
   ).lean();
   if (!project) {
     throw ApiError.notFound('Project not found');
   }
+  const created = project.tasks[project.tasks.length - 1];
+  void notifyAssignee(project, created, data.assignedToId, data.assignedByName as string | undefined);
   return project;
 }
 
@@ -263,6 +295,14 @@ export async function updateTask(
   ).lean();
   if (!updated) {
     throw ApiError.notFound('Project or task not found');
+  }
+  const newAssigneeId = data.assignedToId as string | undefined;
+  if (
+    typeof newAssigneeId === 'string' &&
+    newAssigneeId !== '' &&
+    newAssigneeId !== target.assignedToId
+  ) {
+    void notifyAssignee(updated, target, newAssigneeId, data.assignedByName as string | undefined);
   }
   return updated;
 }
