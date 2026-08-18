@@ -15,6 +15,7 @@ import {
   requestPasswordReset,
   resetUserPassword,
   softDeleteUser,
+  updateMyAvatar,
   updateMyProfile,
   updateUser,
   type TokenPair,
@@ -121,6 +122,17 @@ export const changePassword = catchAsync(async (req: Request, res: Response) => 
 export const updateProfile = catchAsync(async (req: Request, res: Response) => {
   const user = await updateMyProfile(req.user!.id, req.body);
   res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Profile updated successfully', user));
+});
+
+export const updateAvatar = catchAsync(async (req: Request, res: Response) => {
+  if (!req.file) {
+    throw ApiError.badRequest('No image file uploaded');
+  }
+  const origin = `${req.protocol}://${req.get('host')}`;
+  const user = await updateMyAvatar(req.user!.id, `${origin}/uploads/avatars/${req.file.filename}`);
+  res
+    .status(StatusCodes.OK)
+    .json(new ApiResponse(StatusCodes.OK, 'Profile photo updated successfully', user));
 });
 
 export const getUsers = catchAsync(async (_req: Request, res: Response) => {

@@ -58,6 +58,12 @@ export async function updateMyProfile(input: UpdateProfileInput): Promise<AuthUs
   return mapUser(await apiPatch<Record<string, any>>('/auth/profile', input));
 }
 
+export async function updateMyAvatar(file: File): Promise<AuthUser> {
+  const form = new FormData();
+  form.append('avatar', file);
+  return mapUser(await apiPost<Record<string, any>>('/auth/avatar', form));
+}
+
 export async function login(email: string, password: string): Promise<LoginResponse> {
   const res = await apiPost<{ user: Record<string, any>; tokens: AuthTokens }>('/auth/login', {
     email,

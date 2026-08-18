@@ -16,6 +16,7 @@ const userSchema = new Schema(
     role: { type: String, required: true, trim: true, index: true },
     phone: { type: String, default: null, trim: true, maxlength: 30 },
     employeeId: { type: String, default: null },
+    avatar: { type: String, default: null },
     isActive: { type: Boolean, default: true },
     isDeleted: { type: Boolean, default: false, index: true },
     lastLoginAt: { type: Date, default: null },

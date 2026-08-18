@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   AtSign,
   BadgeCheck,
@@ -8,12 +8,13 @@ import {
   Phone,
   RefreshCw,
   ShieldCheck,
+  Upload,
   UserRound,
   X,
 } from 'lucide-react';
 import type { AuthUser, Employee } from '../../types';
-import { updateMyProfile } from '../../services/auth';
-import { ApiError } from '../../services/http';
+import { updateMyAvatar, updateMyProfile } from '../../services/auth';
+import { API_BASE_URL, ApiError } from '../../services/http';
 import { toast } from '../../services/toast';
 
 interface ProfileModuleProps {
@@ -46,6 +47,8 @@ const ROLE_BADGE_STYLES: Record<string, string> = {
   Employee: 'bg-teal-50 text-teal-700 border-teal-200',
 };
 
+const ORIGIN_BASE = API_BASE_URL.replace(/\/api\/v1\/?$/, '');
+
 export default function ProfileModule({ user, employees, onUserUpdated }: ProfileModuleProps) {
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -53,6 +56,15 @@ export default function ProfileModule({ user, employees, onUserUpdated }: Profil
   const [email, setEmail] = useState(user.email);
   const [phone, setPhone] = useState(user.phone ?? '');
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [avatarPreview, setAvatarPreview] = useState<string | null>(user.avatar ?? null);
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const avatarSrc = avatarPreview
+    ? avatarPreview.startsWith('http')
+      ? avatarPreview
+      : `${ORIGIN_BASE}${avatarPreview.startsWith('/') ? avatarPreview : `/${avatarPreview}`}`
+    : null;
 
 const linkedEmployee =
   (user.employeeId
@@ -75,6 +87,23 @@ const linkedEmployee =
     setPhone(user.phone ?? '');
     setFieldErrors({});
     setEditing(true);
+  };
+
+  const handleAvatarChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingAvatar(true);
+    try {
+      const updated = await updateMyAvatar(file);
+      onUserUpdated(updated);
+      setAvatarPreview(updated.avatar ?? null);
+      toast.success('Profile photo updated successfully');
+    } catch {
+      // Errors are surfaced by the http layer's toast.
+    } finally {
+      setUploadingAvatar(false);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    }
   };
 
   const handleSave = async (e: React.FormEvent) => {
@@ -132,9 +161,17 @@ const linkedEmployee =
       {/* Profile Header Card */}
       <div className="bg-white border border-slate-100 rounded-2xl p-6 shadow-xs">
         <div className="flex flex-col md:flex-row md:items-center gap-5">
-          <div className="h-16 w-16 shrink-0 rounded-2xl bg-teal-800 text-white font-black flex items-center justify-center text-xl shadow-lg shadow-teal-900/20">
-            {initials}
-          </div>
+          {avatarSrc ? (
+            <img
+              src={avatarSrc}
+              alt={user.name}
+              className="h-16 w-16 shrink-0 rounded-2xl object-cover shadow-lg shadow-teal-900/20 ring-2 ring-teal-100"
+            />
+          ) : (
+            <div className="h-16 w-16 shrink-0 rounded-2xl bg-teal-800 text-white font-black flex items-center justify-center text-xl shadow-lg shadow-teal-900/20">
+              {initials}
+            </div>
+          )}
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
               <h2 className="text-lg font-black text-slate-900 tracking-tight truncate">{user.name}</h2>
@@ -192,6 +229,50 @@ const linkedEmployee =
           </div>
 
           <div className="space-y-4">
+            <div className="flex items-center gap-4">
+              <div className="shrink-0">
+                {avatarSrc ? (
+                  <img
+                    src={avatarSrc}
+                    alt={user.name}
+                    className="h-16 w-16 rounded-2xl object-cover shadow-lg shadow-teal-900/20 ring-2 ring-teal-100"
+                  />
+                ) : (
+                  <div className="h-16 w-16 rounded-2xl bg-teal-800 text-white font-black flex items-center justify-center text-xl shadow-lg shadow-teal-900/20">
+                    {initials}
+                  </div>
+                )}
+              </div>
+              <div className="space-y-1.5 min-w-0">
+                <label className="block text-[10px] font-black text-slate-400 uppercase tracking-wider">
+                  Profile Photo
+                </label>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp,image/gif"
+                  onChange={handleAvatarChange}
+                  className="hidden"
+                />
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={uploadingAvatar}
+                  className="inline-flex items-center gap-2 px-3.5 py-2 bg-teal-50 hover:bg-teal-100 text-teal-800 rounded-xl text-[11px] font-black transition cursor-pointer disabled:opacity-50"
+                >
+                  {uploadingAvatar ? (
+                    <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Upload className="w-3.5 h-3.5" />
+                  )}
+                  {uploadingAvatar ? 'Uploading…' : 'Upload Photo'}
+                </button>
+                <p className="text-[10px] font-semibold text-slate-400">
+                  JPEG, PNG, WEBP or GIF up to 5 MB. Saves immediately.
+                </p>
+              </div>
+            </div>
+
             <div className="space-y-1.5">
               <label className="block text-[10px] font-black text-slate-400 uppercase tracking-wider">Full Name</label>
               <div className="relative">

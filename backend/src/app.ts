@@ -15,7 +15,11 @@ export function createApp(): Express {
   const app = express();
 
   // ---------- Global middlewares ----------
-  app.use(helmet());
+  app.use(
+    helmet({
+      crossOriginResourcePolicy: { policy: 'cross-origin' },
+    }),
+  );
   app.use(
     cors({
       origin: env.CORS_ORIGIN.split(',').map((origin) => origin.trim()),

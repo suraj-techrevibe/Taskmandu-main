@@ -7,6 +7,7 @@ export interface AuthUser {
   role: Role;
   phone?: string | null;
   employeeId: string | null;
+  avatar?: string | null;
   isActive: boolean;
   lastLoginAt?: string | null;
   createdAt?: string;
@@ -26,6 +27,7 @@ export interface ManagedUser {
   role: Role;
   phone?: string | null;
   employeeId: string | null;
+  avatar?: string | null;
   isActive: boolean;
   lastLoginAt?: string | null;
   createdAt?: string;

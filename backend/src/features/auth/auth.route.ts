@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { authenticate } from '../../middlewares/authenticate';
 import { requirePermission } from '../../middlewares/requirePermission';
 import { authRateLimiter } from '../../middlewares/rate-limiter';
+import { avatarUpload } from '../../middlewares/upload';
 import { validate } from '../../middlewares/validate';
 import * as authController from './auth.controller';
 import * as authValidation from './auth.validation';
@@ -31,6 +32,12 @@ router.patch(
   authenticate,
   validate(authValidation.updateProfileSchema),
   authController.updateProfile,
+);
+router.post(
+  '/avatar',
+  authenticate,
+  avatarUpload.single('avatar'),
+  authController.updateAvatar,
 );
 router.post(
   '/change-password',

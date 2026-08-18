@@ -1,10 +1,13 @@
 import { createHash, randomBytes } from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
 import jwt, { type SignOptions } from 'jsonwebtoken';
 import type { HydratedDocument } from 'mongoose';
 import { env } from '../../config/env';
 import logger from '../../config/logger';
 import { isEmailEnabled, sendPasswordResetEmail } from '../../services/email.service';
 import { ApiError } from '../../utils/ApiError';
+import { avatarUploadDir } from '../../middlewares/upload';
 import { Role } from '../role/role.model';
 import { User, type User as UserDoc } from './auth.model';
 
@@ -245,6 +248,33 @@ export async function updateMyProfile(
   }
 
   await user.save({ validateModifiedOnly: true });
+  return attachPermissions(user);
+}
+
+export async function updateMyAvatar(
+  userId: string,
+  avatarPath: string,
+): Promise<AuthUserJson> {
+  const user = await User.findById(userId);
+  if (!user) {
+    throw ApiError.notFound('User not found');
+  }
+
+  const previous = user.avatar;
+  user.avatar = avatarPath;
+  await user.save({ validateModifiedOnly: true });
+
+  if (previous) {
+    const filename = path.basename(previous);
+    const dir = avatarUploadDir();
+    const absolute = path.join(dir, filename);
+    if (absolute.startsWith(dir)) {
+      fs.rm(absolute, { force: true }, () => {
+        /* best-effort cleanup */
+      });
+    }
+  }
+
   return attachPermissions(user);
 }
 
