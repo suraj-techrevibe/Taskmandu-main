@@ -40,37 +40,37 @@ const NAV_GROUPS: {
   section: string;
   items: { id: string; label: string; icon: React.ReactNode; permissions: string[] }[];
 }[] = [
-  {
-    section: 'Main Menu',
-    items: [
-      { id: 'profile', label: 'My Profile', icon: <UserRound className="w-4 h-4" />, permissions: [] },
-      { id: 'dashboard', label: 'Dashboard', icon: <BarChart3 className="w-4 h-4" />, permissions: ['dashboard:view'] },
-      { id: 'projects', label: 'Projects', icon: <Layers className="w-4 h-4" />, permissions: ['tasks:view'] },
-      { id: 'notes', label: 'Notes', icon: <Bookmark className="w-4 h-4" />, permissions: ['notes:view'] },
-      { id: 'chat', label: 'Group Chat', icon: <MessageSquare className="w-4 h-4" />, permissions: ['chat:manage'] },
-    ],
-  },
-  {
-    section: 'Workforce Modules',
-    items: [
-      { id: 'roster', label: 'Employee Roster', icon: <Calendar className="w-4 h-4" />, permissions: ['rosters:view'] },
-      { id: 'attendance', label: 'Attendance Check-In', icon: <Clock className="w-4 h-4" />, permissions: ['attendance:view'] },
-      { id: 'departments', label: 'Departments', icon: <Building2 className="w-4 h-4" />, permissions: ['departments:view'] },
-      { id: 'leave', label: 'Leave Management', icon: <Umbrella className="w-4 h-4" />, permissions: ['leaves:view'] },
-      { id: 'onboarding', label: 'Employee Onboarding', icon: <Users className="w-4 h-4" />, permissions: ['onboarding:manage'] },
-      { id: 'offboarding', label: 'Exit / Offboarding', icon: <LogOut className="w-4 h-4" />, permissions: ['offboarding:view'] },
-      { id: 'recruitment', label: 'Recruitment & Job Apps', icon: <Briefcase className="w-4 h-4" />, permissions: ['recruitment:view'] },
-    ],
-  },
-  {
-    section: 'Access Control',
-    items: [
-      { id: 'team', label: 'User Management', icon: <UserCog className="w-4 h-4" />, permissions: ['users:view'] },
-      { id: 'roles', label: 'Roles & Permissions', icon: <ShieldCheck className="w-4 h-4" />, permissions: ['roles:view'] },
-      { id: 'permissions', label: 'Permission Catalog', icon: <Shield className="w-4 h-4" />, permissions: ['roles:view'] },
-    ],
-  },
-];
+    {
+      section: 'Main Menu',
+      items: [
+        { id: 'profile', label: 'My Profile', icon: <UserRound className="w-4 h-4" />, permissions: [] },
+        { id: 'dashboard', label: 'Dashboard', icon: <BarChart3 className="w-4 h-4" />, permissions: ['dashboard:view'] },
+        { id: 'projects', label: 'Projects', icon: <Layers className="w-4 h-4" />, permissions: ['tasks:view'] },
+        { id: 'notes', label: 'Notes', icon: <Bookmark className="w-4 h-4" />, permissions: ['notes:view'] },
+        { id: 'chat', label: 'Group Chat', icon: <MessageSquare className="w-4 h-4" />, permissions: ['chat:manage'] },
+      ],
+    },
+    {
+      section: 'Workforce Modules',
+      items: [
+        { id: 'roster', label: 'Employee Roster', icon: <Calendar className="w-4 h-4" />, permissions: ['rosters:view'] },
+        { id: 'attendance', label: 'Attendance Check-In', icon: <Clock className="w-4 h-4" />, permissions: ['attendance:view'] },
+        { id: 'departments', label: 'Departments', icon: <Building2 className="w-4 h-4" />, permissions: ['departments:view'] },
+        { id: 'leave', label: 'Leave Management', icon: <Umbrella className="w-4 h-4" />, permissions: ['leaves:view'] },
+        { id: 'onboarding', label: 'Employee Onboarding', icon: <Users className="w-4 h-4" />, permissions: ['onboarding:manage'] },
+        { id: 'offboarding', label: 'Exit / Offboarding', icon: <LogOut className="w-4 h-4" />, permissions: ['offboarding:view'] },
+        { id: 'recruitment', label: 'Recruitment & Job Apps', icon: <Briefcase className="w-4 h-4" />, permissions: ['recruitment:view'] },
+      ],
+    },
+    {
+      section: 'Access Control',
+      items: [
+        { id: 'team', label: 'User Management', icon: <UserCog className="w-4 h-4" />, permissions: ['users:view'] },
+        { id: 'roles', label: 'Roles & Permissions', icon: <ShieldCheck className="w-4 h-4" />, permissions: ['roles:view'] },
+        { id: 'permissions', label: 'Permission Catalog', icon: <Shield className="w-4 h-4" />, permissions: ['roles:view'] },
+      ],
+    },
+  ];
 
 export default function Sidebar({
   expanded,
@@ -124,9 +124,8 @@ export default function Sidebar({
       {/* Docked Sidebar - Bright, Clean White/Light Styling */}
       <div
         id="docked-navigation-sidebar"
-        className={`shrink-0 bg-white text-slate-850 border-r border-slate-100/90 transition-all duration-300 ease-in-out flex flex-col overflow-hidden fixed inset-y-0 left-0 z-40 w-1/2 max-w-[280px] lg:w-auto lg:inset-y-auto lg:sticky lg:top-0 lg:max-h-screen lg:max-w-none ${
-          expanded ? 'translate-x-0 lg:translate-x-0 lg:w-64' : '-translate-x-full lg:translate-x-0 lg:w-20'
-        }`}
+        className={`shrink-0 bg-white text-slate-850 border-r border-slate-100/90 transition-all duration-300 ease-in-out flex flex-col overflow-hidden fixed inset-y-0 left-0 z-40 w-1/2 max-w-[280px] lg:w-auto lg:inset-y-auto lg:sticky lg:top-0 lg:max-h-screen lg:max-w-none ${expanded ? 'translate-x-0 lg:translate-x-0 lg:w-64' : '-translate-x-full lg:translate-x-0 lg:w-20'
+          }`}
       >
         {/* Sidebar Header & Toggle */}
         <div className="px-4 py-3.5 border-b border-slate-100 flex items-center justify-between">
@@ -138,7 +137,7 @@ export default function Sidebar({
             />
             {expanded && (
               <div className="animate-fadeIn truncate">
-                <p className="font-black text-sm tracking-tight text-slate-900 uppercase">Techmandu</p>
+                <p className="font-black text-sm tracking-tight text-slate-900 uppercase">Taskmandu</p>
                 <p className="text-[9px] text-slate-400 font-bold uppercase tracking-widest">Workspace</p>
               </div>
             )}
@@ -237,13 +236,11 @@ export default function Sidebar({
                     <button
                       key={tab.id}
                       onClick={() => onNavigate(tab.id)}
-                      className={`w-full flex items-center transition-all duration-150 py-2 rounded-lg text-xs font-bold cursor-pointer ${
-                        expanded ? 'px-3 gap-2.5 text-left' : 'justify-center px-1'
-                      } ${
-                        isActive
+                      className={`w-full flex items-center transition-all duration-150 py-2 rounded-lg text-xs font-bold cursor-pointer ${expanded ? 'px-3 gap-2.5 text-left' : 'justify-center px-1'
+                        } ${isActive
                           ? 'bg-teal-800 text-white shadow-md shadow-teal-900/10'
                           : 'text-slate-500 hover:bg-slate-50 hover:text-slate-900'
-                      }`}
+                        }`}
                       title={!expanded ? tab.label : undefined}
                     >
                       <span className={`${isActive ? 'text-white' : 'text-slate-450 shrink-0'}`}>

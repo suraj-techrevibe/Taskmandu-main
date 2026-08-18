@@ -49,7 +49,7 @@ export default function ResetPasswordModule({ token, onProceedToLogin }: ResetPa
               <Shield className="w-6 h-6 text-white" />
             </div>
             <div>
-              <h1 className="text-xl font-black text-slate-900 tracking-tight uppercase">Techmandu</h1>
+              <h1 className="text-xl font-black text-slate-900 tracking-tight uppercase">Taskmandu</h1>
               <p className="text-xs text-teal-600 font-extrabold uppercase tracking-widest mt-0.5">Workforce Hub</p>
             </div>
           </div>

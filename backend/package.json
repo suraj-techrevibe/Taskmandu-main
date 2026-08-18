@@ -1,7 +1,7 @@
 {
   "name": "taskmandu-backend",
   "version": "1.0.0",
-  "description": "Enterprise workforce management API (Techmandu) - Node.js, Express, MongoDB, TypeScript",
+  "description": "Enterprise workforce management API (Taskmandu) - Node.js, Express, MongoDB, TypeScript",
   "private": true,
   "main": "dist/server.js",
   "scripts": {

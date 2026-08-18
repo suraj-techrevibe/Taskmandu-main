@@ -200,7 +200,7 @@ export default function App() {
           <Shield className="w-7 h-7 text-white" />
         </div>
         <div className="text-center space-y-1">
-          <p className="text-sm font-black text-slate-900 uppercase tracking-tight">Techmandu</p>
+          <p className="text-sm font-black text-slate-900 uppercase tracking-tight">Taskmandu</p>
           <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest">
             Restoring your session…
           </p>

@@ -142,7 +142,7 @@ export default function AuthModule({ onLoginSuccess }: AuthModuleProps) {
           className="h-14 w-14 rounded-2xl object-cover shadow-md shadow-teal-600/15"
         />
         <div>
-          <h1 className="text-xl font-black text-slate-900 tracking-tight uppercase">Techmandu</h1>
+          <h1 className="text-xl font-black text-slate-900 tracking-tight uppercase">Taskmandu</h1>
           <p className="text-xs text-teal-600 font-extrabold uppercase tracking-widest mt-0.5">Workforce Hub</p>
         </div>
       </div>
@@ -157,7 +157,7 @@ export default function AuthModule({ onLoginSuccess }: AuthModuleProps) {
         ) : screen === 'register' ? (
           <>
             <h2 className="text-lg font-black text-slate-900">Create Corporate Account</h2>
-            <p className="text-xs text-slate-500 font-medium">Sign up to request access to the Techmandu Workforce network</p>
+            <p className="text-xs text-slate-500 font-medium">Sign up to request access to the Taskmandu Workforce network</p>
           </>
         ) : (
           <>
@@ -169,11 +169,10 @@ export default function AuthModule({ onLoginSuccess }: AuthModuleProps) {
 
       {/* Alert Message Box */}
       {message && (
-        <div className={`p-4 rounded-xl border text-xs font-semibold leading-relaxed ${
-          message.type === 'success'
+        <div className={`p-4 rounded-xl border text-xs font-semibold leading-relaxed ${message.type === 'success'
             ? 'bg-teal-50 border-teal-200 text-teal-800'
             : 'bg-rose-50 border-rose-200 text-rose-800'
-        }`}>
+          }`}>
           {message.text}
         </div>
       )}
@@ -464,7 +463,7 @@ export default function AuthModule({ onLoginSuccess }: AuthModuleProps) {
 
       {/* Footer info */}
       <div className="text-center text-[10px] text-slate-400 font-semibold pt-4">
-        © 2026 Techmandu Technologies. Built for Enterprise Scale Operations.
+        © 2026 Taskmandu Technologies. Built for Enterprise Scale Operations.
       </div>
     </div>
   );
