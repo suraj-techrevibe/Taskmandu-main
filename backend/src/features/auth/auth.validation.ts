@@ -114,11 +114,24 @@ export const getUsersSchema = {
 export const updateUserSchema = {
   body: z
     .object({
+      name: z
+        .string()
+        .trim()
+        .min(2, 'Name must be at least 2 characters')
+        .max(100, 'Name cannot exceed 100 characters')
+        .optional(),
+      email: z.string().trim().email('A valid email is required').optional(),
+      phone: z
+        .string()
+        .trim()
+        .max(30, 'Phone cannot exceed 30 characters')
+        .nullable()
+        .optional(),
       role: z.string().trim().min(1).optional(),
       isActive: z.boolean().optional(),
     })
-    .refine((data) => data.role !== undefined || data.isActive !== undefined, {
-      message: 'Provide at least one field to update (role or isActive)',
+    .refine((data) => Object.values(data).some((value) => value !== undefined), {
+      message: 'Provide at least one field to update (name, email, phone, role or isActive)',
     }),
   params: z.object({ id: z.string().min(1) }),
   query: z.object({}),

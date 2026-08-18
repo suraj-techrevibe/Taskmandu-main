@@ -1,4 +1,4 @@
-import { apiGet, unwrapItems } from './http';
+import { apiGet, apiPatch, unwrapItems } from './http';
 import type { Employee } from '../types';
 
 export interface EmployeeDoc extends Omit<Employee, 'id'> {
@@ -12,5 +12,10 @@ export async function listEmployees(limit = 100): Promise<Employee[]> {
 
 export async function getEmployee(id: string): Promise<Employee> {
   const res = await apiGet<EmployeeDoc>(`/employees/${id}`);
+  return { ...res, id: res._id };
+}
+
+export async function updateEmployee(id: string, patch: Partial<Employee>): Promise<Employee> {
+  const res = await apiPatch<EmployeeDoc>(`/employees/${id}`, patch);
   return { ...res, id: res._id };
 }

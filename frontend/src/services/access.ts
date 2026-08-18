@@ -35,7 +35,16 @@ export const listUsers = async (): Promise<ManagedUser[]> => {
   return res.users;
 };
 
-export const updateUser = async (userId: string, patch: { role?: Role; isActive?: boolean }): Promise<ManagedUser> => {
+export const updateUser = async (
+  userId: string,
+  patch: {
+    name?: string;
+    email?: string;
+    phone?: string | null;
+    role?: Role;
+    isActive?: boolean;
+  },
+): Promise<ManagedUser> => {
   const res = await apiPatch<{ user: ManagedUser }>(`/auth/users/${userId}`, patch);
   return res.user;
 };

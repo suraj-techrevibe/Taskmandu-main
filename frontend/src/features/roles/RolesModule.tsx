@@ -1,5 +1,18 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Loader2, Pencil, Plus, Shield, Trash2 } from 'lucide-react';
+import {
+  BadgeCheck,
+  Eye,
+  FileOutput,
+  KeyRound,
+  Loader2,
+  MailPlus,
+  Pencil,
+  Plus,
+  Settings2,
+  Shield,
+  Trash2,
+  UserCheck,
+} from 'lucide-react';
 import { createRole, deleteRole, getPermissionCatalog, listRoles, updateRole } from '../../services/access';
 import type { PermissionDef, RoleDef } from '../../types';
 import { toast } from '../../services/toast';
@@ -17,13 +30,56 @@ interface RoleForm {
   permissions: string[];
 }
 
-const PERMISSION_COLORS = [
-  'bg-teal-50 text-teal-700 border-teal-200',
-  'bg-indigo-50 text-indigo-700 border-indigo-200',
-  'bg-amber-50 text-amber-700 border-amber-200',
-  'bg-rose-50 text-rose-700 border-rose-200',
-  'bg-emerald-50 text-emerald-700 border-emerald-200',
-];
+const PERMISSION_ACTION_STYLES: Record<string, string> = {
+  view: 'bg-sky-50 text-sky-700 border-sky-200',
+  read: 'bg-sky-50 text-sky-700 border-sky-200',
+  create: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+  add: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+  update: 'bg-amber-50 text-amber-700 border-amber-200',
+  edit: 'bg-amber-50 text-amber-700 border-amber-200',
+  delete: 'bg-rose-50 text-rose-700 border-rose-200',
+  remove: 'bg-rose-50 text-rose-700 border-rose-200',
+  invite: 'bg-violet-50 text-violet-700 border-violet-200',
+  approve: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+  assign: 'bg-cyan-50 text-cyan-700 border-cyan-200',
+  generate: 'bg-fuchsia-50 text-fuchsia-700 border-fuchsia-200',
+  manage: 'bg-teal-50 text-teal-700 border-teal-200',
+};
+
+function permissionStyle(permissionId: string): string {
+  const action = permissionId.split(':')[1]?.toLowerCase() ?? '';
+  return PERMISSION_ACTION_STYLES[action] ?? 'bg-slate-100 text-slate-600 border-slate-200';
+}
+
+function permissionIcon(permissionId: string) {
+  const action = permissionId.split(':')[1]?.toLowerCase() ?? '';
+  switch (action) {
+    case 'view':
+    case 'read':
+      return Eye;
+    case 'create':
+    case 'add':
+      return Plus;
+    case 'update':
+    case 'edit':
+      return Pencil;
+    case 'delete':
+    case 'remove':
+      return Trash2;
+    case 'invite':
+      return MailPlus;
+    case 'approve':
+      return BadgeCheck;
+    case 'assign':
+      return UserCheck;
+    case 'generate':
+      return FileOutput;
+    case 'manage':
+      return Settings2;
+    default:
+      return KeyRound;
+  }
+}
 
 export default function RolesModule({ canCreate, canUpdate, canDelete }: RolesModuleProps) {
   const [roles, setRoles] = useState<RoleDef[]>([]);
@@ -144,9 +200,13 @@ export default function RolesModule({ canCreate, canUpdate, canDelete }: RolesMo
                 {permissions.map((permission) => (
                   <span
                     key={permission.id}
-                    className="px-2 py-1 rounded-lg border bg-white text-[10px] font-bold text-slate-600"
+                    className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-lg border text-[10px] font-bold ${permissionStyle(permission.id)}`}
                     title={permission.id}
                   >
+                    {(() => {
+                      const Icon = permissionIcon(permission.id);
+                      return <Icon className="w-3 h-3" />;
+                    })()}
                     {permission.label}
                   </span>
                 ))}
@@ -206,9 +266,13 @@ export default function RolesModule({ canCreate, canUpdate, canDelete }: RolesMo
                 return (
                   <span
                     key={permission}
-                    className={`px-2 py-1 rounded-lg border text-[9px] font-black ${PERMISSION_COLORS[(role.permissions.indexOf(permission) + role.permissions.length) % PERMISSION_COLORS.length]}`}
+                    className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-lg border text-[9px] font-black ${permissionStyle(permission)}`}
                     title={permission}
                   >
+                    {(() => {
+                      const Icon = permissionIcon(permission);
+                      return <Icon className="w-3 h-3" />;
+                    })()}
                     {def ? def.label : permission}
                   </span>
                 );
@@ -289,12 +353,18 @@ export default function RolesModule({ canCreate, canUpdate, canDelete }: RolesMo
                                 key={permission.id}
                                 type="button"
                                 onClick={() => togglePermission(permission.id)}
-                                className={`px-2.5 py-1.5 rounded-lg border text-[10px] font-black transition cursor-pointer ${
+                                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-[10px] font-black transition cursor-pointer ${
                                   checked
                                     ? 'bg-teal-700 border-teal-700 text-white'
                                     : 'bg-white border-slate-200 text-slate-500 hover:border-teal-300 hover:text-teal-700'
                                 }`}
                               >
+                                {(() => {
+                                  const Icon = permissionIcon(permission.id);
+                                  return (
+                                    <Icon className={`w-3 h-3 ${checked ? 'text-white' : permissionStyle(permission.id).split(' ')[1]}`} />
+                                  );
+                                })()}
                                 {permission.label}
                               </button>
                             );

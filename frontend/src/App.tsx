@@ -517,6 +517,8 @@ export default function App() {
                       canInvite={effectivePermissions.includes('users:invite')}
                       canUpdateUser={effectivePermissions.includes('users:update')}
                       canDeleteUser={effectivePermissions.includes('users:delete')}
+                      canViewEmployee={effectivePermissions.includes('employees:view')}
+                      canUpdateEmployee={effectivePermissions.includes('employees:update')}
                       currentUserId={currentUserNonNull.id}
                     />
                   </PermissionGate>

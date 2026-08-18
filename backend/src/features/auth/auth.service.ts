@@ -352,7 +352,7 @@ export async function softDeleteUser(userId: string, actorId: string): Promise<v
 
 export async function updateUser(
   userId: string,
-  data: { role?: string; isActive?: boolean },
+  data: { name?: string; email?: string; phone?: string | null; role?: string; isActive?: boolean },
 ): Promise<AuthUserJson> {
   const user = await User.findById(userId);
   if (!user) {
@@ -362,6 +362,22 @@ export async function updateUser(
     throw ApiError.notFound('User not found');
   }
 
+  if (data.name !== undefined) {
+    user.name = data.name.trim();
+  }
+  if (data.phone !== undefined) {
+    user.phone = data.phone ? data.phone.trim() : null;
+  }
+  if (data.email !== undefined) {
+    const normalized = data.email.trim().toLowerCase();
+    if (normalized !== user.email) {
+      const existing = await User.findOne({ email: normalized, isDeleted: { $ne: true } });
+      if (existing && existing._id.toString() !== userId) {
+        throw ApiError.conflict('Email is already in use by another account');
+      }
+      user.email = normalized;
+    }
+  }
   if (data.role !== undefined) {
     const role = await Role.findOne({ name: data.role });
     if (!role) {
