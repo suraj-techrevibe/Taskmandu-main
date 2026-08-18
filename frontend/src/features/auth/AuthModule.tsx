@@ -462,37 +462,6 @@ export default function AuthModule({ onLoginSuccess }: AuthModuleProps) {
         </form>
       )}
 
-      {/* Links for navigating between screen states */}
-      <div className="text-center pt-2 space-y-2">
-        {screen === 'login' ? (
-          <p className="text-xs font-bold text-slate-500">
-            New to Techmandu?{' '}
-            <button
-              onClick={() => {
-                setScreen('register');
-                setMessage(null);
-              }}
-              className="text-teal-600 hover:text-teal-700 font-extrabold transition cursor-pointer"
-            >
-              Create an account
-            </button>
-          </p>
-        ) : (
-          <button
-            onClick={() => {
-              setScreen('login');
-              setMessage(null);
-              setResetToken(null);
-              setTokenInput('');
-              setNewPassword('');
-            }}
-            className="text-xs font-bold text-slate-500 hover:text-slate-800 font-semibold transition cursor-pointer"
-          >
-            ← Back to Login Screen
-          </button>
-        )}
-      </div>
-
       {/* Footer info */}
       <div className="text-center text-[10px] text-slate-400 font-semibold pt-4">
         © 2026 Techmandu Technologies. Built for Enterprise Scale Operations.
