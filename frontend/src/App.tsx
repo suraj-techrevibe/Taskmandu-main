@@ -17,7 +17,9 @@ import DepartmentModule from './features/departments/DepartmentModule';
 import OnboardingModule from './features/onboarding/OnboardingModule';
 import OnboardingDecisionModule from './features/onboarding/OnboardingDecisionModule';
 import OffboardingModule from './features/offboarding/OffboardingModule';
-import ProjectsModule from './features/project/ProjectsModule';
+import ProjectListPage from './features/project/ProjectListPage';
+import ProjectBoardPage from './features/project/ProjectBoardPage';
+import TaskDetailPage from './features/project/TaskDetailPage';
 import DashboardModule from './features/dashboard/DashboardModule';
 import RecruitmentModule from './features/recruitment/RecruitmentModule';
 import ReportsModule from './features/report/ReportsModule';
@@ -224,7 +226,9 @@ export default function App() {
   const effectivePermissions: string[] = currentUserNonNull.permissions ?? [];
 
   // Current route (tab) derived from the URL path
-  const activeTab = APP_ROUTES.find((r) => r.path === location.pathname)?.id ?? 'dashboard';
+  const activeTab = APP_ROUTES.find(
+    (r) => location.pathname === r.path || location.pathname.startsWith(`${r.path}/`),
+  )?.id ?? 'dashboard';
   const activeTabLabel = routeByTab[activeTab]?.label ?? 'Dashboard';
 
   return (
@@ -390,10 +394,40 @@ export default function App() {
                 path="/projects"
                 element={
                   <PermissionGate permissions={['tasks:view']} effectivePermissions={effectivePermissions}>
-                    <ProjectsModule
+                    <ProjectListPage
                       employees={workspace.employees}
                       currentRole={currentRole}
-                      currentUserId={currentRole === 'Employee' ? 'emp-101' : 'admin'}
+                      currentUserId={currentUserNonNull.id}
+                      currentUserName={currentUserNonNull.name}
+                      onAddNotification={workspace.addNotification}
+                    />
+                  </PermissionGate>
+                }
+              />
+
+              <Route
+                path="/projects/:projectId"
+                element={
+                  <PermissionGate permissions={['tasks:view']} effectivePermissions={effectivePermissions}>
+                    <ProjectBoardPage
+                      employees={workspace.employees}
+                      currentRole={currentRole}
+                      currentUserId={currentUserNonNull.id}
+                      currentUserName={currentUserNonNull.name}
+                      onAddNotification={workspace.addNotification}
+                    />
+                  </PermissionGate>
+                }
+              />
+
+              <Route
+                path="/projects/:projectId/tasks/:taskId"
+                element={
+                  <PermissionGate permissions={['tasks:view']} effectivePermissions={effectivePermissions}>
+                    <TaskDetailPage
+                      employees={workspace.employees}
+                      currentRole={currentRole}
+                      currentUserId={currentUserNonNull.id}
                       currentUserName={currentUserNonNull.name}
                       onAddNotification={workspace.addNotification}
                     />

@@ -152,6 +152,11 @@ export async function listProjectPage(
   return { items: res.items.map(mapProject), pagination: res.pagination };
 }
 
+export async function getProject(id: string): Promise<ProjectDoc> {
+  const data = await apiGet<Record<string, any>>(`/projects/${id}`);
+  return mapProject(data);
+}
+
 export async function createProject(input: CreateProjectInput): Promise<ProjectDoc> {
   const data = await apiPost<Record<string, any>>('/projects', input);
   return mapProject(data);
