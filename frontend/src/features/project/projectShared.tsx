@@ -164,6 +164,26 @@ export function isOverdue(date?: string): boolean {
   return d.getTime() < today.getTime();
 }
 
+export function formatTimestamp(value?: string | null): string {
+  if (!value) return '—';
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return '—';
+  return d.toLocaleString(undefined, {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+export function formatDateOnly(value?: string | null): string {
+  if (!value) return '—';
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return '—';
+  return d.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+}
+
 export function taskProgress(task: Task): { done: number; total: number; pct: number } {
   const total = (task.subTasks ?? []).length;
   const done = (task.subTasks ?? []).filter((s) => s.status === 'Completed').length;

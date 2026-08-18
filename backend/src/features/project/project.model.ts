@@ -82,7 +82,7 @@ const projectTaskSchema = new Schema(
     comments: { type: [commentSchema], default: [] },
     subTasks: { type: [subTaskSchema], default: [] },
   },
-  { _id: true },
+  { _id: true, timestamps: { createdAt: true, updatedAt: false } },
 );
 
 const projectMemberSchema = new Schema(

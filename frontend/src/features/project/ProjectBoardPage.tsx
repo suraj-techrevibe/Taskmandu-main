@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   Calendar,
   CheckCircle2,
+  Clock,
   FolderKanban,
   ListTodo,
   MessageSquare,
@@ -25,6 +26,7 @@ import {
   findEmployee,
   employeeName,
   formatDue,
+  formatTimestamp,
   isOverdue,
   taskProgress,
 } from './projectShared';
@@ -624,6 +626,13 @@ function TaskCard({
           )}
         </div>
         <div className="flex items-center gap-1.5 text-slate-400">
+          <span
+            className="inline-flex items-center gap-0.5 text-[9px] font-bold"
+            title={`Created ${formatTimestamp(task.createdAt)}`}
+          >
+            <Clock className="w-3 h-3" />
+            {formatTimestamp(task.createdAt)}
+          </span>
           <span className="inline-flex items-center gap-0.5 text-[9px] font-bold">
             <MessageSquare className="w-3 h-3" />
             {task.comments?.length ?? 0}

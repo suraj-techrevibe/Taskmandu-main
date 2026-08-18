@@ -35,6 +35,7 @@ import { Employee, Role, Task, SubTask, ProjectMember } from '../../types';
 import RichTextEditor from '../../components/RichTextEditor';
 import * as projectApi from '../../services/project';
 import type { ProjectDoc, ProjectMemberDoc } from '../../services/project';
+import { formatTimestamp } from './projectShared';
 import { API_BASE_URL } from '../../services/http';
 
 const UPLOADS_BASE_URL = API_BASE_URL.replace(/\/api\/v1\/?$/, '') + '/uploads';
@@ -1573,7 +1574,7 @@ export default function ProjectsModule({
                                     <div key={com.id} className="text-[10px] border-b border-slate-100 pb-1.5 last:border-0">
                                       <div className="flex items-center justify-between text-[8px] font-black uppercase text-slate-400 mb-0.5">
                                         <span>{com.authorName} ({com.authorRole})</span>
-                                        <span>{new Date(com.createdAt).toLocaleDateString()}</span>
+                                        <span>{formatTimestamp(com.createdAt)}</span>
                                       </div>
                                       <p className="font-semibold text-slate-700 leading-normal">{com.text}</p>
                                     </div>

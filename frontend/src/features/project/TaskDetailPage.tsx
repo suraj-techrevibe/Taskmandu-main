@@ -4,6 +4,8 @@ import {
   ArrowLeft,
   Calendar,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Clock,
   FolderKanban,
   ListTodo,
@@ -29,6 +31,7 @@ import {
   findEmployee,
   employeeName,
   formatDue,
+  formatTimestamp,
   isOverdue,
 } from './projectShared';
 
@@ -63,6 +66,9 @@ export default function TaskDetailPage({
   const [commentText, setCommentText] = useState('');
   const [editingDesc, setEditingDesc] = useState(false);
   const [descDraft, setDescDraft] = useState('');
+
+  const [subtasksCollapsed, setSubtasksCollapsed] = useState(false);
+  const [commentsCollapsed, setCommentsCollapsed] = useState(false);
 
   const load = useCallback(() => {
     if (!projectId) return;
@@ -190,6 +196,10 @@ export default function TaskDetailPage({
               <p className="text-[11px] text-slate-500 font-semibold mt-1">
                 {project.name} · Created by {project.manager || '—'}
               </p>
+              <p className="text-[10px] text-slate-400 font-bold mt-0.5 flex items-center gap-1">
+                <Clock className="w-3 h-3" />
+                Created {formatTimestamp(task.createdAt)}
+              </p>
             </div>
           </div>
 
@@ -265,17 +275,37 @@ export default function TaskDetailPage({
                 <ListTodo className="w-3.5 h-3.5 text-teal-700" />
                 Sub-tasks ({subtasks.filter((s) => s.status === 'Completed').length}/{subtasks.length})
               </h3>
+              <button
+                onClick={() => setSubtasksCollapsed((c) => !c)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-teal-700 hover:bg-slate-50 transition cursor-pointer"
+                title={subtasksCollapsed ? 'Expand sub-tasks' : 'Collapse sub-tasks'}
+              >
+                {subtasksCollapsed ? <ChevronDown className="w-4 h-4" /> : <ChevronUp className="w-4 h-4" />}
+              </button>
             </div>
-            <SubTaskSection task={task} projectId={project._id} employees={employees} onProjectChange={replaceProject} />
+            {!subtasksCollapsed && (
+              <SubTaskSection task={task} projectId={project._id} employees={employees} onProjectChange={replaceProject} />
+            )}
           </div>
 
           {/* Comments */}
           <div className="bg-white border border-slate-100 rounded-2xl shadow-xs p-5">
-            <h3 className="text-[11px] font-black text-slate-500 uppercase tracking-wider flex items-center gap-1.5 mb-4">
-              <MessageSquare className="w-3.5 h-3.5 text-teal-700" />
-              Comments ({comments.length})
-            </h3>
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-[11px] font-black text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
+                <MessageSquare className="w-3.5 h-3.5 text-teal-700" />
+                Comments ({comments.length})
+              </h3>
+              <button
+                onClick={() => setCommentsCollapsed((c) => !c)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-teal-700 hover:bg-slate-50 transition cursor-pointer"
+                title={commentsCollapsed ? 'Expand comments' : 'Collapse comments'}
+              >
+                {commentsCollapsed ? <ChevronDown className="w-4 h-4" /> : <ChevronUp className="w-4 h-4" />}
+              </button>
+            </div>
 
+            {!commentsCollapsed && (
+              <>
             <div className="space-y-4 mb-5">
               {comments.length === 0 && (
                 <p className="text-[11px] text-slate-400 font-semibold">No comments yet. Start the conversation.</p>
@@ -290,7 +320,7 @@ export default function TaskDetailPage({
                         {com.authorRole || 'Member'}
                       </span>
                       <span className="text-[10px] text-slate-400 font-semibold">
-                        {new Date(com.createdAt).toLocaleString()}
+                        {formatTimestamp(com.createdAt)}
                       </span>
                     </div>
                     <p className="text-xs text-slate-700 font-medium mt-1 whitespace-pre-wrap leading-relaxed">
@@ -321,6 +351,8 @@ export default function TaskDetailPage({
                 </button>
               </div>
             </form>
+              </>
+            )}
           </div>
         </div>
 
@@ -483,11 +515,23 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 function SubTaskSection({ task, projectId, employees, onProjectChange }: SubTaskSectionProps) {
   const [newTitle, setNewTitle] = useState('');
   const [newAssigneeId, setNewAssigneeId] = useState('');
-  const [expandedComment, setExpandedComment] = useState<string | null>(null);
+  const [collapsedComments, setCollapsedComments] = useState<Set<string>>(new Set());
   const [commentText, setCommentText] = useState('');
   const [adding, setAdding] = useState(false);
 
   const subtasks = task.subTasks ?? [];
+
+  const toggleComments = (subId: string) => {
+    setCollapsedComments((prev) => {
+      const next = new Set(prev);
+      if (next.has(subId)) {
+        next.delete(subId);
+      } else {
+        next.add(subId);
+      }
+      return next;
+    });
+  };
 
   const handleAdd = (e: React.FormEvent) => {
     e.preventDefault();
@@ -520,6 +564,7 @@ function SubTaskSection({ task, projectId, employees, onProjectChange }: SubTask
   };
 
   const handleDelete = (subId: string) => {
+    if (!window.confirm('Delete this sub-task and all its comments?')) return;
     projectApi.deleteSubTask(projectId, task.id, subId).then(onProjectChange).catch(() => {});
   };
 
@@ -531,7 +576,11 @@ function SubTaskSection({ task, projectId, employees, onProjectChange }: SubTask
       .then((server) => {
         onProjectChange(server);
         setCommentText('');
-        setExpandedComment(null);
+        setCollapsedComments((prev) => {
+          const next = new Set(prev);
+          next.delete(subId);
+          return next;
+        });
       })
       .catch(() => {});
   };
@@ -555,7 +604,7 @@ function SubTaskSection({ task, projectId, employees, onProjectChange }: SubTask
     <div className="space-y-2">
       {subtasks.map((sub) => {
         const isDone = sub.status === 'Completed';
-        const isExpanded = expandedComment === sub.id;
+        const isCollapsed = collapsedComments.has(sub.id);
         return (
           <div key={sub.id} className="border border-slate-150 rounded-xl p-3 bg-slate-50/40 space-y-2">
             <div className="flex items-center gap-2.5">
@@ -578,20 +627,17 @@ function SubTaskSection({ task, projectId, employees, onProjectChange }: SubTask
               </span>
 
               <div className="flex items-center gap-1 shrink-0">
-                <span className="inline-flex items-center gap-0.5 text-[9px] font-bold text-slate-400">
-                  <MessageSquare className="w-3 h-3" />
-                  {sub.comments?.length ?? 0}
-                </span>
                 <button
-                  onClick={() => setExpandedComment(isExpanded ? null : sub.id)}
-                  className="p-1 text-slate-400 hover:text-teal-700 rounded transition cursor-pointer"
-                  title="Comments"
+                  onClick={() => toggleComments(sub.id)}
+                  className="inline-flex items-center gap-1 p-1 text-slate-400 hover:text-teal-700 rounded transition cursor-pointer"
+                  title={isCollapsed ? 'Show comments' : 'Hide comments'}
                 >
                   <MessageSquare className="w-3.5 h-3.5" />
+                  <span className="text-[9px] font-bold">{sub.comments?.length ?? 0}</span>
                 </button>
                 <button
                   onClick={() => handleDelete(sub.id)}
-                  className="p-1 text-slate-400 hover:text-rose-600 rounded transition cursor-pointer"
+                  className="p-1 text-rose-500 hover:text-rose-700 hover:bg-rose-50 rounded transition cursor-pointer"
                   title="Delete sub-task"
                 >
                   <X className="w-3.5 h-3.5" />
@@ -604,15 +650,25 @@ function SubTaskSection({ task, projectId, employees, onProjectChange }: SubTask
               <span className="text-[9px] font-bold text-slate-400">
                 {sub.assignedByName || employeeName(findEmployee(employees, sub.assignedToId))}
               </span>
+              <span className="text-[9px] font-bold text-slate-400 flex items-center gap-0.5 ml-auto">
+                <Clock className="w-2.5 h-2.5" />
+                Created {formatTimestamp(sub.createdAt)}
+              </span>
+              {isDone && (
+                <span className="text-[9px] font-bold text-emerald-600 flex items-center gap-0.5">
+                  <CheckCircle2 className="w-2.5 h-2.5" />
+                  {formatTimestamp(sub.completedAt)}
+                </span>
+              )}
             </div>
 
-            {isExpanded && (
+            {!isCollapsed && (
               <div className="pl-6.5 space-y-2">
                 {(sub.comments ?? []).map((c) => (
                   <div key={c.id} className="text-[10px] bg-white border border-slate-100 rounded-lg p-2">
                     <div className="flex items-center justify-between text-[8px] font-black uppercase text-slate-400 mb-0.5">
                       <span>{c.authorName}</span>
-                      <span>{new Date(c.createdAt).toLocaleDateString()}</span>
+                      <span>{formatTimestamp(c.createdAt)}</span>
                     </div>
                     <p className="font-semibold text-slate-700">{c.text}</p>
                   </div>
