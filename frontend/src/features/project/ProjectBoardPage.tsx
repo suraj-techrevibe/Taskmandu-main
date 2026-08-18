@@ -7,6 +7,7 @@ import {
   Clock,
   FolderKanban,
   ListTodo,
+  Loader2,
   MessageSquare,
   Plus,
   Tag,
@@ -105,6 +106,8 @@ export default function ProjectBoardPage({
   const [newDue, setNewDue] = useState(new Date().toISOString().slice(0, 10));
   const [newEst, setNewEst] = useState(4);
   const [newTags, setNewTags] = useState('');
+  const [confirmDeleteProject, setConfirmDeleteProject] = useState(false);
+  const [deletingProject, setDeletingProject] = useState(false);
 
   const load = useCallback(() => {
     if (!projectId) return;
@@ -163,14 +166,16 @@ export default function ProjectBoardPage({
   };
 
   const handleDeleteProject = () => {
-    if (!project || !window.confirm('Delete this project and all its tasks, comments and files?')) return;
+    if (!project) return;
+    setDeletingProject(true);
     projectApi
       .deleteProject(project._id)
       .then(() => {
         toast.success('Project deleted.');
         navigate('/projects');
       })
-      .catch(() => {});
+      .catch(() => setDeletingProject(false))
+      .finally(() => setDeletingProject(false));
   };
 
   const handleCreateTask = (e: React.FormEvent) => {
@@ -225,9 +230,9 @@ export default function ProjectBoardPage({
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
             <button
-              onClick={() => navigate('/projects')}
+              onClick={() => navigate(`/projects/${projectId}`)}
               className="p-2 rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50 hover:text-slate-900 transition shrink-0 cursor-pointer"
-              title="Back to projects"
+              title="Back to project"
             >
               <ArrowLeft className="w-4 h-4" />
             </button>
@@ -273,7 +278,7 @@ export default function ProjectBoardPage({
 
             {project && (
               <button
-                onClick={handleDeleteProject}
+                onClick={() => setConfirmDeleteProject(true)}
                 className="p-2 rounded-xl border border-slate-200 text-slate-400 hover:text-rose-600 hover:bg-rose-50 hover:border-rose-200 transition shrink-0 cursor-pointer"
                 title="Delete project"
               >
@@ -535,6 +540,43 @@ export default function ProjectBoardPage({
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Delete project confirmation */}
+      {confirmDeleteProject && project && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm px-4">
+          <div className="w-full max-w-sm bg-white rounded-2xl shadow-xl p-5 animate-fadeIn">
+            <div className="flex items-start gap-3">
+              <div className="h-9 w-9 shrink-0 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center">
+                <Trash2 className="w-4 h-4" />
+              </div>
+              <div>
+                <h4 className="text-sm font-black text-slate-900">Delete project?</h4>
+                <p className="text-[11px] text-slate-500 font-semibold mt-1 leading-relaxed">
+                  <span className="text-slate-700">{project.name}</span> and all its tasks, comments, documents and
+                  shared variables will be permanently removed. This cannot be undone.
+                </p>
+              </div>
+            </div>
+            <div className="pt-4 border-t border-slate-100 mt-4 flex items-center justify-end gap-2.5">
+              <button
+                onClick={() => setConfirmDeleteProject(false)}
+                disabled={deletingProject}
+                className="px-4 py-2.5 bg-slate-50 border border-slate-150 rounded-xl text-xs font-bold text-slate-600 hover:text-slate-800 transition cursor-pointer disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => void handleDeleteProject()}
+                disabled={deletingProject}
+                className="px-4 py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              >
+                {deletingProject && <Loader2 className="w-3 h-3 animate-spin" />}
+                Delete Project
+              </button>
+            </div>
           </div>
         </div>
       )}

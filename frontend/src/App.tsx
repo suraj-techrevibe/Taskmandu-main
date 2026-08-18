@@ -19,6 +19,7 @@ import OnboardingDecisionModule from './features/onboarding/OnboardingDecisionMo
 import OffboardingModule from './features/offboarding/OffboardingModule';
 import ProjectListPage from './features/project/ProjectListPage';
 import ProjectBoardPage from './features/project/ProjectBoardPage';
+import ProjectsModule from './features/project/ProjectsModule';
 import TaskDetailPage from './features/project/TaskDetailPage';
 import DashboardModule from './features/dashboard/DashboardModule';
 import RecruitmentModule from './features/recruitment/RecruitmentModule';
@@ -407,6 +408,21 @@ export default function App() {
 
               <Route
                 path="/projects/:projectId"
+                element={
+                  <PermissionGate permissions={['tasks:view']} effectivePermissions={effectivePermissions}>
+                    <ProjectsModule
+                      employees={workspace.employees}
+                      currentRole={currentRole}
+                      currentUserId={currentUserNonNull.id}
+                      currentUserName={currentUserNonNull.name}
+                      onAddNotification={workspace.addNotification}
+                    />
+                  </PermissionGate>
+                }
+              />
+
+              <Route
+                path="/projects/:projectId/board"
                 element={
                   <PermissionGate permissions={['tasks:view']} effectivePermissions={effectivePermissions}>
                     <ProjectBoardPage

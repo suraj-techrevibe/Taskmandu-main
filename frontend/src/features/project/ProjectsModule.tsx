@@ -1,8 +1,10 @@
 import React, { useState, useEffect } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
 import { 
   Briefcase, 
   Layers, 
   FolderOpen, 
+  FolderKanban,
   Plus, 
   FileText, 
   Eye, 
@@ -149,6 +151,9 @@ export default function ProjectsModule({
   // Projects State
   const [projects, setProjects] = useState<Project[]>([]);
 
+  const { projectId } = useParams<{ projectId: string }>();
+  const navigate = useNavigate();
+
   const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
 
   const [workspaceTab, setWorkspaceTab] = useState<'details' | 'documents' | 'secrets' | 'tasks' | 'members'>('details');
@@ -251,11 +256,22 @@ export default function ProjectsModule({
     projectApi.listProjects()
       .then((list) => {
         if (list.length === 0) return;
-        setProjects(list.map(toLocalProject));
-        setActiveProjectId(list[0]._id);
+        const mapped = list.map(toLocalProject);
+        setProjects(mapped);
+        const target =
+          projectId && mapped.some((p) => p.id === projectId) ? projectId : list[0]._id;
+        setActiveProjectId(target);
       })
       .catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Keep the active project in sync with the URL param
+  useEffect(() => {
+    if (!projectId) return;
+    setActiveProjectId(projectId);
+    setWorkspaceTab('details');
+  }, [projectId]);
 
   // Replace a project with the server's authoritative version
   const replaceProject = (server: ProjectDoc) => {
@@ -311,6 +327,7 @@ export default function ProjectsModule({
       .then(created => {
         setProjects(prev => [toLocalProject(created), ...prev.filter(p => p.id !== newProject.id)]);
         setActiveProjectId(created._id);
+        navigate(`/projects/${created._id}`);
       })
       .catch(() => {});
 
@@ -889,88 +906,7 @@ export default function ProjectsModule({
       </div>
 
       {/* Main Grid: Projects Column Left + Workspace Panel Right */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
-        
-        {/* PROJECTS SIDE PANEL */}
-        <div className="xl:col-span-4 bg-white border border-slate-100/90 rounded-2xl p-4 space-y-4 shadow-xs">
-          <div className="flex items-center justify-between border-b border-slate-100/50 pb-2">
-            <p className="text-[10px] font-black text-slate-400 uppercase tracking-wider">Project Portfolio ({filteredProjects.length})</p>
-            <button
-              onClick={() => setIsCreateProjOpen(true)}
-              className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[10px] font-extrabold transition flex items-center gap-1 cursor-pointer shadow-xs shadow-emerald-500/10"
-              title="Add New Project"
-            >
-              <Plus className="w-3 h-3 stroke-[2.5px]" />
-              <span>Add Project</span>
-            </button>
-          </div>
-          
-          <div className="space-y-2 max-h-[500px] overflow-y-auto">
-            {filteredProjects.map(proj => {
-              const isSelected = activeProjectId === proj.id;
-              const completedTasks = proj.tasks.filter(t => t.status === 'Completed').length;
-              const totalTasks = proj.tasks.length;
-              const pct = totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : 0;
-
-              return (
-                <div
-                  key={proj.id}
-                  onClick={() => {
-                    setActiveProjectId(proj.id);
-                    setWorkspaceTab('details');
-                  }}
-                  className={`p-4 rounded-2xl border text-left cursor-pointer transition flex flex-col gap-3 ${
-                    isSelected 
-                      ? 'bg-slate-50/50 border-slate-200 shadow-xs ring-1 ring-slate-100' 
-                      : 'bg-transparent border-transparent hover:bg-slate-50/40'
-                  }`}
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span className={`h-3 w-3 rounded-full shrink-0 ${proj.color || 'bg-slate-400'}`}></span>
-                      <h4 className="font-extrabold text-xs text-slate-900 truncate">{proj.name}</h4>
-                    </div>
-
-                    <span className={`text-[9px] px-2 py-0.5 font-bold uppercase rounded border ${getStatusBadgeColor(proj.status)}`}>
-                      {proj.status}
-                    </span>
-                  </div>
-
-                  <p className="text-[11px] text-slate-500 font-semibold line-clamp-2 leading-relaxed">
-                    {proj.description}
-                  </p>
-
-                  <div className="space-y-1">
-                    <div className="flex items-center justify-between text-[10px] text-slate-400 font-bold uppercase">
-                      <span>Tasks Progress</span>
-                      <span>{completedTasks}/{totalTasks} ({pct}%)</span>
-                    </div>
-                    <div className="w-full bg-slate-100 h-1.5 rounded-full overflow-hidden">
-                      <div className="bg-teal-800 h-full rounded-full transition-all duration-300" style={{ width: `${pct}%` }}></div>
-                    </div>
-                  </div>
-
-                  {/* Manager and Details Link */}
-                  <div className="flex items-center justify-between border-t border-slate-100 pt-2.5 text-[10px] text-slate-400 font-bold uppercase">
-                    <span>PM: {proj.manager}</span>
-                    <span className="flex items-center gap-0.5 text-teal-850 hover:text-teal-700">
-                      <span>Workspace</span>
-                      <ChevronRight className="w-3 h-3" />
-                    </span>
-                  </div>
-                </div>
-              );
-            })}
-
-            {filteredProjects.length === 0 && (
-              <div className="text-center p-8 text-slate-400 text-xs font-semibold">
-                {projectSearch
-                  ? 'No projects matched your search criteria.'
-                  : 'No projects yet. Establish a new project to get started.'}
-              </div>
-            )}
-          </div>
-        </div>
+      <div className="grid grid-cols-1 gap-6 items-start">
 
         {/* WORKSPACE AREA (RIGHT) */}
         {activeProject ? (
@@ -1016,7 +952,15 @@ export default function ProjectsModule({
               </div>
 
               {/* Status Indicator */}
-              <div className="shrink-0">
+              <div className="shrink-0 flex items-center gap-2">
+                <button
+                  onClick={() => navigate(`/projects/${activeProject.id}/board`)}
+                  className="px-3 py-1.5 bg-teal-800 hover:bg-teal-700 text-white rounded-lg text-[10px] font-extrabold transition flex items-center gap-1.5 shadow-sm shadow-teal-900/10 cursor-pointer"
+                  title="Open Kanban Board"
+                >
+                  <FolderKanban className="w-3.5 h-3.5" />
+                  <span>Open Board</span>
+                </button>
                 <span className={`text-xs px-3 py-1 font-bold uppercase rounded-full border ${getStatusBadgeColor(activeProject.status)}`}>
                   {activeProject.status}
                 </span>

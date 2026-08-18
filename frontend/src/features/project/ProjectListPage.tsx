@@ -233,9 +233,14 @@ export default function ProjectListPage({
             const progress = projectProgress(project);
             const tasksDue = project.tasks.filter((t) => t.status !== 'Completed' && isOverdue(t.dueDate)).length;
             return (
-              <button
+              <div
                 key={project._id}
                 onClick={() => navigate(`/projects/${project._id}`)}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') navigate(`/projects/${project._id}`);
+                }}
                 className="group bg-white border border-slate-100 rounded-2xl overflow-hidden shadow-xs hover:shadow-md hover:border-slate-200 hover:-translate-y-0.5 transition-all text-left cursor-pointer"
               >
                 {/* Color top strip */}
@@ -303,12 +308,19 @@ export default function ProjectListPage({
                     <MemberStack members={project.members ?? []} />
                   </div>
 
-                  <div className="flex items-center justify-between text-[10px] font-black uppercase tracking-wide text-teal-800 opacity-0 group-hover:opacity-100 transition">
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      navigate(`/projects/${project._id}/board`);
+                    }}
+                    className="w-full flex items-center justify-between text-[10px] font-black uppercase tracking-wide text-teal-800 opacity-0 group-hover:opacity-100 transition cursor-pointer"
+                  >
                     <span>Open Board</span>
                     <ArrowRight className="w-3.5 h-3.5" />
-                  </div>
+                  </button>
                 </div>
-              </button>
+              </div>
             );
           })}
         </div>
