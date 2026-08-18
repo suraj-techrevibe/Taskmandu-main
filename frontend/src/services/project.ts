@@ -72,6 +72,7 @@ function mapProject(doc: Record<string, any>): ProjectDoc {
     dueDate: t.dueDate,
     estimatedHours: t.estimatedHours ?? 0,
     status: t.status ?? 'Assigned',
+    createdAt: t.createdAt,
     attachments: t.attachments ?? [],
     tags: t.tags ?? [],
     comments: (t.comments ?? []).map((c: Record<string, any>) => ({
@@ -88,6 +89,7 @@ function mapProject(doc: Record<string, any>): ProjectDoc {
       assignedByName: st.assignedByName ?? '',
       status: st.status ?? 'Assigned',
       completedAt: st.completedAt ?? null,
+      createdAt: st.createdAt,
       comments: (st.comments ?? []).map((c: Record<string, any>) => ({
         id: c._id ?? c.id ?? `${c.authorId}-${c.createdAt ?? Date.now()}`,
         authorName: c.authorName ?? '',

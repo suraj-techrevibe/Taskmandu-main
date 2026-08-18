@@ -234,7 +234,7 @@ export async function deleteVariable(id: string, varId: string): Promise<Lean<Pr
 export async function addTask(id: string, data: Record<string, unknown>): Promise<Lean<Project>> {
   const project = await Project.findByIdAndUpdate(
     id,
-    { $push: { tasks: data } },
+    { $push: { tasks: { ...data, createdAt: new Date().toISOString() } } },
     { new: true, runValidators: true },
   ).lean();
   if (!project) {

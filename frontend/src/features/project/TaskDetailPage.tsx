@@ -71,6 +71,9 @@ export default function TaskDetailPage({
   const [subtasksCollapsed, setSubtasksCollapsed] = useState(false);
   const [commentsCollapsed, setCommentsCollapsed] = useState(false);
 
+  const [confirmDeleteTask, setConfirmDeleteTask] = useState(false);
+  const [deletingTask, setDeletingTask] = useState(false);
+
   const load = useCallback(() => {
     if (!projectId) return;
     setLoading(true);
@@ -156,9 +159,6 @@ export default function TaskDetailPage({
     setEditingDesc(false);
     toast.success('Description updated.');
   };
-
-  const [confirmDeleteTask, setConfirmDeleteTask] = useState(false);
-  const [deletingTask, setDeletingTask] = useState(false);
 
   const handleDeleteTask = () => {
     if (!project || !task) return;

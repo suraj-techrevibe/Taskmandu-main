@@ -183,6 +183,7 @@ export default function ProjectsModule({
   const [editProjName, setEditProjName] = useState('');
   const [editProjDesc, setEditProjDesc] = useState('');
   const [editProjManager, setEditProjManager] = useState('');
+  const [managerSearch, setManagerSearch] = useState('');
   const [editProjStart, setEditProjStart] = useState('');
   const [editProjEnd, setEditProjEnd] = useState('');
   const [editProjStatus, setEditProjStatus] = useState<Project['status']>('Active');
@@ -861,12 +862,6 @@ export default function ProjectsModule({
     }
   };
 
-  // Filter projects by search
-  const filteredProjects = projects.filter(p => 
-    p.name.toLowerCase().includes(projectSearch.toLowerCase()) ||
-    p.manager.toLowerCase().includes(projectSearch.toLowerCase())
-  );
-
   return (
     <div className="space-y-6 text-slate-800 animate-fadeIn">
       
@@ -880,18 +875,6 @@ export default function ProjectsModule({
         </div>
 
         <div className="flex items-center gap-3">
-          {/* Search Bar */}
-          <div className="relative bg-slate-50 rounded-xl border border-slate-200/60 overflow-hidden flex items-center pr-3">
-            <input
-              type="text"
-              placeholder="Search Projects..."
-              value={projectSearch}
-              onChange={(e) => setProjectSearch(e.target.value)}
-              className="pl-3.5 pr-8 py-2 text-xs font-semibold bg-transparent border-none focus:outline-none placeholder-slate-400 w-44 md:w-56"
-            />
-            <Search className="w-3.5 h-3.5 text-slate-400 absolute right-3 pointer-events-none" />
-          </div>
-
           {/* Admin Create Project trigger */}
           {isAdminRole && (
             <button
@@ -905,12 +888,12 @@ export default function ProjectsModule({
         </div>
       </div>
 
-      {/* Main Grid: Projects Column Left + Workspace Panel Right */}
-      <div className="grid grid-cols-1 gap-6 items-start">
+      {/* Workspace Panel */}
+      <div className="w-full">
 
-        {/* WORKSPACE AREA (RIGHT) */}
+        {/* WORKSPACE AREA */}
         {activeProject ? (
-          <div className="xl:col-span-8 bg-white border border-slate-100/95 rounded-2xl shadow-xs overflow-hidden flex flex-col min-h-[580px]">
+          <div className="bg-white border border-slate-100/95 rounded-2xl shadow-xs overflow-hidden flex flex-col min-h-[580px]">
             
             {/* Project Header Bar */}
             <div className="p-6 border-b border-slate-100 bg-slate-50/20 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-left">
@@ -929,6 +912,7 @@ export default function ProjectsModule({
                           setEditProjEnd(activeProject.endDate);
                           setEditProjStatus(activeProject.status);
                           setEditProjColor(activeProject.color);
+                          setManagerSearch('');
                           setIsEditProjOpen(true);
                         }}
                         className="text-slate-400 hover:text-teal-800 transition p-1 rounded hover:bg-slate-100 cursor-pointer"
@@ -1031,12 +1015,13 @@ export default function ProjectsModule({
             </div>
 
             {/* TAB PANES */}
-            <div className="p-6 flex-1 text-left">
+            <div className="p-6 flex-1 text-left flex flex-col">
               
               {/* TAB 1: BASIC DETAILS */}
               {workspaceTab === 'details' && (
-                <div className="space-y-6 animate-fadeIn">
+                <div className="flex-1 flex flex-col animate-fadeIn">
                   
+                  <div className="space-y-6">
                   {/* Summary card */}
                   <div className="bg-slate-50/50 border border-slate-100 rounded-2xl p-5 space-y-3">
                     <h4 className="text-xs font-black text-slate-400 uppercase tracking-wider block">Description</h4>
@@ -1080,19 +1065,11 @@ export default function ProjectsModule({
 
                   </div>
 
-                  {/* Fast Action Board */}
-                  <div className="border border-slate-100 rounded-2xl p-5 space-y-4">
-                    <h4 className="text-xs font-black text-slate-900 uppercase tracking-tight flex items-center gap-1">
-                      <Sparkles className="w-4 h-4 text-teal-800" />
-                      <span>Project Quick Summary</span>
-                    </h4>
-                    <p className="text-[11px] text-slate-500 font-semibold leading-relaxed">
-                      This secure portal coordinates all related credentials, documents, and task allocations under single-screen boundaries. Use the document or secret tabs above to manage environment variables or shared server logs.
-                    </p>
                   </div>
 
                   {/* Project Controls Panel */}
                   {isAdminRole && (
+                    <div className="mt-auto pt-6">
                     <div className="border border-slate-150 rounded-2xl p-5 space-y-4 bg-slate-50/10">
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                         <div>
@@ -1115,23 +1092,25 @@ export default function ProjectsModule({
                               setEditProjEnd(activeProject.endDate);
                               setEditProjStatus(activeProject.status);
                               setEditProjColor(activeProject.color);
+                              setManagerSearch('');
                               setIsEditProjOpen(true);
                             }}
-                            className="px-3 py-2 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 hover:text-slate-900 font-bold rounded-xl text-xs flex items-center gap-1.5 shadow-xs cursor-pointer transition"
+                            className="px-3.5 py-2 bg-teal-800 hover:bg-teal-700 text-white font-bold rounded-xl text-xs flex items-center gap-1.5 shadow-md shadow-teal-900/15 cursor-pointer transition"
                           >
-                            <Edit2 className="w-3.5 h-3.5 text-teal-850" />
+                            <Edit2 className="w-3.5 h-3.5" />
                             <span>Edit Project</span>
                           </button>
 
                           <button
                             onClick={() => handleDeleteProject(activeProject.id)}
-                            className="px-3 py-2 bg-rose-50 hover:bg-rose-100 border border-rose-100 text-rose-750 font-bold rounded-xl text-xs flex items-center gap-1.5 shadow-xs cursor-pointer transition"
+                            className="px-3.5 py-2 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl text-xs flex items-center gap-1.5 shadow-md shadow-rose-900/15 cursor-pointer transition"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                             <span>Delete Project</span>
                           </button>
                         </div>
                       </div>
+                    </div>
                     </div>
                   )}
 
@@ -1635,11 +1614,11 @@ export default function ProjectsModule({
 
           </div>
         ) : (
-          <div className="xl:col-span-8 bg-white border border-slate-100 rounded-2xl p-12 text-center text-slate-400 shadow-xs min-h-[580px] flex flex-col items-center justify-center">
+          <div className="bg-white border border-slate-100 rounded-2xl p-12 text-center text-slate-400 shadow-xs min-h-[580px] flex flex-col items-center justify-center">
             <FolderOpen className="w-12 h-12 text-slate-300 mb-2" />
             <h3 className="text-sm font-black text-slate-900 uppercase">No Project Selected</h3>
             <p className="text-xs text-slate-450 mt-1 max-w-sm font-semibold">
-              Establish a new project or choose an active card from the left panel to open its document workspace and secrets logs.
+              Establish a new project to open its document workspace and secrets logs.
             </p>
           </div>
         )}
@@ -1873,6 +1852,62 @@ export default function ProjectsModule({
                   onChange={(e) => setEditProjDesc(e.target.value)}
                   className="w-full bg-slate-50 border border-slate-150 px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-700 focus:outline-none"
                 />
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Project Manager / Coordinator</label>
+                <div className="relative">
+                  <UserCheck className="absolute left-3 top-2.5 w-3.5 h-3.5 text-slate-400" />
+                  <input
+                    type="text"
+                    placeholder={editProjManager ? editProjManager : 'Search project manager...'}
+                    value={managerSearch}
+                    onChange={(e) => setManagerSearch(e.target.value)}
+                    onFocus={() => setManagerSearch('')}
+                    className="w-full bg-slate-50 border border-slate-150 pl-9 pr-3 py-2 rounded-xl text-xs font-bold text-slate-700 focus:outline-none focus:border-teal-500"
+                  />
+                  {editProjManager && !managerSearch && (
+                    <button
+                      onClick={() => setEditProjManager('')}
+                      className="absolute right-2 top-2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+                {managerSearch && (
+                  <div className="mt-1 max-h-40 overflow-y-auto border border-slate-100 rounded-xl divide-y divide-slate-50">
+                    {employees
+                      .filter(e => {
+                        const query = managerSearch.toLowerCase();
+                        const fullName = `${e.firstName} ${e.lastName}`.toLowerCase();
+                        return fullName.includes(query) || e.email.toLowerCase().includes(query);
+                      })
+                      .slice(0, 8)
+                      .map(emp => (
+                        <button
+                          key={emp.id}
+                          onClick={() => { setEditProjManager(`${emp.firstName} ${emp.lastName}`); setManagerSearch(''); }}
+                          className="w-full text-left px-3 py-2 hover:bg-teal-50 transition flex items-center gap-2.5 cursor-pointer"
+                        >
+                          <div className="h-6 w-6 shrink-0 rounded-lg bg-teal-50 text-teal-800 font-extrabold flex items-center justify-center text-[9px]">
+                            {emp.firstName[0]}{emp.lastName[0]}
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <p className="text-[11px] font-bold text-slate-800 truncate">{emp.firstName} {emp.lastName}</p>
+                            <p className="text-[9px] text-slate-400 truncate">{emp.designation}</p>
+                          </div>
+                        </button>
+                      ))}
+                    {employees.filter(e => {
+                      const query = managerSearch.toLowerCase();
+                      const fullName = `${e.firstName} ${e.lastName}`.toLowerCase();
+                      return fullName.includes(query) || e.email.toLowerCase().includes(query);
+                    }).length === 0 && (
+                      <div className="text-center py-3 text-slate-400 text-[10px] font-semibold">No users found</div>
+                    )}
+                  </div>
+                )}
               </div>
 
               <div className="grid grid-cols-2 gap-4">
