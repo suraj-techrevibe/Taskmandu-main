@@ -9,6 +9,13 @@ const router = Router();
 
 router.use(authenticate);
 
+// Jobs (declared before `/:id` application routes to avoid path capture)
+router.get('/jobs', requirePermission('recruitment:view'), validate(recruitmentValidation.getJobsSchema), recruitmentController.getJobs);
+router.get('/jobs/:id', requirePermission('recruitment:view'), validate(recruitmentValidation.getJobSchema), recruitmentController.getJob);
+router.post('/jobs', requirePermission('recruitment:manage'), validate(recruitmentValidation.createJobSchema), recruitmentController.createJob);
+router.patch('/jobs/:id', requirePermission('recruitment:manage'), validate(recruitmentValidation.updateJobSchema), recruitmentController.updateJob);
+router.delete('/jobs/:id', requirePermission('recruitment:manage'), validate(recruitmentValidation.deleteJobSchema), recruitmentController.deleteJob);
+
 // Interviews
 router.get('/interviews', requirePermission('recruitment:view'), validate(recruitmentValidation.getInterviewsSchema), recruitmentController.getInterviews);
 router.get('/interviews/:id', requirePermission('recruitment:view'), validate(recruitmentValidation.getInterviewSchema), recruitmentController.getInterview);

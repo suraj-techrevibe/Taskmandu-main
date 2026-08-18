@@ -21,11 +21,17 @@ export const getNote = catchAsync(async (req: Request, res: Response) => {
 });
 
 export const updateNote = catchAsync(async (req: Request, res: Response) => {
-  const note = await noteService.updateNote(req.params.id, req.body);
+  const note = await noteService.updateNote(req.params.id, req.body, {
+    id: req.user!.id,
+    role: req.user!.role,
+  });
   res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Note updated', note));
 });
 
 export const deleteNote = catchAsync(async (req: Request, res: Response) => {
-  await noteService.deleteNote(req.params.id);
+  await noteService.deleteNote(req.params.id, {
+    id: req.user!.id,
+    role: req.user!.role,
+  });
   res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Note deleted'));
 });

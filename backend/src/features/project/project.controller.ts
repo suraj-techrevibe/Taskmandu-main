@@ -17,8 +17,6 @@ export const createProject = catchAsync(async (req: Request, res: Response) => {
     createdBy: req.user!.id,
     members: [{
       userId: req.user!.id,
-      name: req.user!.name,
-      email: req.user!.email || '',
       role: 'owner',
       joinedAt: new Date(),
     }],

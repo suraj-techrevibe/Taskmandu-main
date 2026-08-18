@@ -79,7 +79,10 @@ export async function createNote(
 export async function updateNote(
   id: string,
   data: Record<string, unknown>,
+  actor: { id: string; role: string },
 ): Promise<Lean<Note>> {
+  const existing = await Note.findById(id).lean();
+  assertNoteAccess(existing, actor);
   const note = await Note.findByIdAndUpdate(id, data, {
     new: true,
     runValidators: true,
@@ -91,7 +94,26 @@ export async function updateNote(
   return note;
 }
 
-export async function deleteNote(id: string): Promise<void> {
+const MANAGER_ROLES = new Set(['Super Admin', 'HR', 'Manager', 'Team Lead']);
+
+function assertNoteAccess(
+  note: { authorId?: string | null } | null,
+  actor: { id: string; role: string },
+): void {
+  if (!note) {
+    throw ApiError.notFound('Note not found');
+  }
+  if (!MANAGER_ROLES.has(actor.role) && note.authorId !== actor.id) {
+    throw ApiError.forbidden('You can only modify or delete your own notes');
+  }
+}
+
+export async function deleteNote(
+  id: string,
+  actor: { id: string; role: string },
+): Promise<void> {
+  const existing = await Note.findById(id).lean();
+  assertNoteAccess(existing, actor);
   const result = await Note.findByIdAndDelete(id);
   if (!result) {
     throw ApiError.notFound('Note not found');

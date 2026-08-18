@@ -1,13 +1,116 @@
 import type { FilterQuery } from 'mongoose';
 import {
+  Job,
   JobApplication,
   UpcomingInterview,
+  type Job as JobDoc,
   type JobApplication as ApplicationDoc,
   type UpcomingInterview as InterviewDoc,
 } from './recruitment.model';
 import { ApiError } from '../../utils/ApiError';
 import { parsePagination, type PaginatedResult } from '../../types/pagination';
 import type { Lean } from '../../types/lean';
+
+// ---------- Jobs ----------
+
+export interface ListJobsOptions {
+  page: number;
+  limit: number;
+  sortBy: string;
+  sortOrder: 1 | -1;
+  search?: string;
+  status?: string;
+  department?: string;
+  employmentType?: string;
+}
+
+function buildJobFilter(options: ListJobsOptions): FilterQuery<JobDoc> {
+  const filter: FilterQuery<JobDoc> = {};
+  if (options.search) {
+    filter.$or = [
+      { title: { $regex: new RegExp(options.search, 'i') } },
+      { department: { $regex: new RegExp(options.search, 'i') } },
+      { location: { $regex: new RegExp(options.search, 'i') } },
+    ];
+  }
+  if (options.status) {
+    filter.status = options.status;
+  }
+  if (options.department) {
+    filter.department = options.department;
+  }
+  if (options.employmentType) {
+    filter.employmentType = options.employmentType;
+  }
+  return filter;
+}
+
+export async function listJobs(options: ListJobsOptions): Promise<PaginatedResult<Lean<JobDoc>>> {
+  const filter = buildJobFilter(options);
+
+  const [items, totalItems] = await Promise.all([
+    Job.find(filter)
+      .sort({ [options.sortBy]: options.sortOrder })
+      .skip((options.page - 1) * options.limit)
+      .limit(options.limit)
+      .lean(),
+    Job.countDocuments(filter),
+  ]);
+
+  return { items, totalItems, totalPages: Math.ceil(totalItems / options.limit), currentPage: options.page, limit: options.limit };
+}
+
+export async function getJobById(id: string): Promise<Lean<JobDoc>> {
+  const job = await Job.findById(id).lean();
+  if (!job) {
+    throw ApiError.notFound('Job not found');
+  }
+  return job;
+}
+
+export async function createJob(data: Record<string, unknown>): Promise<Lean<JobDoc>> {
+  const job = await Job.create(data);
+  return job.toObject();
+}
+
+export async function updateJob(id: string, data: Record<string, unknown>): Promise<Lean<JobDoc>> {
+  const job = await Job.findByIdAndUpdate(id, data, { new: true, runValidators: true }).lean();
+  if (!job) {
+    throw ApiError.notFound('Job not found');
+  }
+  return job;
+}
+
+export async function deleteJob(id: string): Promise<void> {
+  const result = await Job.findByIdAndDelete(id);
+  if (!result) {
+    throw ApiError.notFound('Job not found');
+  }
+  await Promise.all([
+    JobApplication.updateMany({ jobId: id }, { $set: { jobId: null } }),
+    UpcomingInterview.updateMany({ jobId: id }, { $set: { jobId: null } }),
+  ]);
+}
+
+export function buildJobListOptions(query: Record<string, unknown>): ListJobsOptions {
+  const pagination = parsePagination(query as Record<string, string>);
+  return {
+    ...pagination,
+    search: query.search as string | undefined,
+    status: query.status as string | undefined,
+    department: query.department as string | undefined,
+    employmentType: query.employmentType as string | undefined,
+  };
+}
+
+async function resolveRoleFromJob(jobId: unknown): Promise<string | undefined> {
+  if (typeof jobId !== 'string') return undefined;
+  const job = await Job.findById(jobId);
+  if (!job) {
+    throw ApiError.badRequest('Referenced job does not exist');
+  }
+  return job.title;
+}
 
 // ---------- Job Applications ----------
 
@@ -20,6 +123,7 @@ export interface ListApplicationsOptions {
   stage?: string;
   roleApplied?: string;
   source?: string;
+  jobId?: string;
 }
 
 function buildApplicationFilter(options: ListApplicationsOptions): FilterQuery<ApplicationDoc> {
@@ -36,6 +140,9 @@ function buildApplicationFilter(options: ListApplicationsOptions): FilterQuery<A
   }
   if (options.source) {
     filter.source = options.source;
+  }
+  if (options.jobId) {
+    filter.jobId = options.jobId;
   }
 
   return filter;
@@ -75,6 +182,11 @@ export async function getApplicationById(id: string): Promise<Lean<JobApplicatio
 export async function createApplication(
   data: Record<string, unknown>,
 ): Promise<Lean<JobApplication>> {
+  const jobId = data.jobId as string | null | undefined;
+  if (jobId) {
+    const role = await resolveRoleFromJob(jobId);
+    if (role) data.roleApplied = role;
+  }
   const application = await JobApplication.create(data);
   return application.toObject();
 }
@@ -83,6 +195,11 @@ export async function updateApplication(
   id: string,
   data: Record<string, unknown>,
 ): Promise<Lean<JobApplication>> {
+  const jobId = data.jobId as string | null | undefined;
+  if (jobId) {
+    const role = await resolveRoleFromJob(jobId);
+    if (role) data.roleApplied = role;
+  }
   const application = await JobApplication.findByIdAndUpdate(id, data, {
     new: true,
     runValidators: true,
@@ -120,6 +237,7 @@ export interface ListInterviewsOptions {
   from?: string;
   to?: string;
   applicationId?: string;
+  jobId?: string;
   search?: string;
 }
 
@@ -138,6 +256,9 @@ function buildInterviewFilter(options: ListInterviewsOptions): FilterQuery<Inter
   }
   if (options.applicationId) {
     filter.applicationId = options.applicationId;
+  }
+  if (options.jobId) {
+    filter.jobId = options.jobId;
   }
   if (options.from || options.to) {
     filter.interviewDate = {};
@@ -188,6 +309,7 @@ export async function createInterview(
     throw ApiError.badRequest('Referenced job application does not exist');
   }
 
+  data.jobId = application.jobId ?? null;
   const interview = await UpcomingInterview.create(data);
   return interview.toObject();
 }
@@ -222,6 +344,7 @@ export function buildApplicationListOptions(query: Record<string, unknown>): Lis
     stage: query.stage as string | undefined,
     roleApplied: query.roleApplied as string | undefined,
     source: query.source as string | undefined,
+    jobId: query.jobId as string | undefined,
   };
 }
 
@@ -234,5 +357,6 @@ export function buildInterviewListOptions(query: Record<string, unknown>): ListI
     from: query.from as string | undefined,
     to: query.to as string | undefined,
     applicationId: query.applicationId as string | undefined,
+    jobId: query.jobId as string | undefined,
   };
 }

@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { authenticate } from '../../middlewares/authenticate';
 import { requirePermission } from '../../middlewares/requirePermission';
+import { requireProjectMember } from '../../middlewares/requireProjectMember';
 import { validate } from '../../middlewares/validate';
 import { projectFileUpload } from '../../middlewares/upload';
 import * as projectController from './project.controller';
@@ -36,7 +37,7 @@ router.post('/:id/tasks/:subId/subtasks/:subSubId/comments', requirePermission('
 router.delete('/:id/tasks/:subId/subtasks/:subSubId', requirePermission('projects:update'), validate(projectValidation.deleteSubTaskSchema), projectController.deleteSubTask);
 
 router.get('/:id/members', requirePermission('projects:view'), validate(projectValidation.getProjectSchema), projectController.listMembers);
-router.post('/:id/members', requirePermission('projects:update'), validate(projectValidation.addMemberSchema), projectController.addMember);
-router.delete('/:id/members/:subId', requirePermission('projects:update'), validate(projectValidation.removeMemberSchema), projectController.removeMember);
+router.post('/:id/members', requireProjectMember, validate(projectValidation.addMemberSchema), projectController.addMember);
+router.delete('/:id/members/:subId', requireProjectMember, validate(projectValidation.removeMemberSchema), projectController.removeMember);
 
 export default router;

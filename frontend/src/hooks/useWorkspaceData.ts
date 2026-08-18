@@ -3,6 +3,7 @@ import type {
   Attendance,
   Department,
   Employee,
+  Job,
   JobApplication,
   LeaveRequest,
   OffboardingProfile,
@@ -41,6 +42,7 @@ export function useWorkspaceData(enabled: boolean) {
   const [leaveRequests, setLeaveRequests] = useState<LeaveRequest[]>([]);
   const [jobApplications, setJobApplications] = useState<JobApplication[]>([]);
   const [upcomingInterviews, setUpcomingInterviews] = useState<UpcomingInterview[]>([]);
+  const [jobs, setJobs] = useState<Job[]>([]);
   const [departments, setDepartments] = useState<Department[]>([]);
 
   // Server-backed refreshes (replace state on success, keep empty on error)
@@ -109,12 +111,14 @@ export function useWorkspaceData(enabled: boolean) {
 
   const refreshRecruitment = async () => {
     try {
-      const [apps, interviews] = await Promise.all([
+      const [apps, interviews, jobPostings] = await Promise.all([
         recruitmentApi.listApplications(100),
         recruitmentApi.listInterviews(100),
+        recruitmentApi.listJobs(100),
       ]);
       setJobApplications(apps);
       setUpcomingInterviews(interviews);
+      setJobs(jobPostings);
     } catch {
       // Error toast is surfaced by the HTTP layer
     }
@@ -345,6 +349,35 @@ export function useWorkspaceData(enabled: boolean) {
     }
   };
 
+  const handleAddJob = async (job: Omit<Job, 'id'>) => {
+    try {
+      const created = await recruitmentApi.createJob(job);
+      setJobs((prev) => [created, ...prev]);
+      toast.success('Job posting created.');
+    } catch {
+      // Error toast is already surfaced by the HTTP layer
+    }
+  };
+
+  const handleUpdateJob = async (job: Job) => {
+    try {
+      const updated = await recruitmentApi.updateJob(job.id, job);
+      setJobs((prev) => prev.map((j) => (j.id === updated.id ? updated : j)));
+    } catch {
+      // Error toast is already surfaced by the HTTP layer
+    }
+  };
+
+  const handleDeleteJob = async (id: string) => {
+    try {
+      await recruitmentApi.deleteJob(id);
+      setJobs((prev) => prev.filter((j) => j.id !== id));
+      toast.success('Job posting removed.');
+    } catch {
+      // Error toast is already surfaced by the HTTP layer
+    }
+  };
+
   // ─── TASKS ──────────────────────────────────────────────────────────────────
   const handleAddTask = async (newTask: Omit<Task, 'id' | 'comments'>) => {
     const optimistic: Task = {
@@ -507,6 +540,7 @@ export function useWorkspaceData(enabled: boolean) {
     leaveRequests,
     jobApplications,
     upcomingInterviews,
+    jobs,
     departments,
     handleAddRoster,
     handleCopyRoster,
@@ -524,6 +558,9 @@ export function useWorkspaceData(enabled: boolean) {
     handleAddInterview,
     handleUpdateInterview,
     handleDeleteInterview,
+    handleAddJob,
+    handleUpdateJob,
+    handleDeleteJob,
     handleAddTask,
     handleUpdateTask,
     handleAddLeaveRequest,

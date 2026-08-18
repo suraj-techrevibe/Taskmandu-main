@@ -26,6 +26,7 @@ type Note = NoteDoc;
 interface NotesModuleProps {
   currentRole: Role;
   currentUserName?: string;
+  currentUserId?: string;
 }
 
 const NOTE_COLORS = [
@@ -45,7 +46,9 @@ const CATEGORIES = [
   'Technical Docs'
 ];
 
-export default function NotesModule({ currentRole, currentUserName }: NotesModuleProps) {
+export default function NotesModule({ currentRole, currentUserName, currentUserId }: NotesModuleProps) {
+  const canManageNote = (note: Note) =>
+    ['Super Admin', 'HR', 'Manager', 'Team Lead'].includes(currentRole) || note.authorId === currentUserId;
   // Server-driven note grid (search, category, pinned, pagination)
   const notesData = useServerList({
     fetcher: ({ page, limit, sortBy, sortOrder, filters }) =>
@@ -196,8 +199,8 @@ export default function NotesModule({ currentRole, currentUserName }: NotesModul
           {notes.map(note => (
             <div
               key={note.id}
-              onClick={() => handleOpenEditForm(note)}
-              className={`border rounded-2xl p-5 shadow-xs transition flex flex-col justify-between cursor-pointer group ${note.color}`}
+              onClick={canManageNote(note) ? () => handleOpenEditForm(note) : undefined}
+              className={`border rounded-2xl p-5 shadow-xs transition flex flex-col justify-between group ${note.color} ${canManageNote(note) ? 'cursor-pointer' : ''}`}
             >
               <div className="space-y-3">
                 {/* Note Header (Category & Pins) */}
@@ -207,22 +210,26 @@ export default function NotesModule({ currentRole, currentUserName }: NotesModul
                   </span>
                   
                   <div className="flex items-center gap-1">
-                    <button
-                      onClick={(e) => handleTogglePin(note.id, e)}
-                      className={`p-1.5 rounded-lg hover:bg-white/80 transition ${
-                        note.isPinned ? 'text-teal-700' : 'text-slate-400 opacity-30 group-hover:opacity-100'
-                      }`}
-                      title={note.isPinned ? 'Unpin' : 'Pin'}
-                    >
-                      <Pin className={`w-3.5 h-3.5 ${note.isPinned ? 'fill-teal-700' : ''}`} />
-                    </button>
-                    <button
-                      onClick={(e) => handleDeleteNote(note.id, e)}
-                      className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-white/80 opacity-30 group-hover:opacity-100 transition"
-                      title="Delete Note"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
+                    {canManageNote(note) && (
+                      <>
+                        <button
+                          onClick={(e) => handleTogglePin(note.id, e)}
+                          className={`p-1.5 rounded-lg hover:bg-white/80 transition ${
+                            note.isPinned ? 'text-teal-700' : 'text-slate-400 opacity-30 group-hover:opacity-100'
+                          }`}
+                          title={note.isPinned ? 'Unpin' : 'Pin'}
+                        >
+                          <Pin className={`w-3.5 h-3.5 ${note.isPinned ? 'fill-teal-700' : ''}`} />
+                        </button>
+                        <button
+                          onClick={(e) => handleDeleteNote(note.id, e)}
+                          className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-white/80 opacity-30 group-hover:opacity-100 transition"
+                          title="Delete Note"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </>
+                    )}
                   </div>
                 </div>
 

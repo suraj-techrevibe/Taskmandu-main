@@ -276,8 +276,23 @@ export interface SystemNotification {
   read: boolean;
 }
 
+export interface Job {
+  id: string;
+  title: string;
+  department: string;
+  location: string;
+  employmentType: 'Full-Time' | 'Part-Time' | 'Contract' | 'Intern';
+  openings: number;
+  salaryMin?: number;
+  salaryMax?: number;
+  description?: string;
+  requirements?: string;
+  status: 'Open' | 'On Hold' | 'Closed' | 'Filled';
+}
+
 export interface JobApplication {
   id: string;
+  jobId?: string;
   candidateName: string;
   email: string;
   phone: string;
@@ -294,6 +309,7 @@ export interface JobApplication {
 export interface UpcomingInterview {
   id: string;
   applicationId: string;
+  jobId?: string;
   candidateName: string;
   roleApplied: string;
   interviewDate: string; // YYYY-MM-DD

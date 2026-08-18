@@ -70,8 +70,6 @@ const subTaskSchema = z.object({
 
 const memberSchema = z.object({
   userId: z.string().trim().min(1, 'User ID is required'),
-  name: z.string().trim().min(1, 'Name is required').max(100),
-  email: z.string().trim().email('Invalid email address'),
   role: z.enum(['owner', 'admin', 'member', 'viewer']).optional().default('member'),
 });
 

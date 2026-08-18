@@ -32,7 +32,7 @@ const exitInterviewSchema = new Schema(
 
 const offboardingSchema = new Schema(
   {
-    employeeId: { type: String, required: true, index: true },
+    employeeId: { type: String, required: true },
     lastWorkingDay: { type: String, required: true },
     reason: { type: String, trim: true, default: '' },
     noticePeriod: { type: Number, required: true, min: 0 },

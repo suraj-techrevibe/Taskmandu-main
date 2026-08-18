@@ -1,15 +1,41 @@
 import { Schema, model, type InferSchemaType } from 'mongoose';
 import {
   APPLICATION_STAGES,
+  EMPLOYMENT_TYPES,
   INTERVIEW_STATUSES,
   INTERVIEW_TYPES,
+  JOB_STATUSES,
   type ApplicationStage,
+  type EmploymentType,
   type InterviewStatus,
   type InterviewType,
+  type JobStatus,
 } from '../../types';
+
+const jobSchema = new Schema(
+  {
+    title: { type: String, required: true, trim: true, maxlength: 100, index: true },
+    department: { type: String, trim: true, maxlength: 100, default: '' },
+    location: { type: String, trim: true, maxlength: 100, default: '' },
+    employmentType: { type: String, enum: EMPLOYMENT_TYPES, default: 'Full-Time', index: true },
+    openings: { type: Number, required: true, min: 1, max: 100 },
+    salaryMin: { type: Number, min: 0, default: null },
+    salaryMax: { type: Number, min: 0, default: null },
+    description: { type: String, trim: true, maxlength: 5000, default: '' },
+    requirements: { type: String, trim: true, maxlength: 5000, default: '' },
+    status: { type: String, enum: JOB_STATUSES, default: 'Open', index: true },
+  },
+  {
+    timestamps: true,
+    versionKey: false,
+  },
+);
+
+jobSchema.index({ title: 'text', department: 'text', location: 'text' });
 
 const jobApplicationSchema = new Schema(
   {
+    jobId: { type: Schema.Types.ObjectId, ref: 'Job', default: null, index: true },
     candidateName: { type: String, required: true, trim: true, maxlength: 100 },
     email: { type: String, required: true, lowercase: true, trim: true },
     phone: { type: String, trim: true, default: '' },
@@ -33,6 +59,7 @@ jobApplicationSchema.index({ candidateName: 'text', email: 'text', roleApplied: 
 const upcomingInterviewSchema = new Schema(
   {
     applicationId: { type: Schema.Types.ObjectId, ref: 'JobApplication', required: true, index: true },
+    jobId: { type: Schema.Types.ObjectId, ref: 'Job', default: null, index: true },
     candidateName: { type: String, required: true, trim: true },
     roleApplied: { type: String, required: true, trim: true },
     interviewDate: { type: String, required: true, index: true },
@@ -51,6 +78,11 @@ const upcomingInterviewSchema = new Schema(
 
 upcomingInterviewSchema.index({ interviewDate: 1, interviewTime: 1 });
 
+export type Job = InferSchemaType<typeof jobSchema> & {
+  employmentType: EmploymentType;
+  status: JobStatus;
+};
+
 export type JobApplication = InferSchemaType<typeof jobApplicationSchema> & {
   stage: ApplicationStage;
 };
@@ -60,5 +92,6 @@ export type UpcomingInterview = InferSchemaType<typeof upcomingInterviewSchema> 
   status: InterviewStatus;
 };
 
+export const Job = model('Job', jobSchema);
 export const JobApplication = model('JobApplication', jobApplicationSchema);
 export const UpcomingInterview = model('UpcomingInterview', upcomingInterviewSchema);

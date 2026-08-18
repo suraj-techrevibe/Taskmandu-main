@@ -227,7 +227,7 @@ export default function App() {
   return (
     <div className="min-h-screen bg-[#FDFDFD] flex flex-col font-sans">
       {/* Primary Navigation Shell */}
-      <div className="flex-1 flex flex-col lg:flex-row lg:items-start">
+      <div className="flex-1 flex flex-col lg:flex-row lg:items-stretch">
         <Sidebar
           expanded={isSidebarExpanded}
           onToggle={() => setIsSidebarExpanded(!isSidebarExpanded)}
@@ -304,6 +304,7 @@ export default function App() {
                     <RecruitmentModule
                       jobApplications={workspace.jobApplications}
                       upcomingInterviews={workspace.upcomingInterviews}
+                      jobs={workspace.jobs}
                       currentRole={currentRole}
                       onAddApplication={workspace.handleAddApplication}
                       onUpdateApplication={workspace.handleUpdateApplication}
@@ -311,6 +312,9 @@ export default function App() {
                       onAddInterview={workspace.handleAddInterview}
                       onUpdateInterview={workspace.handleUpdateInterview}
                       onDeleteInterview={workspace.handleDeleteInterview}
+                      onAddJob={workspace.handleAddJob}
+                      onUpdateJob={workspace.handleUpdateJob}
+                      onDeleteJob={workspace.handleDeleteJob}
                     />
                   </PermissionGate>
                 }
@@ -449,7 +453,7 @@ export default function App() {
                 path="/notes"
                 element={
                   <PermissionGate permissions={['notes:view']} effectivePermissions={effectivePermissions}>
-                    <NotesModule currentRole={currentRole} currentUserName={currentUserNonNull.name} />
+                    <NotesModule currentRole={currentRole} currentUserName={currentUserNonNull.name} currentUserId={currentUserNonNull.id} />
                   </PermissionGate>
                 }
               />

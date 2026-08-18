@@ -87,9 +87,7 @@ const projectTaskSchema = new Schema(
 
 const projectMemberSchema = new Schema(
   {
-    userId: { type: String, required: true },
-    name: { type: String, required: true, trim: true },
-    email: { type: String, required: true, trim: true, lowercase: true },
+    userId: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
     role: { type: String, default: 'member' },
     joinedAt: { type: Date, default: Date.now },
   },
@@ -105,7 +103,7 @@ const projectSchema = new Schema(
     startDate: { type: String, trim: true, default: '' },
     endDate: { type: String, trim: true, default: '' },
     color: { type: String, trim: true, maxlength: 200, default: '' },
-    createdBy: { type: String, default: '' },
+    createdBy: { type: Schema.Types.ObjectId, ref: 'User', default: null, index: true },
     documents: { type: [documentSchema], default: [] },
     sharedVariables: { type: [sharedVariableSchema], default: [] },
     tasks: { type: [projectTaskSchema], default: [] },
@@ -118,6 +116,27 @@ const projectSchema = new Schema(
 );
 
 projectSchema.index({ name: 'text', description: 'text' });
+
+// Members only persist their `userId`; materialize name/email from the linked
+// User account on read so clients keep receiving a stable member shape.
+projectSchema.post(['find', 'findOne', 'findOneAndUpdate'], async function (res: any) {
+  if (!res) return;
+  const docs = Array.isArray(res) ? res : [res];
+  const withMembers = docs.filter((d: any) => Array.isArray(d?.members) && d.members.length);
+  if (!withMembers.length) return;
+  const Model = this.model;
+  await Model.populate(withMembers, { path: 'members.userId', select: 'name email' });
+  for (const d of withMembers) {
+    d.members = d.members.map((m: any) => ({
+      _id: m._id,
+      userId: m.userId?._id?.toString() ?? m.userId?.toString() ?? '',
+      name: m.userId?.name ?? '',
+      email: m.userId?.email ?? '',
+      role: m.role ?? 'member',
+      joinedAt: m.joinedAt ?? null,
+    }));
+  }
+});
 
 export type Project = InferSchemaType<typeof projectSchema> & {
   status: ProjectStatus;

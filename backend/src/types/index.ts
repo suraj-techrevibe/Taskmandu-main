@@ -79,6 +79,9 @@ export type InterviewType = (typeof INTERVIEW_TYPES)[number];
 export const INTERVIEW_STATUSES = ['Scheduled', 'Completed', 'Cancelled', 'No Show'] as const;
 export type InterviewStatus = (typeof INTERVIEW_STATUSES)[number];
 
+export const JOB_STATUSES = ['Open', 'On Hold', 'Closed', 'Filled'] as const;
+export type JobStatus = (typeof JOB_STATUSES)[number];
+
 export const CLEARANCE_STATUSES = ['Pending', 'Approved', 'Rejected'] as const;
 export type ClearanceStatus = (typeof CLEARANCE_STATUSES)[number];
 

@@ -2,6 +2,7 @@ import type { FilterQuery } from 'mongoose';
 import fs from 'fs';
 import path from 'path';
 import { Project, type Project as ProjectDoc } from './project.model';
+import { User } from '../auth/auth.model';
 import { ApiError } from '../../utils/ApiError';
 import { parsePagination, type PaginatedResult } from '../../types/pagination';
 import { UPLOAD_ROOT } from '../../middlewares/upload';
@@ -15,6 +16,10 @@ function removeUploadedFile(relativePath?: string): void {
   }
 }
 
+function resolveUserProjectIds(userId: string): string[] {
+  return [userId];
+}
+
 export interface ListProjectsOptions {
   page: number;
   limit: number;
@@ -24,7 +29,7 @@ export interface ListProjectsOptions {
   status?: string;
 }
 
-function buildFilter(options: ListProjectsOptions, userId?: string, userRole?: string): FilterQuery<ProjectDoc> {
+function buildFilter(options: ListProjectsOptions, userIds?: string[]): FilterQuery<ProjectDoc> {
   const filter: FilterQuery<ProjectDoc> = {};
   if (options.search) {
     filter.$text = { $search: options.search };
@@ -32,10 +37,10 @@ function buildFilter(options: ListProjectsOptions, userId?: string, userRole?: s
   if (options.status) {
     filter.status = options.status;
   }
-  if (userId && userRole !== 'Super Admin') {
+  if (userIds && userIds.length > 0) {
     filter.$or = [
-      { createdBy: userId },
-      { 'members.userId': userId },
+      { createdBy: { $in: userIds } },
+      { 'members.userId': { $in: userIds } },
     ];
   }
   return filter;
@@ -46,7 +51,9 @@ export async function listProjects(
   userId?: string,
   userRole?: string,
 ): Promise<PaginatedResult<Lean<Project>>> {
-  const filter = buildFilter(options, userId, userRole);
+  const userIds =
+    userId && userRole !== 'Super Admin' ? resolveUserProjectIds(userId) : undefined;
+  const filter = buildFilter(options, userIds);
   const sort: Record<string, 1 | -1> = { [options.sortBy]: options.sortOrder };
 
   const [items, totalItems] = await Promise.all([
@@ -67,14 +74,20 @@ export async function listProjects(
   };
 }
 
-export async function getProjectById(id: string, userId?: string, userRole?: string): Promise<Lean<Project>> {
+export async function getProjectById(
+  id: string,
+  userId?: string,
+  userRole?: string,
+): Promise<Lean<Project>> {
   const project = await Project.findById(id).lean();
   if (!project) {
     throw ApiError.notFound('Project not found');
   }
   if (userId && userRole !== 'Super Admin') {
-    const isMember = project.createdBy === userId ||
-      project.members?.some((m: any) => m.userId === userId);
+    const userIds = resolveUserProjectIds(userId);
+    const isMember =
+      userIds.includes(project.createdBy?.toString() ?? '') ||
+      project.members?.some((m: any) => m.userId && userIds.includes(m.userId.toString()));
     if (!isMember) {
       throw ApiError.forbidden('You do not have access to this project');
     }
@@ -388,13 +401,35 @@ export async function addMember(
   if (!project) {
     throw ApiError.notFound('Project not found');
   }
-  const existingMember = project.members?.find((m: any) => m.userId === data.userId);
+
+  // Resolve the user account: prefer the passed auth user id, otherwise fall
+  // back to the member email so roster-driven adds still link to the User.
+  let user = typeof data.userId === 'string' ? await User.findById(data.userId).lean() : null;
+  if (!user && typeof data.email === 'string') {
+    user = await User.findOne({ email: data.email.toLowerCase() }).lean();
+  }
+  if (!user) {
+    throw ApiError.badRequest('Member must correspond to an existing user account');
+  }
+
+  const existingMember = project.members?.find(
+    (m: any) => m.userId && m.userId.toString() === user!._id.toString(),
+  );
   if (existingMember) {
     throw ApiError.conflict('User is already a member of this project');
   }
+
   const updated = await Project.findByIdAndUpdate(
     id,
-    { $push: { members: data } },
+    {
+      $push: {
+        members: {
+          userId: user._id,
+          role: (data.role as string) || 'member',
+          joinedAt: new Date(),
+        },
+      },
+    },
     { new: true, runValidators: true },
   ).lean();
   if (!updated) {

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { JobApplication, UpcomingInterview, Role } from '../../types';
+import { Job, JobApplication, UpcomingInterview, Role } from '../../types';
 import { 
   Briefcase, 
   Users, 
@@ -25,15 +25,18 @@ import {
   Award,
   X,
   UserPlus,
-  Loader2
+  Loader2,
+  Building2,
+  MapPin
 } from 'lucide-react';
 import { useServerList } from '../../hooks/useServerList';
 import Pager from '../../components/list/Pager';
-import { listApplicationPage, listInterviewPage } from '../../services/recruitment';
+import { listApplicationPage, listInterviewPage, listJobPage } from '../../services/recruitment';
 
 interface RecruitmentModuleProps {
   jobApplications: JobApplication[];
   upcomingInterviews: UpcomingInterview[];
+  jobs: Job[];
   currentRole: Role;
   onAddApplication: (app: Omit<JobApplication, 'id'>) => void;
   onUpdateApplication: (app: JobApplication) => void;
@@ -41,20 +44,43 @@ interface RecruitmentModuleProps {
   onAddInterview: (int: Omit<UpcomingInterview, 'id'>) => void;
   onUpdateInterview: (int: UpcomingInterview) => void;
   onDeleteInterview: (id: string) => void;
+  onAddJob: (job: Omit<Job, 'id'>) => void;
+  onUpdateJob: (job: Job) => void;
+  onDeleteJob: (id: string) => void;
 }
 
 export default function RecruitmentModule({
   jobApplications,
   upcomingInterviews,
+  jobs,
   currentRole,
   onAddApplication,
   onUpdateApplication,
   onDeleteApplication,
   onAddInterview,
   onUpdateInterview,
-  onDeleteInterview
+  onDeleteInterview,
+  onAddJob,
+  onUpdateJob,
+  onDeleteJob
 }: RecruitmentModuleProps) {
-  const [activeSubTab, setActiveSubTab] = useState<'applications' | 'interviews'>('applications');
+  const [activeSubTab, setActiveSubTab] = useState<'applications' | 'interviews' | 'jobs'>('applications');
+  
+  // Server-driven tables: Job Postings
+  const jobList = useServerList({
+    fetcher: ({ page, limit, sortBy, sortOrder, filters }) =>
+      listJobPage({
+        page,
+        limit,
+        sortBy,
+        sortOrder,
+        search: filters.search || undefined,
+        status: filters.status || undefined,
+      }),
+    defaultLimit: 10,
+    defaultSortBy: 'createdAt',
+    defaultSortOrder: 'desc',
+  });
   
   // Server-driven tables: Candidate Applications
   const applications = useServerList({
@@ -98,12 +124,30 @@ export default function RecruitmentModule({
   const [appCandidateName, setAppCandidateName] = useState('');
   const [appEmail, setAppEmail] = useState('');
   const [appPhone, setAppPhone] = useState('');
+  const [appJobId, setAppJobId] = useState('');
   const [appRoleApplied, setAppRoleApplied] = useState('');
   const [appStage, setAppStage] = useState<JobApplication['stage']>('Applied');
   const [appExperience, setAppExperience] = useState(3);
   const [appRating, setAppRating] = useState(3);
   const [appSource, setAppSource] = useState('LinkedIn');
   const [appNotes, setAppNotes] = useState('');
+
+  // Modal States: Job Posting CRUD
+  const [isAddJobOpen, setIsAddJobOpen] = useState(false);
+  const [isEditJobOpen, setIsEditJobOpen] = useState(false);
+  const [editingJob, setEditingJob] = useState<Job | null>(null);
+
+  // Form Fields: Job Posting
+  const [jobTitle, setJobTitle] = useState('');
+  const [jobDepartment, setJobDepartment] = useState('');
+  const [jobLocation, setJobLocation] = useState('');
+  const [jobEmploymentType, setJobEmploymentType] = useState<Job['employmentType']>('Full-Time');
+  const [jobOpenings, setJobOpenings] = useState(1);
+  const [jobSalaryMin, setJobSalaryMin] = useState('');
+  const [jobSalaryMax, setJobSalaryMax] = useState('');
+  const [jobDescription, setJobDescription] = useState('');
+  const [jobRequirements, setJobRequirements] = useState('');
+  const [jobStatus, setJobStatus] = useState<Job['status']>('Open');
 
   // Modal States: Upcoming Interview CRUD
   const [isAddIntOpen, setIsAddIntOpen] = useState(false);
@@ -133,6 +177,7 @@ export default function RecruitmentModule({
     setAppCandidateName('');
     setAppEmail('');
     setAppPhone('');
+    setAppJobId('');
     setAppRoleApplied('');
     setAppStage('Applied');
     setAppExperience(3);
@@ -147,6 +192,7 @@ export default function RecruitmentModule({
     if (!appCandidateName.trim() || !appEmail.trim() || !appRoleApplied.trim()) return;
 
     onAddApplication({
+      jobId: appJobId || undefined,
       candidateName: appCandidateName,
       email: appEmail,
       phone: appPhone,
@@ -167,6 +213,7 @@ export default function RecruitmentModule({
     setAppCandidateName(app.candidateName);
     setAppEmail(app.email);
     setAppPhone(app.phone);
+    setAppJobId(app.jobId || '');
     setAppRoleApplied(app.roleApplied);
     setAppStage(app.stage);
     setAppExperience(app.experienceYears);
@@ -182,6 +229,7 @@ export default function RecruitmentModule({
 
     onUpdateApplication({
       ...editingApp,
+      jobId: appJobId || undefined,
       candidateName: appCandidateName,
       email: appEmail,
       phone: appPhone,
@@ -201,6 +249,87 @@ export default function RecruitmentModule({
     if (confirm('Are you sure you want to remove this candidate application? All scheduled interviews for this candidate will remain or can be rescheduled.')) {
       onDeleteApplication(appId);
       applications.refresh();
+    }
+  };
+
+  // -------------------------------------------------------------
+  // HANDLERS: JOB POSTINGS
+  // -------------------------------------------------------------
+  const handleOpenAddJob = () => {
+    setJobTitle('');
+    setJobDepartment('');
+    setJobLocation('');
+    setJobEmploymentType('Full-Time');
+    setJobOpenings(1);
+    setJobSalaryMin('');
+    setJobSalaryMax('');
+    setJobDescription('');
+    setJobRequirements('');
+    setJobStatus('Open');
+    setIsAddJobOpen(true);
+  };
+
+  const handleAddJobSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!jobTitle.trim()) return;
+
+    onAddJob({
+      title: jobTitle,
+      department: jobDepartment,
+      location: jobLocation,
+      employmentType: jobEmploymentType,
+      openings: Number(jobOpenings) || 1,
+      salaryMin: jobSalaryMin ? Number(jobSalaryMin) : undefined,
+      salaryMax: jobSalaryMax ? Number(jobSalaryMax) : undefined,
+      description: jobDescription,
+      requirements: jobRequirements,
+      status: jobStatus
+    });
+    setIsAddJobOpen(false);
+    jobList.refresh();
+  };
+
+  const handleOpenEditJob = (job: Job) => {
+    setEditingJob(job);
+    setJobTitle(job.title);
+    setJobDepartment(job.department);
+    setJobLocation(job.location);
+    setJobEmploymentType(job.employmentType);
+    setJobOpenings(job.openings);
+    setJobSalaryMin(job.salaryMin ? String(job.salaryMin) : '');
+    setJobSalaryMax(job.salaryMax ? String(job.salaryMax) : '');
+    setJobDescription(job.description || '');
+    setJobRequirements(job.requirements || '');
+    setJobStatus(job.status);
+    setIsEditJobOpen(true);
+  };
+
+  const handleEditJobSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingJob || !jobTitle.trim()) return;
+
+    onUpdateJob({
+      ...editingJob,
+      title: jobTitle,
+      department: jobDepartment,
+      location: jobLocation,
+      employmentType: jobEmploymentType,
+      openings: Number(jobOpenings) || 1,
+      salaryMin: jobSalaryMin ? Number(jobSalaryMin) : undefined,
+      salaryMax: jobSalaryMax ? Number(jobSalaryMax) : undefined,
+      description: jobDescription,
+      requirements: jobRequirements,
+      status: jobStatus
+    });
+    setIsEditJobOpen(false);
+    setEditingJob(null);
+    jobList.refresh();
+  };
+
+  const handleDeleteJob = (jobId: string) => {
+    if (confirm('Are you sure you want to delete this job posting? Linked candidates and interviews will be unlinked but not deleted.')) {
+      onDeleteJob(jobId);
+      jobList.refresh();
     }
   };
 
@@ -329,6 +458,20 @@ export default function RecruitmentModule({
     }
   };
 
+  // Job Status Styles Mapper
+  const getJobStatusStyle = (status: Job['status']) => {
+    switch (status) {
+      case 'Open':
+        return 'bg-emerald-50 text-emerald-700 border-emerald-200';
+      case 'Filled':
+        return 'bg-blue-50 text-blue-700 border-blue-200';
+      case 'On Hold':
+        return 'bg-amber-50 text-amber-700 border-amber-200';
+      default:
+        return 'bg-slate-100 text-slate-600 border-slate-200';
+    }
+  };
+
   return (
     <div className="space-y-6 text-slate-800 animate-fadeIn">
       
@@ -403,6 +546,17 @@ export default function RecruitmentModule({
               <Calendar className="w-3.5 h-3.5 text-blue-500" />
               <span>Upcoming Interviews ({interviews.pagination.totalItems})</span>
             </button>
+          <button
+              onClick={() => setActiveSubTab('jobs')}
+              className={`px-4 py-2 rounded-lg text-xs font-black transition cursor-pointer flex items-center gap-2 ${
+                activeSubTab === 'jobs'
+                  ? 'bg-white text-slate-900 shadow-xs'
+                  : 'text-slate-500 hover:text-slate-950'
+              }`}
+            >
+              <Briefcase className="w-3.5 h-3.5 text-teal-600" />
+              <span>Job Postings ({jobList.pagination.totalItems})</span>
+            </button>
           </div>
 
           <div className="flex items-center gap-2">
@@ -413,6 +567,14 @@ export default function RecruitmentModule({
               >
                 <Plus className="w-4 h-4 stroke-[2.5px]" />
                 <span>Add Candidate</span>
+              </button>
+            ) : activeSubTab === 'jobs' ? (
+              <button
+                onClick={handleOpenAddJob}
+                className="px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-xs font-black transition flex items-center gap-1.5 shadow-xs cursor-pointer"
+              >
+                <Plus className="w-4 h-4 stroke-[2.5px]" />
+                <span>Create Job</span>
               </button>
             ) : (
               <button
@@ -723,6 +885,124 @@ export default function RecruitmentModule({
           </div>
         )}
 
+        {/* -------------------------------------------------------------
+            TAB CONTENT: JOB POSTINGS CRUD
+            ------------------------------------------------------------- */}
+        {activeSubTab === 'jobs' && (
+          <div className="pt-4 space-y-4 animate-fadeIn">
+
+            {/* Filter Panel */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="relative">
+                <Search className="absolute left-3 top-2.5 w-3.5 h-3.5 text-slate-400" />
+                <input
+                  type="text"
+                  placeholder="Search by title, department, location..."
+                  value={jobList.filters.search ?? ''}
+                  onChange={(e) => jobList.setFilter('search', e.target.value)}
+                  className="w-full bg-slate-50 border border-slate-100 pl-9 pr-4 py-2 rounded-xl text-xs font-bold text-slate-700 focus:outline-none focus:bg-white focus:border-teal-300"
+                />
+              </div>
+
+              <div>
+                <select
+                  value={jobList.filters.status ?? ''}
+                  onChange={(e) => jobList.setFilter('status', e.target.value)}
+                  className="w-full bg-slate-50 border border-slate-100 px-3 py-2 rounded-xl text-xs font-bold text-slate-600 focus:outline-none"
+                >
+                  <option value="">All Job Statuses</option>
+                  <option value="Open">Open</option>
+                  <option value="On Hold">On Hold</option>
+                  <option value="Closed">Closed</option>
+                  <option value="Filled">Filled</option>
+                </select>
+              </div>
+            </div>
+
+            {/* Jobs Table */}
+            <div className="overflow-x-auto border border-slate-100 rounded-xl">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="bg-slate-50 text-[10px] font-black text-slate-400 uppercase tracking-wider border-b border-slate-100">
+                    <th className="p-4">Job Title</th>
+                    <th className="p-4">Employment Type</th>
+                    <th className="p-4">Openings</th>
+                    <th className="p-4">Salary Range</th>
+                    <th className="p-4">Status</th>
+                    <th className="p-4 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-50 text-xs">
+                  {jobList.loading ? (
+                    <tr>
+                      <td colSpan={6} className="text-center py-10 text-slate-400 font-semibold">
+                        <Loader2 className="w-5 h-5 animate-spin opacity-60 mx-auto" />
+                        <span className="block mt-2">Loading job postings…</span>
+                      </td>
+                    </tr>
+                  ) : jobList.items.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="text-center py-8 text-slate-400 font-semibold">
+                        No job postings found. Create your first job posting.
+                      </td>
+                    </tr>
+                  ) : (
+                    jobList.items.map((job) => (
+                      <tr key={job.id} className="hover:bg-slate-50/50 transition">
+                        <td className="p-4">
+                          <div className="font-extrabold text-slate-800 flex items-center gap-1.5">
+                            <Briefcase className="w-3.5 h-3.5 text-teal-500" />
+                            <span>{job.title}</span>
+                          </div>
+                          <div className="text-[10px] text-slate-400 font-bold mt-0.5 flex flex-wrap items-center gap-x-2">
+                            {job.department && <span className="flex items-center gap-1"><Building2 className="w-3 h-3" /> {job.department}</span>}
+                            {job.location && <span className="flex items-center gap-1"><MapPin className="w-3 h-3" /> {job.location}</span>}
+                          </div>
+                        </td>
+                        <td className="p-4 font-bold text-slate-600">{job.employmentType}</td>
+                        <td className="p-4 font-bold text-slate-600">{job.openings}</td>
+                        <td className="p-4 text-slate-500 font-medium">
+                          {job.salaryMin && job.salaryMax
+                            ? `$${job.salaryMin.toLocaleString()} – $${job.salaryMax.toLocaleString()}`
+                            : job.salaryMin
+                            ? `From $${job.salaryMin.toLocaleString()}`
+                            : 'Not specified'}
+                        </td>
+                        <td className="p-4">
+                          <span className={`px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider border ${getJobStatusStyle(job.status)}`}>
+                            {job.status}
+                          </span>
+                        </td>
+                        <td className="p-4 text-right">
+                          <div className="flex items-center gap-1.5 justify-end">
+                            <button
+                              onClick={() => handleOpenEditJob(job)}
+                              className="p-1.5 bg-white hover:bg-slate-100 text-slate-500 hover:text-teal-600 rounded-lg border border-slate-100 transition shrink-0 cursor-pointer"
+                              title="Edit job posting"
+                            >
+                              <Edit2 className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              onClick={() => handleDeleteJob(job.id)}
+                              className="p-1.5 bg-white hover:bg-rose-50 hover:border-rose-150 text-slate-400 hover:text-rose-600 rounded-lg border border-slate-100 transition shrink-0 cursor-pointer"
+                              title="Delete job posting"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+
+            <Pager pagination={jobList.pagination} page={jobList.page} onPageChange={jobList.setPage} />
+
+          </div>
+        )}
+
       </div>
 
       {/* -------------------------------------------------------------
@@ -746,6 +1026,27 @@ export default function RecruitmentModule({
 
             <form onSubmit={handleAddAppSubmit} className="p-5 space-y-4">
               
+              <div className="space-y-1">
+                <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Linked Job Posting</label>
+                <select
+                  value={appJobId}
+                  onChange={(e) => {
+                    const id = e.target.value;
+                    setAppJobId(id);
+                    const job = jobs.find((j) => j.id === id);
+                    if (job) setAppRoleApplied(job.title);
+                  }}
+                  className="w-full bg-slate-50 border border-slate-150 px-3 py-2 rounded-xl text-xs font-bold text-slate-700 focus:outline-none"
+                >
+                  <option value="">No linked job (manual role)</option>
+                  {jobs.map((job) => (
+                    <option key={job.id} value={job.id}>
+                      {job.title} — {job.status}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
               <div className="space-y-1">
                 <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Candidate Full Name</label>
                 <input
@@ -907,6 +1208,27 @@ export default function RecruitmentModule({
 
             <form onSubmit={handleEditAppSubmit} className="p-5 space-y-4">
               
+              <div className="space-y-1">
+                <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Linked Job Posting</label>
+                <select
+                  value={appJobId}
+                  onChange={(e) => {
+                    const id = e.target.value;
+                    setAppJobId(id);
+                    const job = jobs.find((j) => j.id === id);
+                    if (job) setAppRoleApplied(job.title);
+                  }}
+                  className="w-full bg-slate-50 border border-slate-150 px-3 py-2 rounded-xl text-xs font-bold text-slate-700 focus:outline-none"
+                >
+                  <option value="">No linked job (manual role)</option>
+                  {jobs.map((job) => (
+                    <option key={job.id} value={job.id}>
+                      {job.title} — {job.status}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
               <div className="space-y-1">
                 <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Candidate Full Name</label>
                 <input
@@ -1338,6 +1660,342 @@ export default function RecruitmentModule({
                   className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer"
                 >
                   Save Reschedule
+                </button>
+              </div>
+
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* -------------------------------------------------------------
+          MODAL: CREATE JOB POSTING
+          ------------------------------------------------------------- */}
+      {isAddJobOpen && (
+        <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl border border-slate-150 shadow-xl max-w-lg w-full overflow-hidden animate-fadeIn text-left">
+            <div className="p-5 border-b border-slate-100 flex items-center justify-between">
+              <h3 className="text-sm font-black text-slate-900 uppercase tracking-tight flex items-center gap-2">
+                <Briefcase className="w-4 h-4 text-teal-500" />
+                <span>Create Job Posting</span>
+              </h3>
+              <button 
+                onClick={() => setIsAddJobOpen(false)}
+                className="text-slate-400 hover:text-slate-600 hover:bg-slate-50 p-1.5 rounded-lg transition cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleAddJobSubmit} className="p-5 space-y-4">
+              
+              <div className="space-y-1">
+                <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Job Title</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. Senior Frontend Engineer"
+                  value={jobTitle}
+                  onChange={(e) => setJobTitle(e.target.value)}
+                  className="w-full bg-slate-50 border border-slate-150 px-3.5 py-2 rounded-xl text-xs font-bold text-slate-700 focus:outline-none"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-1">
+                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Department</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Engineering"
+                    value={jobDepartment}
+                    onChange={(e) => setJobDepartment(e.target.value)}
+                    className="w-full bg-slate-50 border border-slate-150 px-3.5 py-2 rounded-xl text-xs font-bold text-slate-700 focus:outline-none"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Location</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Remote / Sydney"
+                    value={jobLocation}
+                    onChange={(e) => setJobLocation(e.target.value)}
+                    className="w-full bg-slate-50 border border-slate-150 px-3.5 py-2 rounded-xl text-xs font-bold text-slate-700 focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-3 gap-4">
+                <div className="space-y-1">
+                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Employment Type</label>
+                  <select
+                    value={jobEmploymentType}
+                    onChange={(e) => setJobEmploymentType(e.target.value as any)}
+                    className="w-full bg-slate-50 border border-slate-150 px-3 py-2 rounded-xl text-xs font-bold text-slate-700 focus:outline-none"
+                  >
+                    <option value="Full-Time">Full-Time</option>
+                    <option value="Part-Time">Part-Time</option>
+                    <option value="Contract">Contract</option>
+                    <option value="Intern">Intern</option>
+                  </select>
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Openings</label>
+                  <input
+                    type="number"
+                    min="1"
+                    max="100"
+                    required
+                    value={jobOpenings}
+                    onChange={(e) => setJobOpenings(Number(e.target.value))}
+                    className="w-full bg-slate-50 border border-slate-150 px-3.5 py-2 rounded-xl text-xs font-bold text-slate-700 focus:outline-none"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Status</label>
+                  <select
+                    value={jobStatus}
+                    onChange={(e) => setJobStatus(e.target.value as any)}
+                    className="w-full bg-slate-50 border border-slate-150 px-3 py-2 rounded-xl text-xs font-bold text-slate-700 focus:outline-none"
+                  >
+                    <option value="Open">Open</option>
+                    <option value="On Hold">On Hold</option>
+                    <option value="Closed">Closed</option>
+                    <option value="Filled">Filled</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-1">
+                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Salary Min (USD)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    placeholder="e.g. 80000"
+                    value={jobSalaryMin}
+                    onChange={(e) => setJobSalaryMin(e.target.value)}
+                    className="w-full bg-slate-50 border border-slate-150 px-3.5 py-2 rounded-xl text-xs font-bold text-slate-700 focus:outline-none"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Salary Max (USD)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    placeholder="e.g. 120000"
+                    value={jobSalaryMax}
+                    onChange={(e) => setJobSalaryMax(e.target.value)}
+                    className="w-full bg-slate-50 border border-slate-150 px-3.5 py-2 rounded-xl text-xs font-bold text-slate-700 focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Job Description</label>
+                <textarea
+                  placeholder="Responsibilities, team, mission..."
+                  value={jobDescription}
+                  onChange={(e) => setJobDescription(e.target.value)}
+                  rows={3}
+                  className="w-full bg-slate-50 border border-slate-150 p-3 rounded-xl text-xs font-bold text-slate-700 focus:outline-none focus:bg-white focus:border-teal-300"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Requirements</label>
+                <textarea
+                  placeholder="Skills, qualifications, years of experience..."
+                  value={jobRequirements}
+                  onChange={(e) => setJobRequirements(e.target.value)}
+                  rows={3}
+                  className="w-full bg-slate-50 border border-slate-150 p-3 rounded-xl text-xs font-bold text-slate-700 focus:outline-none focus:bg-white focus:border-teal-300"
+                />
+              </div>
+
+              <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsAddJobOpen(false)}
+                  className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-xl text-xs font-bold transition cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-5 py-2 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer"
+                >
+                  Create Job
+                </button>
+              </div>
+
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* -------------------------------------------------------------
+          MODAL: EDIT JOB POSTING
+          ------------------------------------------------------------- */}
+      {isEditJobOpen && editingJob && (
+        <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl border border-slate-150 shadow-xl max-w-lg w-full overflow-hidden animate-fadeIn text-left">
+            <div className="p-5 border-b border-slate-100 flex items-center justify-between">
+              <h3 className="text-sm font-black text-slate-900 uppercase tracking-tight flex items-center gap-2">
+                <Edit2 className="w-4 h-4 text-teal-500" />
+                <span>Edit Job Posting</span>
+              </h3>
+              <button 
+                onClick={() => {
+                  setIsEditJobOpen(false);
+                  setEditingJob(null);
+                }}
+                className="text-slate-400 hover:text-slate-600 hover:bg-slate-50 p-1.5 rounded-lg transition cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleEditJobSubmit} className="p-5 space-y-4">
+              
+              <div className="space-y-1">
+                <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Job Title</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. Senior Frontend Engineer"
+                  value={jobTitle}
+                  onChange={(e) => setJobTitle(e.target.value)}
+                  className="w-full bg-slate-50 border border-slate-150 px-3.5 py-2 rounded-xl text-xs font-bold text-slate-700 focus:outline-none"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-1">
+                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Department</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Engineering"
+                    value={jobDepartment}
+                    onChange={(e) => setJobDepartment(e.target.value)}
+                    className="w-full bg-slate-50 border border-slate-150 px-3.5 py-2 rounded-xl text-xs font-bold text-slate-700 focus:outline-none"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Location</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Remote / Sydney"
+                    value={jobLocation}
+                    onChange={(e) => setJobLocation(e.target.value)}
+                    className="w-full bg-slate-50 border border-slate-150 px-3.5 py-2 rounded-xl text-xs font-bold text-slate-700 focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-3 gap-4">
+                <div className="space-y-1">
+                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Employment Type</label>
+                  <select
+                    value={jobEmploymentType}
+                    onChange={(e) => setJobEmploymentType(e.target.value as any)}
+                    className="w-full bg-slate-50 border border-slate-150 px-3 py-2 rounded-xl text-xs font-bold text-slate-700 focus:outline-none"
+                  >
+                    <option value="Full-Time">Full-Time</option>
+                    <option value="Part-Time">Part-Time</option>
+                    <option value="Contract">Contract</option>
+                    <option value="Intern">Intern</option>
+                  </select>
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Openings</label>
+                  <input
+                    type="number"
+                    min="1"
+                    max="100"
+                    required
+                    value={jobOpenings}
+                    onChange={(e) => setJobOpenings(Number(e.target.value))}
+                    className="w-full bg-slate-50 border border-slate-150 px-3.5 py-2 rounded-xl text-xs font-bold text-slate-700 focus:outline-none"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Status</label>
+                  <select
+                    value={jobStatus}
+                    onChange={(e) => setJobStatus(e.target.value as any)}
+                    className="w-full bg-slate-50 border border-slate-150 px-3 py-2 rounded-xl text-xs font-bold text-slate-700 focus:outline-none"
+                  >
+                    <option value="Open">Open</option>
+                    <option value="On Hold">On Hold</option>
+                    <option value="Closed">Closed</option>
+                    <option value="Filled">Filled</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-1">
+                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Salary Min (USD)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    placeholder="e.g. 80000"
+                    value={jobSalaryMin}
+                    onChange={(e) => setJobSalaryMin(e.target.value)}
+                    className="w-full bg-slate-50 border border-slate-150 px-3.5 py-2 rounded-xl text-xs font-bold text-slate-700 focus:outline-none"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Salary Max (USD)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    placeholder="e.g. 120000"
+                    value={jobSalaryMax}
+                    onChange={(e) => setJobSalaryMax(e.target.value)}
+                    className="w-full bg-slate-50 border border-slate-150 px-3.5 py-2 rounded-xl text-xs font-bold text-slate-700 focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Job Description</label>
+                <textarea
+                  placeholder="Responsibilities, team, mission..."
+                  value={jobDescription}
+                  onChange={(e) => setJobDescription(e.target.value)}
+                  rows={3}
+                  className="w-full bg-slate-50 border border-slate-150 p-3 rounded-xl text-xs font-bold text-slate-700 focus:outline-none focus:bg-white focus:border-teal-300"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Requirements</label>
+                <textarea
+                  placeholder="Skills, qualifications, years of experience..."
+                  value={jobRequirements}
+                  onChange={(e) => setJobRequirements(e.target.value)}
+                  rows={3}
+                  className="w-full bg-slate-50 border border-slate-150 p-3 rounded-xl text-xs font-bold text-slate-700 focus:outline-none focus:bg-white focus:border-teal-300"
+                />
+              </div>
+
+              <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsEditJobOpen(false);
+                    setEditingJob(null);
+                  }}
+                  className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-xl text-xs font-bold transition cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-5 py-2 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer"
+                >
+                  Save Changes
                 </button>
               </div>
 
