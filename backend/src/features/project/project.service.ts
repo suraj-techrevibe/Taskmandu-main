@@ -290,6 +290,7 @@ export async function addComment(
     authorName: actor.name,
     authorRole: actor.role,
     text,
+    createdAt: new Date().toISOString(),
   };
   const project = await Project.findOneAndUpdate(
     { _id: id, 'tasks._id': taskId },
@@ -309,7 +310,7 @@ export async function addSubTask(
 ): Promise<Lean<Project>> {
   const project = await Project.findOneAndUpdate(
     { _id: id, 'tasks._id': taskId },
-    { $push: { 'tasks.$.subTasks': data } },
+    { $push: { 'tasks.$.subTasks': { ...data, createdAt: new Date().toISOString() } } },
     { new: true, runValidators: true },
   ).lean();
   if (!project) {
@@ -378,6 +379,7 @@ export async function addSubTaskComment(
     authorName: actor.name,
     authorRole: actor.role,
     text,
+    createdAt: new Date().toISOString(),
   };
   const project = await Project.findOneAndUpdate(
     { _id: id, 'tasks._id': taskId, 'tasks.subTasks._id': subTaskId },

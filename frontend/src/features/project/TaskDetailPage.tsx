@@ -9,6 +9,7 @@ import {
   Clock,
   FolderKanban,
   ListTodo,
+  Loader2,
   MessageSquare,
   Plus,
   Send,
@@ -156,8 +157,12 @@ export default function TaskDetailPage({
     toast.success('Description updated.');
   };
 
+  const [confirmDeleteTask, setConfirmDeleteTask] = useState(false);
+  const [deletingTask, setDeletingTask] = useState(false);
+
   const handleDeleteTask = () => {
-    if (!window.confirm('Delete this task and all its comments and sub-tasks?')) return;
+    if (!project || !task) return;
+    setDeletingTask(true);
     projectApi
       .deleteProjectTask(project._id, task.id)
       .then(() => {
@@ -165,7 +170,8 @@ export default function TaskDetailPage({
         onAddNotification('Task Removed', `Task "${task.title}" was deleted.`, 'task');
         navigate(`/projects/${project._id}`);
       })
-      .catch(() => {});
+      .catch(() => setDeletingTask(false))
+      .finally(() => setDeletingTask(false));
   };
 
   return (
@@ -205,8 +211,8 @@ export default function TaskDetailPage({
 
           <div className="flex items-center gap-2 shrink-0">
             <button
-              onClick={handleDeleteTask}
-              className="px-3 py-2 rounded-xl border border-slate-200 text-slate-400 hover:text-rose-600 hover:bg-rose-50 hover:border-rose-200 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
+              onClick={() => setConfirmDeleteTask(true)}
+              className="px-3 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-sm shadow-rose-600/20"
             >
               <Trash2 className="w-3.5 h-3.5" />
               Delete
@@ -499,6 +505,43 @@ export default function TaskDetailPage({
           </div>
         </div>
       </div>
+
+      {/* Delete task confirmation */}
+      {confirmDeleteTask && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm px-4">
+          <div className="w-full max-w-sm bg-white rounded-2xl shadow-xl p-5 animate-fadeIn">
+            <div className="flex items-start gap-3">
+              <div className="h-9 w-9 shrink-0 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center">
+                <Trash2 className="w-4 h-4" />
+              </div>
+              <div>
+                <h4 className="text-sm font-black text-slate-900">Delete task?</h4>
+                <p className="text-[11px] text-slate-500 font-semibold mt-1 leading-relaxed">
+                  <span className="text-slate-700">{task.title}</span> and all its comments and sub-tasks will be
+                  permanently removed from {project.name}.
+                </p>
+              </div>
+            </div>
+            <div className="pt-4 border-t border-slate-100 mt-4 flex items-center justify-end gap-2.5">
+              <button
+                onClick={() => setConfirmDeleteTask(false)}
+                disabled={deletingTask}
+                className="px-4 py-2.5 bg-slate-50 border border-slate-150 rounded-xl text-xs font-bold text-slate-600 hover:text-slate-800 transition cursor-pointer disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => void handleDeleteTask()}
+                disabled={deletingTask}
+                className="px-4 py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              >
+                {deletingTask && <Loader2 className="w-3 h-3 animate-spin" />}
+                Delete Task
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -518,6 +561,8 @@ function SubTaskSection({ task, projectId, employees, onProjectChange }: SubTask
   const [collapsedComments, setCollapsedComments] = useState<Set<string>>(new Set());
   const [commentText, setCommentText] = useState('');
   const [adding, setAdding] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<SubTask | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const subtasks = task.subTasks ?? [];
 
@@ -563,9 +608,16 @@ function SubTaskSection({ task, projectId, employees, onProjectChange }: SubTask
       .catch(() => {});
   };
 
-  const handleDelete = (subId: string) => {
-    if (!window.confirm('Delete this sub-task and all its comments?')) return;
-    projectApi.deleteSubTask(projectId, task.id, subId).then(onProjectChange).catch(() => {});
+  const handleDelete = (sub: SubTask) => {
+    setDeleting(true);
+    projectApi
+      .deleteSubTask(projectId, task.id, sub.id)
+      .then(onProjectChange)
+      .catch(() => setDeleting(false))
+      .finally(() => {
+        setDeleting(false);
+        setDeleteTarget(null);
+      });
   };
 
   const handleComment = (e: React.FormEvent, subId: string) => {
@@ -636,7 +688,7 @@ function SubTaskSection({ task, projectId, employees, onProjectChange }: SubTask
                   <span className="text-[9px] font-bold">{sub.comments?.length ?? 0}</span>
                 </button>
                 <button
-                  onClick={() => handleDelete(sub.id)}
+                  onClick={() => setDeleteTarget(sub)}
                   className="p-1 text-rose-500 hover:text-rose-700 hover:bg-rose-50 rounded transition cursor-pointer"
                   title="Delete sub-task"
                 >
@@ -743,6 +795,43 @@ function SubTaskSection({ task, projectId, employees, onProjectChange }: SubTask
           <Plus className="w-3 h-3" />
           Add Sub-task
         </button>
+      )}
+
+      {/* Delete sub-task confirmation */}
+      {deleteTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm px-4">
+          <div className="w-full max-w-sm bg-white rounded-2xl shadow-xl p-5 animate-fadeIn">
+            <div className="flex items-start gap-3">
+              <div className="h-9 w-9 shrink-0 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center">
+                <Trash2 className="w-4 h-4" />
+              </div>
+              <div>
+                <h4 className="text-sm font-black text-slate-900">Delete sub-task?</h4>
+                <p className="text-[11px] text-slate-500 font-semibold mt-1 leading-relaxed">
+                  <span className="text-slate-700">{deleteTarget.title}</span> and all its comments will be
+                  permanently removed.
+                </p>
+              </div>
+            </div>
+            <div className="pt-4 border-t border-slate-100 mt-4 flex items-center justify-end gap-2.5">
+              <button
+                onClick={() => setDeleteTarget(null)}
+                disabled={deleting}
+                className="px-4 py-2.5 bg-slate-50 border border-slate-150 rounded-xl text-xs font-bold text-slate-600 hover:text-slate-800 transition cursor-pointer disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => void handleDelete(deleteTarget)}
+                disabled={deleting}
+                className="px-4 py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              >
+                {deleting && <Loader2 className="w-3 h-3 animate-spin" />}
+                Delete Sub-task
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );
