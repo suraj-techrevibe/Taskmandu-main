@@ -54,9 +54,12 @@ export default function ProfileModule({ user, employees, onUserUpdated }: Profil
   const [phone, setPhone] = useState(user.phone ?? '');
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
-  const linkedEmployee = user.employeeId
-    ? employees.find((e) => e.employeeId === user.employeeId)
-    : undefined;
+const linkedEmployee =
+  (user.employeeId
+    ? employees.find((e) => e.employeeId === user.employeeId) ||
+      employees.find((e) => e.id === user.employeeId)
+    : undefined) ||
+  employees.find((e) => e.email.toLowerCase() === user.email.toLowerCase());
 
   const initials = user.name
     .split(' ')
