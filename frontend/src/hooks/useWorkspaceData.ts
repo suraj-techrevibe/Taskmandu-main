@@ -31,7 +31,7 @@ import { addDaysStr, todayStr } from '../utils/date';
  * offboarding, tasks, notifications, leaves, recruitment) plus all CRUD handlers
  * backed by the real API.
  */
-export function useWorkspaceData(enabled: boolean) {
+export function useWorkspaceData(enabled: boolean, permissions: string[]) {
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [rosters, setRosters] = useState<Roster[]>([]);
   const [attendances, setAttendances] = useState<Attendance[]>([]);
@@ -144,16 +144,17 @@ export function useWorkspaceData(enabled: boolean) {
 
   useEffect(() => {
     if (!enabled) return;
-    void refreshEmployees();
-    void refreshAttendance();
-    void refreshLeaves();
-    void refreshRosters();
+    // Only fetch data for modules the user can actually access (matches the sidebar).
+    if (permissions.includes('employees:view')) void refreshEmployees();
+    if (permissions.includes('attendance:view')) void refreshAttendance();
+    if (permissions.includes('leaves:view')) void refreshLeaves();
+    if (permissions.includes('rosters:view')) void refreshRosters();
     void refreshNotifications();
-    void refreshOnboardings();
-    void refreshOffboardings();
-    void refreshRecruitment();
-    void refreshTasks();
-    void refreshDepartments();
+    if (permissions.includes('onboarding:manage')) void refreshOnboardings();
+    if (permissions.includes('offboarding:view')) void refreshOffboardings();
+    if (permissions.includes('recruitment:view')) void refreshRecruitment();
+    if (permissions.includes('tasks:view')) void refreshTasks();
+    if (permissions.includes('departments:view')) void refreshDepartments();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enabled]);
 

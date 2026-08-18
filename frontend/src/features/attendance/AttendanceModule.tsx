@@ -73,20 +73,33 @@ export default function AttendanceModule({
   const onLeaveToday = todayLogs.filter((l) => l.status === 'Leave').length;
   const absentToday = Math.max(0, activeStaffCount - presentToday - onLeaveToday);
 
-  // Personal history logs
-  const myLogs = attendances.filter((att) => att.employeeId === myEmployeeId);
+  // Personal history logs (no future-dated records, newest first)
+  const myLogs = attendances
+    .filter((att) => att.employeeId === myEmployeeId && att.date <= today)
+    .sort((a, b) => b.date.localeCompare(a.date));
   const myTotalWorkingHours = myLogs.reduce((sum, log) => sum + (log.workingHours || 0), 0);
   const myLateCount = myLogs.filter((log) => log.status === 'Late').length;
   const attendancePercentage = myLogs.length === 0
     ? 0
     : Math.round((myLogs.filter((log) => log.status !== 'Leave').length / myLogs.length) * 100);
 
+  const [pendingAction, setPendingAction] = useState<'checkin' | 'checkout' | null>(null);
+
   const handleCheckInSubmit = () => {
-    onCheckIn(locationType);
+    setPendingAction('checkin');
   };
 
   const handleCheckOutSubmit = () => {
-    onCheckOut();
+    setPendingAction('checkout');
+  };
+
+  const confirmPendingAction = () => {
+    if (pendingAction === 'checkin') {
+      onCheckIn(locationType);
+    } else if (pendingAction === 'checkout') {
+      onCheckOut();
+    }
+    setPendingAction(null);
   };
 
   const allLogsWithDetails = logRows;
@@ -509,6 +522,73 @@ export default function AttendanceModule({
             )}
 
             <Pager pagination={logs.pagination} page={logs.page} onPageChange={logs.setPage} />
+          </div>
+        </div>
+      )}
+
+      {/* Check-In / Check-Out Confirmation Modal */}
+      {pendingAction && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4 animate-fadeIn">
+          <div className="bg-white rounded-2xl border border-slate-150 shadow-xl max-w-sm w-full overflow-hidden text-left">
+            <div className="p-5 border-b border-slate-100 flex items-center justify-between">
+              <h3 className="text-sm font-black text-slate-900 uppercase tracking-tight flex items-center gap-2">
+                <Clock className="w-4 h-4 text-indigo-600" />
+                <span>{pendingAction === 'checkin' ? 'Confirm Check-In' : 'Confirm Check-Out'}</span>
+              </h3>
+              <button
+                onClick={() => setPendingAction(null)}
+                className="text-xs font-bold text-slate-400 hover:text-slate-600 px-2 py-1 rounded-lg hover:bg-slate-50 transition cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="p-5 space-y-3">
+              <p className="text-xs text-slate-600 font-medium leading-relaxed">
+                {pendingAction === 'checkin'
+                  ? `You are about to check in at ${liveTime.toLocaleTimeString('en-US', { hour12: false })}.`
+                  : `You are about to check out. Your shift today started at ${
+                      myTodayLog
+                        ? new Date(myTodayLog.checkInTime).toLocaleTimeString('en-US', { hour12: false })
+                        : '--'
+                    }.`}
+              </p>
+              {pendingAction === 'checkin' && (
+                <div className="flex items-center gap-2 text-xs">
+                  <span className="text-slate-400 font-semibold">Location:</span>
+                  <span
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full font-bold ${
+                      locationType === 'WFH' ? 'bg-purple-50 text-purple-800' : 'bg-blue-50 text-blue-800'
+                    }`}
+                  >
+                    {locationType === 'WFH' ? <Home className="w-3 h-3" /> : <Building className="w-3 h-3" />}
+                    {locationType}
+                  </span>
+                </div>
+              )}
+              <p className="text-[11px] text-slate-400 font-semibold">
+                {pendingAction === 'checkin'
+                  ? 'This will mark your shift as started. Confirm to proceed.'
+                  : 'This will end your current shift and calculate your working hours.'}
+              </p>
+            </div>
+
+            <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-2.5 p-5">
+              <button
+                onClick={() => setPendingAction(null)}
+                className="px-4 py-2 rounded-xl text-xs font-bold text-slate-500 bg-slate-50 hover:bg-slate-100 border border-slate-200 transition cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={confirmPendingAction}
+                className={`px-4 py-2 rounded-xl text-xs font-black text-white transition cursor-pointer shadow-sm ${
+                  pendingAction === 'checkin' ? 'bg-indigo-600 hover:bg-indigo-700' : 'bg-red-600 hover:bg-red-700'
+                }`}
+              >
+                {pendingAction === 'checkin' ? 'Confirm Check-In' : 'Confirm Check-Out'}
+              </button>
+            </div>
           </div>
         </div>
       )}

@@ -80,16 +80,20 @@ export interface ListAttendancesOptions {
 
 function buildFilter(options: ListAttendancesOptions): FilterQuery<AttendanceDoc> {
   const filter: FilterQuery<AttendanceDoc> = {};
+  const today = new Date().toISOString().slice(0, 10);
 
   if (options.employeeId) {
     filter.employeeId = options.employeeId;
   }
   if (options.date) {
-    filter.date = options.date;
+    // No future-dated records are ever returned.
+    filter.date = options.date <= today ? options.date : { $gt: today };
   } else if (options.from || options.to) {
     filter.date = {};
     if (options.from) filter.date.$gte = options.from;
-    if (options.to) filter.date.$lte = options.to;
+    filter.date.$lte = options.to && options.to < today ? options.to : today;
+  } else {
+    filter.date = { $lte: today };
   }
   if (options.status) {
     filter.status = options.status;
@@ -131,10 +135,13 @@ export async function getAttendanceById(id: string): Promise<Lean<Attendance>> {
 
 export async function getMyRecent(employeeId: string, from?: string, to?: string, limit = 30) {
   const filter: FilterQuery<AttendanceDoc> = { employeeId };
+  const today = new Date().toISOString().slice(0, 10);
   if (from || to) {
     filter.date = {};
     if (from) filter.date.$gte = from;
-    if (to) filter.date.$lte = to;
+    filter.date.$lte = to && to < today ? to : today;
+  } else {
+    filter.date = { $lte: today };
   }
 
   return Attendance.find(filter).sort({ date: -1 }).limit(limit).lean();

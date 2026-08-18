@@ -52,7 +52,10 @@ export default function App() {
   const location = useLocation();
 
   // All workspace data + CRUD handlers live in this hook
-  const workspace = useWorkspaceData(sessionStatus === 'authenticated');
+  const workspace = useWorkspaceData(
+    sessionStatus === 'authenticated',
+    currentUser?.permissions ?? [],
+  );
 
   const handleSidebarNav = (tabId: string) => {
     navigate(routeByTab[tabId]?.path ?? '/dashboard');
