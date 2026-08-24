@@ -27,3 +27,25 @@ export const APP_ROUTES: AppRouteInfo[] = [
 export const routeByTab: Record<string, AppRouteInfo> = Object.fromEntries(
   APP_ROUTES.map((r) => [r.id, r]),
 );
+
+export interface RouteTitlePattern {
+  pattern: RegExp;
+  title: string;
+}
+
+// Dynamic / public routes that are not part of APP_ROUTES (checked in order)
+export const ROUTE_TITLE_PATTERNS: RouteTitlePattern[] = [
+  { pattern: /^\/reset-password\/[a-f0-9]{64}$/, title: 'Reset Password' },
+  { pattern: /^\/invite\/[a-f0-9]{64}$/, title: 'Accept Invitation' },
+  { pattern: /^\/onboarding\/decision\/[a-f0-9]{64}$/, title: 'Onboarding Decision' },
+  { pattern: /^\/projects\/[^/]+\/tasks\/[^/]+$/, title: 'Task Details' },
+  { pattern: /^\/projects\/[^/]+\/board$/, title: 'Project Board' },
+  { pattern: /^\/projects\/[^/]+$/, title: 'Project Details' },
+];
+
+export function resolveRouteTitle(pathname: string): string | null {
+  for (const { pattern, title } of ROUTE_TITLE_PATTERNS) {
+    if (pattern.test(pathname)) return title;
+  }
+  return null;
+}
