@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { Role, AuthUser } from './types';
-import { APP_ROUTES, routeByTab } from './constants/routes';
+import { APP_ROUTES, resolveRouteTitle, routeByTab } from './constants/routes';
 import { todayStr } from './utils/date';
 import { useWorkspaceData } from './hooks/useWorkspaceData';
+import { useDocumentTitle } from './hooks/useDocumentTitle';
 
 import AuthModule from './features/auth/AuthModule';
 import ResetPasswordModule from './features/auth/ResetPasswordModule';
@@ -53,6 +54,13 @@ export default function App() {
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const navigate = useNavigate();
   const location = useLocation();
+
+  // Per-route document title (must run before early returns)
+  const pageTitle = resolveRouteTitle(location.pathname);
+  const matchedRoute = APP_ROUTES.find(
+    (r) => location.pathname === r.path || location.pathname.startsWith(`${r.path}/`),
+  );
+  useDocumentTitle(pageTitle ?? matchedRoute?.label ?? null);
 
   // All workspace data + CRUD handlers live in this hook
   const workspace = useWorkspaceData(
@@ -238,7 +246,7 @@ export default function App() {
       <div className="flex-1 flex flex-col lg:flex-row lg:items-stretch">
         <Sidebar
           expanded={isSidebarExpanded}
-          onToggle={() => setIsSidebarExpanded(!isSidebarExpanded)}
+          onToggle={() => setIsSidebarExpanded((prev) => !prev)}
           onNavigate={handleSidebarNav}
           activeTab={activeTab}
           permissions={effectivePermissions}
@@ -253,7 +261,7 @@ export default function App() {
         <div className="flex-1 bg-[#F9F9FB] px-0 lg:px-8 pt-0 lg:pt-8 pb-5 lg:pb-8 space-y-6 overflow-y-auto">
           <Topbar
             title={activeTabLabel}
-            onToggleSidebar={() => setIsSidebarExpanded(!isSidebarExpanded)}
+            onToggleSidebar={() => setIsSidebarExpanded((prev) => !prev)}
             notifications={workspace.notifications}
             onMarkAllRead={workspace.handleMarkAllNotsRead}
             onClearAll={workspace.handleClearAllNots}

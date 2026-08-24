@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import type { AuthUser, Employee } from '../../types';
 import { routeByTab } from '../../constants/routes';
 import {
@@ -34,6 +34,12 @@ interface SidebarProps {
   onLogout: () => void;
   onChangePassword: () => void;
   onToast: (message: string) => void;
+}
+
+interface SearchItem {
+  name: string;
+  type: string;
+  tab: string;
 }
 
 const NAV_GROUPS: {
@@ -86,9 +92,68 @@ export default function Sidebar({
 }: SidebarProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [showSearchDropdown, setShowSearchDropdown] = useState(false);
+  const [highlightedIndex, setHighlightedIndex] = useState<number | null>(null);
+
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const searchBoxRef = useRef<HTMLDivElement>(null);
+  const resultRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const pendingFocusRef = useRef(false);
+  const expandedRef = useRef(expanded);
+  const onToggleRef = useRef(onToggle);
+
+  useEffect(() => {
+    expandedRef.current = expanded;
+  }, [expanded]);
+
+  useEffect(() => {
+    onToggleRef.current = onToggle;
+  }, [onToggle]);
+
+  // Global shortcut: Ctrl/Cmd + K focuses the sidebar search (expanding it if collapsed)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setShowSearchDropdown(true);
+        if (!expandedRef.current) {
+          pendingFocusRef.current = true;
+          onToggleRef.current();
+        } else {
+          searchInputRef.current?.focus();
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  // Deferred focus after the sidebar expands via Cmd/Ctrl + K
+  useEffect(() => {
+    if (expanded && pendingFocusRef.current) {
+      pendingFocusRef.current = false;
+      searchInputRef.current?.focus();
+    }
+  }, [expanded]);
+
+  // Close the search dropdown when clicking outside of it
+  useEffect(() => {
+    const onMouseDown = (e: MouseEvent) => {
+      if (searchBoxRef.current && !searchBoxRef.current.contains(e.target as Node)) {
+        setShowSearchDropdown(false);
+      }
+    };
+    document.addEventListener('mousedown', onMouseDown);
+    return () => document.removeEventListener('mousedown', onMouseDown);
+  }, []);
+
+  // Keep the highlighted result visible while navigating with arrow keys
+  useEffect(() => {
+    if (highlightedIndex === null) return;
+    resultRefs.current[highlightedIndex]?.scrollIntoView({ block: 'nearest' });
+  }, [highlightedIndex]);
 
   // Dynamic search data matching pages, employees, and projects
-  const searchItems = [
+  const searchItems: SearchItem[] = [
     { name: 'My Profile', type: 'Page', tab: 'profile' },
     { name: 'Dashboard', type: 'Page', tab: 'dashboard' },
     { name: 'Employee Roster', type: 'Page', tab: 'roster' },
@@ -118,6 +183,14 @@ export default function Sidebar({
       item.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
       item.type.toLowerCase().includes(searchQuery.toLowerCase()),
   );
+
+  const handleSelectItem = (item: SearchItem) => {
+    onNavigate(item.tab);
+    setSearchQuery('');
+    setShowSearchDropdown(false);
+    setHighlightedIndex(null);
+    onToast(`Navigated to ${item.name}`);
+  };
 
   return (
     <>
@@ -157,17 +230,43 @@ export default function Sidebar({
         <div className="p-3 space-y-4 flex-1 min-h-0 overflow-y-auto">
           {/* Search Input Box */}
           {expanded && (
-            <div className="relative animate-fadeIn">
+            <div className="relative animate-fadeIn" ref={searchBoxRef}>
               <Search className="absolute left-3 top-2.5 w-3.5 h-3.5 text-slate-400" />
               <input
+                ref={searchInputRef}
                 type="text"
                 placeholder="Search workspace..."
                 value={searchQuery}
                 onChange={(e) => {
                   setSearchQuery(e.target.value);
+                  setHighlightedIndex(null);
                   setShowSearchDropdown(true);
                 }}
                 onFocus={() => setShowSearchDropdown(true)}
+                onKeyDown={(e) => {
+                  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                    if (!searchQuery || filteredSearch.length === 0) return;
+                    e.preventDefault();
+                    const max = filteredSearch.length - 1;
+                    setHighlightedIndex((prev) => {
+                      if (prev === null) return e.key === 'ArrowDown' ? 0 : max;
+                      return e.key === 'ArrowDown' ? Math.min(prev + 1, max) : Math.max(prev - 1, 0);
+                    });
+                  } else if (e.key === 'Enter') {
+                    if (!searchQuery || filteredSearch.length === 0) return;
+                    e.preventDefault();
+                    handleSelectItem(filteredSearch[highlightedIndex ?? 0]);
+                  } else if (e.key === 'Escape') {
+                    if (searchQuery) {
+                      setSearchQuery('');
+                      setHighlightedIndex(null);
+                      setShowSearchDropdown(false);
+                    } else {
+                      searchInputRef.current?.blur();
+                      setShowSearchDropdown(false);
+                    }
+                  }
+                }}
                 className="w-full bg-slate-50 border border-slate-100 pl-9 pr-10 py-1.5 rounded-lg text-[11px] font-bold text-slate-700 placeholder-slate-400 focus:outline-none focus:bg-white focus:border-teal-500 transition"
               />
               {searchQuery ? (
@@ -196,13 +295,16 @@ export default function Sidebar({
                     filteredSearch.map((item, idx) => (
                       <button
                         key={idx}
-                        onClick={() => {
-                          onNavigate(item.tab);
-                          setSearchQuery('');
-                          setShowSearchDropdown(false);
-                          onToast(`Navigated to ${item.name}`);
+                        ref={(el) => {
+                          resultRefs.current[idx] = el;
                         }}
-                        className="w-full text-left text-[11px] font-bold text-slate-700 hover:bg-teal-50 hover:text-teal-900 p-2 rounded-lg transition flex items-center justify-between cursor-pointer"
+                        onClick={() => handleSelectItem(item)}
+                        onMouseEnter={() => setHighlightedIndex(idx)}
+                        className={`w-full text-left text-[11px] font-bold p-2 rounded-lg transition flex items-center justify-between cursor-pointer ${
+                          idx === highlightedIndex
+                            ? 'bg-teal-50 text-teal-900'
+                            : 'text-slate-700 hover:bg-teal-50 hover:text-teal-900'
+                        }`}
                       >
                         <span className="truncate">{item.name}</span>
                         <span className="text-[8px] font-black text-slate-400 uppercase bg-slate-100 px-1.5 py-0.5 rounded shrink-0 ml-1.5">
