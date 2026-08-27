@@ -333,7 +333,7 @@ export async function listUsers(): Promise<AuthUserJson[]> {
   const roleNames = [...new Set(users.map((u) => u.role))];
   const roles = await Role.find({ name: { $in: roleNames } }).select('name permissions').lean();
   const permissionsByRole = new Map(roles.map((r) => [r.name, r.permissions]));
-  return users.map((user) => ({ ...user, permissions: permissionsByRole.get(user.role) ?? [] }) as AuthUserJson);
+  return users.map((user) => ({ ...user, id: user._id.toString(), permissions: permissionsByRole.get(user.role) ?? [] }) as AuthUserJson);
 }
 
 export async function softDeleteUser(userId: string, actorId: string): Promise<void> {
