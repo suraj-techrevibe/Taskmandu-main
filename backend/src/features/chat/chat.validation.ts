@@ -96,6 +96,15 @@ export const sendMessageSchema = {
   headers: commonHeadersSchema,
 };
 
+export const editMessageSchema = {
+  body: z.object({
+    text: z.string().trim().min(1, 'Message cannot be empty').max(5000),
+  }),
+  query: z.object({}),
+  params: messageIdParamsSchema,
+  headers: commonHeadersSchema,
+};
+
 export const deleteMessageSchema = {
   body: z.object({}),
   query: z.object({}),

@@ -21,6 +21,8 @@ export interface ChatMessageDoc {
   senderRole: string;
   text: string;
   isNotice?: boolean;
+  isEdited?: boolean;
+  editedAt?: string | null;
   createdAt: string;
 }
 
@@ -56,6 +58,8 @@ export function mapMessage(doc: Record<string, any>): ChatMessageDoc {
     senderRole: doc.senderRole ?? '',
     text: doc.text ?? '',
     isNotice: doc.isNotice ?? false,
+    isEdited: doc.isEdited ?? false,
+    editedAt: doc.editedAt ?? null,
     createdAt: doc.createdAt,
   };
 }
@@ -83,6 +87,15 @@ export async function updateGroup(id: string, patch: Partial<CreateChatGroupInpu
 export async function sendMessage(groupId: string, text: string): Promise<ChatMessageDoc> {
   const data = await apiPost<Record<string, any>>(`/chat/${groupId}/messages`, { text });
   return mapMessage(data);
+}
+
+export async function editMessage(messageId: string, text: string): Promise<ChatMessageDoc> {
+  const data = await apiPatch<Record<string, any>>(`/chat/messages/${messageId}`, { text });
+  return mapMessage(data);
+}
+
+export async function deleteMessage(messageId: string): Promise<void> {
+  await apiDelete(`/chat/messages/${messageId}`);
 }
 
 export { mapMessage as mapChatMessage }; // re-export for realtime consumers

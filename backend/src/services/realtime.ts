@@ -103,3 +103,27 @@ export function broadcastNewMessage(group: BroadcastGroup, message: ChatMessage)
     sendToUser(memberId, event, data);
   }
 }
+
+/**
+ * Broadcast an edited message event to all connected users in the group.
+ */
+export function broadcastEditedMessage(groupId: string, message: ChatMessage): void {
+  const event = 'message:edited';
+  const data = { groupId, message };
+
+  for (const userId of clientsByUser.keys()) {
+    sendToUser(userId, event, data);
+  }
+}
+
+/**
+ * Broadcast a deleted message event to all connected users in the group.
+ */
+export function broadcastDeletedMessage(groupId: string, messageId: string): void {
+  const event = 'message:deleted';
+  const data = { groupId, messageId };
+
+  for (const userId of clientsByUser.keys()) {
+    sendToUser(userId, event, data);
+  }
+}

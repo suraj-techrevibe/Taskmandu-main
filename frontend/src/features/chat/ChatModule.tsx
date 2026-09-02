@@ -13,7 +13,9 @@ import {
   Zap,
   ArrowLeft,
   Wifi,
-  WifiOff
+  WifiOff,
+  Pencil,
+  Trash2
 } from 'lucide-react';
 import { Employee, Role } from '../../types';
 import * as chatApi from '../../services/chat';
@@ -46,6 +48,10 @@ export default function ChatModule({ employees, currentRole, currentUserId, curr
   // Modals & Panels states
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [isInviteModalOpen, setIsInviteModalOpen] = useState(false);
+
+  // Edit message state
+  const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
+  const [editingText, setEditingText] = useState('');
   
   // Create Group Form States
   const [newGroupName, setNewGroupName] = useState('');
@@ -121,9 +127,17 @@ export default function ChatModule({ employees, currentRole, currentUserId, curr
     if (!currentUserId) return;
     const socket = createChatSocket(
       (evt) => {
-        if (evt.event !== 'message:new' || !evt.data) return;
-        const data = evt.data as { groupId: string; message: Record<string, any> };
-        handleRealtimeMessage(mapChatMessage(data.message), data.groupId);
+        if (evt.event === 'message:new' && evt.data) {
+          const data = evt.data as { groupId: string; message: Record<string, any> };
+          handleRealtimeMessage(mapChatMessage(data.message), data.groupId);
+        } else if (evt.event === 'message:edited' && evt.data) {
+          const data = evt.data as { groupId: string; message: Record<string, any> };
+          const edited = mapChatMessage(data.message);
+          setMessages(prev => prev.map(m => m.id === edited.id ? edited : m));
+        } else if (evt.event === 'message:deleted' && evt.data) {
+          const data = evt.data as { groupId: string; messageId: string };
+          setMessages(prev => prev.filter(m => m.id !== data.messageId));
+        }
       },
       (connected) => setIsSocketConnected(connected),
     );
@@ -180,6 +194,29 @@ export default function ChatModule({ employees, currentRole, currentUserId, curr
         // Roll back the optimistic message if the send failed
         setMessages(prev => prev.filter(m => m.id !== tempId));
       });
+  };
+
+  const handleStartEdit = (msg: ChatMessage) => {
+    setEditingMessageId(msg.id);
+    setEditingText(msg.text);
+  };
+
+  const handleCancelEdit = () => {
+    setEditingMessageId(null);
+    setEditingText('');
+  };
+
+  const handleSaveEdit = () => {
+    if (!editingMessageId || !editingText.trim()) return;
+    const text = editingText.trim();
+    chatApi.editMessage(editingMessageId, text).catch(() => {});
+    handleCancelEdit();
+  };
+
+  const handleDeleteMessage = (msgId: string) => {
+    if (!window.confirm('Delete this message?')) return;
+    setMessages(prev => prev.filter(m => m.id !== msgId));
+    chatApi.deleteMessage(msgId).catch(() => {});
   };
 
   // EOD Template trigger
@@ -605,15 +642,72 @@ export default function ChatModule({ employees, currentRole, currentUserId, curr
                         </div>
 
                         {/* Content text */}
-                        <div className={`text-xs p-3 rounded-2xl whitespace-pre-line border leading-relaxed font-medium ${
-                          isMe 
-                            ? 'bg-blue-100 border-blue-200 text-slate-800 rounded-tr-none w-fit max-w-full'
-                            : msg.isNotice 
-                              ? 'bg-rose-50 border-rose-100 text-slate-900 rounded-tl-none ring-1 ring-rose-200/20'
-                              : 'bg-white border-slate-150 text-slate-800 rounded-tl-none'
-                        }`}>
-                          {msg.text}
-                        </div>
+                        {editingMessageId === msg.id ? (
+                          <div className="space-y-1.5">
+                            <textarea
+                              value={editingText}
+                              onChange={(e) => setEditingText(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter' && !e.shiftKey) {
+                                  e.preventDefault();
+                                  handleSaveEdit();
+                                } else if (e.key === 'Escape') {
+                                  handleCancelEdit();
+                                }
+                              }}
+                              autoFocus
+                              className="w-full bg-white border border-teal-300 rounded-xl px-3 py-2 text-xs font-medium text-slate-700 focus:outline-none focus:ring-1 focus:ring-teal-700 resize-none"
+                              rows={2}
+                            />
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                onClick={handleSaveEdit}
+                                className="px-2.5 py-1 bg-teal-800 hover:bg-teal-700 text-white text-[10px] font-bold rounded-lg transition cursor-pointer"
+                              >
+                                Save
+                              </button>
+                              <button
+                                onClick={handleCancelEdit}
+                                className="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-600 text-[10px] font-bold rounded-lg transition cursor-pointer"
+                              >
+                                Cancel
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          <div className={`group relative text-xs p-3 rounded-2xl whitespace-pre-line border leading-relaxed font-medium ${
+                            isMe 
+                              ? 'bg-blue-100 border-blue-200 text-slate-800 rounded-tr-none w-fit max-w-full'
+                              : msg.isNotice 
+                                ? 'bg-rose-50 border-rose-100 text-slate-900 rounded-tl-none ring-1 ring-rose-200/20'
+                                : 'bg-white border-slate-150 text-slate-800 rounded-tl-none'
+                          }`}>
+                            {msg.text}
+                            {msg.isEdited && (
+                              <span className="text-[8px] text-slate-400 font-semibold ml-1.5">(edited)</span>
+                            )}
+                            {(isMe || isAdminRole) && (
+                              <div className={`absolute top-0 ${isMe ? 'left-full ml-1' : 'right-full mr-1'} hidden group-hover:flex items-center gap-0.5 bg-white border border-slate-150 rounded-lg shadow-sm px-1 py-0.5 z-10`}>
+                                {isMe && (
+                                  <button
+                                    onClick={() => handleStartEdit(msg)}
+                                    className="p-1 hover:bg-slate-100 rounded transition cursor-pointer text-slate-400 hover:text-blue-600"
+                                    title="Edit message"
+                                  >
+                                    <Pencil className="w-3 h-3" />
+                                  </button>
+                                )}
+                                <button
+                                  onClick={() => handleDeleteMessage(msg.id)}
+                                  className="p-1 hover:bg-rose-50 rounded transition cursor-pointer text-slate-400 hover:text-red-600"
+                                  title="Delete message"
+                                >
+                                  <Trash2 className="w-3 h-3" />
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        )}
                       </div>
                     </div>
                   );

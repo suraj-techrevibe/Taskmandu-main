@@ -15,6 +15,7 @@ router.get('/:id/messages', validate(chatValidation.getMessagesSchema), chatCont
 router.post('/:id/messages', validate(chatValidation.sendMessageSchema), chatController.sendMessage);
 router.post('/:id/join', validate(chatValidation.joinGroupSchema), chatController.joinGroup);
 router.post('/:id/leave', validate(chatValidation.leaveGroupSchema), chatController.leaveGroup);
+router.patch('/messages/:messageId', validate(chatValidation.editMessageSchema), chatController.editMessage);
 router.delete('/messages/:messageId', validate(chatValidation.deleteMessageSchema), chatController.deleteMessage);
 
 router.delete('/:id', requirePermission('chat:manage'), validate(chatValidation.deleteGroupSchema), chatController.deleteGroup);

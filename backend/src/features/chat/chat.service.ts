@@ -3,7 +3,7 @@ import { ChatGroup, ChatMessage, type ChatGroup as GroupDoc, type ChatMessage as
 import { ApiError } from '../../utils/ApiError';
 import { parsePagination, type PaginatedResult } from '../../types/pagination';
 import type { Lean } from '../../types/lean';
-import { broadcastNewMessage } from '../../services/realtime';
+import { broadcastNewMessage, broadcastEditedMessage, broadcastDeletedMessage } from '../../services/realtime';
 
 export interface ListGroupsOptions {
   page: number;
@@ -173,11 +173,51 @@ export async function sendMessage(
   return savedMessage;
 }
 
-export async function deleteMessage(id: string): Promise<void> {
-  const result = await ChatMessage.findByIdAndDelete(id);
-  if (!result) {
+export async function editMessage(
+  id: string,
+  text: string,
+  actor: { id: string; role: string },
+): Promise<Lean<ChatMessage>> {
+  const message = await ChatMessage.findById(id);
+  if (!message) {
     throw ApiError.notFound('Message not found');
   }
+
+  const isAdmin = actor.role === 'Super Admin' || actor.role === 'HR' || actor.role === 'Manager' || actor.role === 'Team Lead';
+  if (message.senderId !== actor.id && !isAdmin) {
+    throw ApiError.forbidden('You can only edit your own messages');
+  }
+
+  message.text = text;
+  message.isEdited = true;
+  message.editedAt = new Date();
+  await message.save();
+
+  const edited = message.toObject();
+  broadcastEditedMessage(message.groupId.toString(), edited);
+
+  return edited;
+}
+
+export async function deleteMessage(
+  id: string,
+  actor: { id: string; role: string },
+): Promise<{ groupId: string }> {
+  const message = await ChatMessage.findById(id);
+  if (!message) {
+    throw ApiError.notFound('Message not found');
+  }
+
+  const isAdmin = actor.role === 'Super Admin' || actor.role === 'HR' || actor.role === 'Manager' || actor.role === 'Team Lead';
+  if (message.senderId !== actor.id && !isAdmin) {
+    throw ApiError.forbidden('You can only delete your own messages');
+  }
+
+  const groupId = message.groupId.toString();
+  await ChatMessage.findByIdAndDelete(id);
+  broadcastDeletedMessage(groupId, id);
+
+  return { groupId };
 }
 
 export function buildListOptions(query: Record<string, unknown>): ListGroupsOptions {
