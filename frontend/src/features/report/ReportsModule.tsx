@@ -92,7 +92,7 @@ export default function ReportsModule({
     if (activeTab === 'tasks') {
       if (selectedReportType === 'completed-tasks') {
         const rows = tasks
-          .map((task) => ({ ...task, emp: employees.find((e) => e.id === task.assignedToId) }))
+          .map((task) => ({ ...task, emp: employees.find((e) => (task.assignedToId || []).includes(e.id)) }))
           .filter((task) => task.status === 'Completed' && task.emp && inDept(task.emp.department))
           .map((task) => [
             task.title,
@@ -108,7 +108,7 @@ export default function ReportsModule({
         const rows = employees
           .filter((emp) => inDept(emp.department))
           .map((emp) => {
-            const empTasks = tasks.filter((t) => t.assignedToId === emp.id && t.status !== 'Completed');
+            const empTasks = tasks.filter((t) => (t.assignedToId || []).includes(emp.id) && t.status !== 'Completed');
             const totalEst = empTasks.reduce((sum, t) => sum + t.estimatedHours, 0);
             return [emp.firstName + ' ' + emp.lastName, emp.department, `${empTasks.length} items`, `${totalEst} hours`, totalEst > 12 ? 'Overloaded' : 'Normal Cap'];
           });
@@ -119,7 +119,7 @@ export default function ReportsModule({
       const today = new Date().toISOString().slice(0, 10);
       const rows = tasks
         .filter((t) => t.status !== 'Completed' && t.status !== 'Cancelled' && t.dueDate && t.dueDate < today)
-        .map((t) => [t.title, empName(t.assignedToId), t.priority, t.dueDate, t.status]);
+        .map((t) => [t.title, (t.assignedToId || []).map(id => empName(id)).filter(Boolean).join(', ') || 'Unassigned', t.priority, t.dueDate, t.status]);
       return { header: ['Task Title', 'Assigned To', 'Priority', 'Due Date', 'Status'], rows };
     }
 
@@ -409,7 +409,7 @@ export default function ReportsModule({
                 </thead>
                 <tbody className="divide-y divide-gray-100">
                   {tasks
-                    .map((task) => ({ ...task, emp: employees.find((e) => e.id === task.assignedToId) }))
+                    .map((task) => ({ ...task, emp: employees.find((e) => (task.assignedToId || []).includes(e.id)) }))
                     .filter((task) => task.status === 'Completed' && task.emp && (deptFilter === 'All' || task.emp.department === deptFilter))
                     .map((task) => (
                       <tr key={task.id} className="hover:bg-gray-50 transition">
@@ -439,7 +439,7 @@ export default function ReportsModule({
                   {employees
                     .filter((emp) => deptFilter === 'All' || emp.department === deptFilter)
                     .map((emp) => {
-                      const empTasks = tasks.filter((t) => t.assignedToId === emp.id && t.status !== 'Completed');
+            const empTasks = tasks.filter((t) => (t.assignedToId || []).includes(emp.id) && t.status !== 'Completed');
                       const totalEst = empTasks.reduce((sum, t) => sum + t.estimatedHours, 0);
 
                       return (

@@ -24,7 +24,7 @@ const taskSchema = new Schema(
   {
     title: { type: String, required: true, trim: true, maxlength: 200 },
     description: { type: String, trim: true, maxlength: 5000, default: '' },
-    assignedToId: { type: String, required: true, index: true },
+    assignedToId: { type: [String], default: [] },
     assignedByName: { type: String, trim: true, default: '' },
     createdById: { type: String, default: null },
     priority: { type: String, enum: TASK_PRIORITIES, default: 'Medium', index: true },

@@ -101,7 +101,7 @@ export default function ProjectBoardPage({
   const [prefillStatus, setPrefillStatus] = useState<Task['status']>('Assigned');
   const [newTitle, setNewTitle] = useState('');
   const [newDesc, setNewDesc] = useState('');
-  const [newAssigneeId, setNewAssigneeId] = useState('');
+  const [newAssigneeIds, setNewAssigneeIds] = useState<string[]>([]);
   const [newPriority, setNewPriority] = useState<Task['priority']>('Medium');
   const [newDue, setNewDue] = useState(new Date().toISOString().slice(0, 10));
   const [newEst, setNewEst] = useState(4);
@@ -183,14 +183,17 @@ export default function ProjectBoardPage({
     if (!project || !newTitle.trim() || !newDesc.trim()) return;
 
     const tags = newTags.split(',').map((t) => t.trim()).filter(Boolean);
-    const assignee = findEmployee(employees, newAssigneeId);
+    const assigneeNames = newAssigneeIds.map(id => {
+      const emp = findEmployee(employees, id);
+      return emp ? `${emp.firstName} ${emp.lastName}` : '';
+    }).filter(Boolean);
 
     projectApi
       .addProjectTask(project._id, {
         title: newTitle.trim(),
         description: newDesc.trim(),
-        assignedToId: newAssigneeId,
-        assignedByName: assignee ? `${assignee.firstName} ${assignee.lastName}` : '',
+        assignedToId: newAssigneeIds,
+        assignedByName: assigneeNames.join(', '),
         priority: newPriority,
         dueDate: newDue,
         estimatedHours: newEst,
@@ -202,6 +205,7 @@ export default function ProjectBoardPage({
         setNewTitle('');
         setNewDesc('');
         setNewTags('');
+        setNewAssigneeIds([]);
         toast.success('Task created.');
         onAddNotification(
           'New Scoped Task',
@@ -214,7 +218,7 @@ export default function ProjectBoardPage({
 
   const openCreateFor = (status: Task['status']) => {
     setPrefillStatus(status);
-    setNewAssigneeId(employees[0]?.id ?? '');
+    setNewAssigneeIds([]);
     setIsCreateOpen(true);
   };
 
@@ -364,7 +368,7 @@ export default function ProjectBoardPage({
                     <TaskCard
                       key={task.id}
                       task={task}
-                      assigneeName={employeeName(findEmployee(employees, task.assignedToId))}
+                      assigneeName={(task.assignedToId || []).map(id => employeeName(findEmployee(employees, id))).filter(Boolean).join(', ') || 'Unassigned'}
                       onDragStart={() => setDragTaskId(task.id)}
                       onDragEnd={() => {
                         setDragTaskId(null);
@@ -435,20 +439,30 @@ export default function ProjectBoardPage({
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1">
                   <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">
-                    Assignee
+                    Assignees
                   </label>
-                  <select
-                    value={newAssigneeId}
-                    onChange={(e) => setNewAssigneeId(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-150 px-3 py-2 rounded-xl text-xs font-bold text-slate-700 focus:outline-none"
-                  >
-                    <option value="">Unassigned</option>
+                  <div className="max-h-32 overflow-y-auto border border-slate-150 rounded-xl bg-slate-50 p-2 space-y-1">
                     {employees.map((emp) => (
-                      <option key={emp.id} value={emp.id}>
-                        {emp.firstName} {emp.lastName} · {emp.designation}
-                      </option>
+                      <label key={emp.id} className="flex items-center gap-2 cursor-pointer hover:bg-slate-100 rounded px-1 py-0.5">
+                        <input
+                          type="checkbox"
+                          checked={newAssigneeIds.includes(emp.id)}
+                          onChange={(e) => {
+                            if (e.target.checked) {
+                              setNewAssigneeIds(prev => [...prev, emp.id]);
+                            } else {
+                              setNewAssigneeIds(prev => prev.filter(id => id !== emp.id));
+                            }
+                          }}
+                          className="w-3 h-3 rounded border-slate-300 text-teal-600 focus:ring-teal-500"
+                        />
+                        <span className="text-[10px] font-bold text-slate-700">{emp.firstName} {emp.lastName}</span>
+                      </label>
                     ))}
-                  </select>
+                  </div>
+                  {newAssigneeIds.length > 0 && (
+                    <p className="text-[9px] text-slate-400 font-semibold">{newAssigneeIds.length} selected</p>
+                  )}
                 </div>
 
                 <div className="space-y-1">

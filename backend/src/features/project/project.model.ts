@@ -58,7 +58,7 @@ const commentSchema = new Schema(
 const subTaskSchema = new Schema(
   {
     title: { type: String, required: true, trim: true, maxlength: 200 },
-    assignedToId: { type: String, default: '' },
+    assignedToId: { type: [String], default: [] },
     assignedByName: { type: String, trim: true, default: '' },
     status: { type: String, enum: TASK_STATUSES, default: 'Assigned' },
     completedAt: { type: Date, default: null },
@@ -71,7 +71,7 @@ const projectTaskSchema = new Schema(
   {
     title: { type: String, required: true, trim: true, maxlength: 200 },
     description: { type: String, trim: true, maxlength: 5000, default: '' },
-    assignedToId: { type: String, required: true, index: true },
+    assignedToId: { type: [String], default: [] },
     assignedByName: { type: String, trim: true, default: '' },
     priority: { type: String, enum: TASK_PRIORITIES, default: 'Medium' },
     dueDate: { type: String, required: true },

@@ -42,7 +42,7 @@ export interface TaskReport {
   meta: ReportMeta;
   records: Array<{
     title: string;
-    assignedToId: string;
+    assignedToId: string[];
     priority: string;
     status: string;
     dueDate: string;

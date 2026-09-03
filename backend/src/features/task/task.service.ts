@@ -26,7 +26,7 @@ function buildFilter(options: ListTasksOptions): FilterQuery<TaskDoc> {
     filter.$text = { $search: options.search };
   }
   if (options.assignedToId) {
-    filter.assignedToId = options.assignedToId;
+    filter.assignedToId = { $in: [options.assignedToId] };
   }
   if (options.status) {
     filter.status = options.status;
@@ -123,7 +123,8 @@ export async function updateTaskStatus(
   }
 
   const isPrivileged = actor.role !== 'Employee';
-  const isAssignee = task.assignedToId === (actor.employeeId ?? actor.id);
+  const assigneeIds = Array.isArray(task.assignedToId) ? task.assignedToId : [];
+  const isAssignee = assigneeIds.includes(actor.employeeId ?? actor.id);
   if (!isPrivileged && !isAssignee) {
     throw ApiError.forbidden('You can only update the status of tasks assigned to you');
   }

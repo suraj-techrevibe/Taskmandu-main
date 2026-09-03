@@ -389,7 +389,10 @@ export function useWorkspaceData(enabled: boolean, permissions: string[]) {
     setTasks((prev) => [optimistic, ...prev]);
 
     // Notify Assignee
-    const assignee = employees.find((e) => e.id === newTask.assignedToId);
+    const assigneeNames = (newTask.assignedToId || []).map(id => {
+      const emp = employees.find((e) => e.id === id);
+      return emp ? `${emp.firstName} ${emp.lastName}` : '';
+    }).filter(Boolean);
     const newNot: SystemNotification = {
       id: `not-${Date.now()}`,
       title: 'New Daily Work Assignment',
@@ -405,7 +408,7 @@ export function useWorkspaceData(enabled: boolean, permissions: string[]) {
         title: newTask.title,
         description: newTask.description,
         assignedToId: newTask.assignedToId,
-        assignedByName: assignee ? `${assignee.firstName} ${assignee.lastName}` : '',
+        assignedByName: assigneeNames.join(', '),
         priority: newTask.priority,
         dueDate: newTask.dueDate,
         estimatedHours: newTask.estimatedHours,

@@ -4,7 +4,7 @@ import type { Task } from '../types';
 export interface CreateTaskInput {
   title: string;
   description: string;
-  assignedToId: string;
+  assignedToId: string[];
   assignedByName: string;
   priority: Task['priority'];
   dueDate: string;
@@ -27,7 +27,7 @@ function mapTask(doc: Record<string, any>): Task {
     id: doc._id ?? doc.id,
     title: doc.title,
     description: doc.description ?? '',
-    assignedToId: doc.assignedToId,
+    assignedToId: Array.isArray(doc.assignedToId) ? doc.assignedToId : doc.assignedToId ? [doc.assignedToId] : [],
     priority: doc.priority ?? 'Medium',
     dueDate: doc.dueDate,
     estimatedHours: doc.estimatedHours ?? 0,
@@ -38,7 +38,7 @@ function mapTask(doc: Record<string, any>): Task {
     subTasks: (doc.subTasks ?? []).map((st: Record<string, any>) => ({
       id: st._id ?? st.id,
       title: st.title ?? '',
-      assignedToId: st.assignedToId ?? '',
+      assignedToId: Array.isArray(st.assignedToId) ? st.assignedToId : st.assignedToId ? [st.assignedToId] : [],
       assignedByName: st.assignedByName ?? '',
       status: st.status ?? 'Assigned',
       completedAt: st.completedAt ?? null,

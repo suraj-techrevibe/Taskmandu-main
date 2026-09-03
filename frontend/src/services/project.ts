@@ -67,7 +67,7 @@ function mapProject(doc: Record<string, any>): ProjectDoc {
     id: t._id ?? t.id,
     title: t.title,
     description: t.description ?? '',
-    assignedToId: t.assignedToId,
+    assignedToId: Array.isArray(t.assignedToId) ? t.assignedToId : t.assignedToId ? [t.assignedToId] : [],
     priority: t.priority ?? 'Medium',
     dueDate: t.dueDate,
     estimatedHours: t.estimatedHours ?? 0,
@@ -85,7 +85,7 @@ function mapProject(doc: Record<string, any>): ProjectDoc {
     subTasks: (t.subTasks ?? []).map((st: Record<string, any>) => ({
       id: st._id ?? st.id,
       title: st.title ?? '',
-      assignedToId: st.assignedToId ?? '',
+      assignedToId: Array.isArray(st.assignedToId) ? st.assignedToId : st.assignedToId ? [st.assignedToId] : [],
       assignedByName: st.assignedByName ?? '',
       status: st.status ?? 'Assigned',
       completedAt: st.completedAt ?? null,
@@ -233,7 +233,7 @@ export async function deleteProjectTask(id: string, taskId: string): Promise<Pro
   return mapProject(data);
 }
 
-export async function addSubTask(projectId: string, taskId: string, subTask: { title: string; assignedToId?: string; assignedByName?: string }): Promise<ProjectDoc> {
+export async function addSubTask(projectId: string, taskId: string, subTask: { title: string; assignedToId?: string[]; assignedByName?: string }): Promise<ProjectDoc> {
   const data = await apiPost<Record<string, any>>(`/projects/${projectId}/tasks/${taskId}/subtasks`, subTask);
   return mapProject(data);
 }

@@ -201,7 +201,7 @@ export interface OffboardingProfile {
 export interface SubTask {
   id: string;
   title: string;
-  assignedToId: string;
+  assignedToId: string[];
   assignedByName: string;
   status: 'Assigned' | 'Pending' | 'In Progress' | 'Blocked' | 'Completed' | 'Cancelled';
   createdAt?: string; // ISO string
@@ -219,7 +219,7 @@ export interface Task {
   id: string;
   title: string;
   description: string;
-  assignedToId: string;
+  assignedToId: string[];
   priority: 'Low' | 'Medium' | 'High' | 'Critical';
   dueDate: string; // YYYY-MM-DD
   estimatedHours: number;

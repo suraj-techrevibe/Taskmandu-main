@@ -23,39 +23,41 @@ function removeUploadedFile(relativePath?: string): void {
 async function notifyAssignee(
   project: { _id: unknown; name: string },
   task: { _id: unknown; title: string },
-  assigneeId: unknown,
+  assigneeIds: unknown,
   assignedByName?: string,
 ): Promise<void> {
-  if (!assigneeId || typeof assigneeId !== 'string') return;
-  try {
-    const assignee = await Employee.findById(assigneeId)
-      .select('firstName lastName email')
-      .lean();
-    if (!assignee?.email) return;
+  const ids = Array.isArray(assigneeIds) ? assigneeIds : typeof assigneeIds === 'string' ? [assigneeIds] : [];
+  for (const assigneeId of ids) {
+    if (!assigneeId || typeof assigneeId !== 'string') continue;
+    try {
+      const assignee = await Employee.findById(assigneeId)
+        .select('firstName lastName email')
+        .lean();
+      if (!assignee?.email) continue;
 
-    // Collect emails from both Employee and User (deduplicated)
-    const emails: string[] = [assignee.email];
-    const user = await User.findOne({ email: assignee.email.trim().toLowerCase() })
-      .select('email')
-      .lean();
-    if (user?.email) {
-      emails.push(user.email);
-    }
-    const uniqueEmails = [...new Set(emails.map((e) => e.trim().toLowerCase()))];
+      const emails: string[] = [assignee.email];
+      const user = await User.findOne({ email: assignee.email.trim().toLowerCase() })
+        .select('email')
+        .lean();
+      if (user?.email) {
+        emails.push(user.email);
+      }
+      const uniqueEmails = [...new Set(emails.map((e) => e.trim().toLowerCase()))];
 
-    const taskLink = `${env.FRONTEND_URL}/projects/${String(project._id)}/tasks/${String(task._id)}`;
-    for (const email of uniqueEmails) {
-      await sendTaskAssignmentEmail({
-        to: email,
-        name: `${assignee.firstName} ${assignee.lastName}`,
-        taskTitle: task.title || 'Untitled task',
-        projectName: project.name,
-        taskLink,
-        assignedByName,
-      });
+      const taskLink = `${env.FRONTEND_URL}/projects/${String(project._id)}/tasks/${String(task._id)}`;
+      for (const email of uniqueEmails) {
+        await sendTaskAssignmentEmail({
+          to: email,
+          name: `${assignee.firstName} ${assignee.lastName}`,
+          taskTitle: task.title || 'Untitled task',
+          projectName: project.name,
+          taskLink,
+          assignedByName,
+        });
+      }
+    } catch (err) {
+      logger.warn({ err }, 'Failed to send task assignment email');
     }
-  } catch (err) {
-    logger.warn({ err }, 'Failed to send task assignment email');
   }
 }
 
@@ -65,31 +67,34 @@ function resolveUserProjectIds(userId: string): string[] {
 
 async function ensureAssigneeIsMember(
   projectId: string,
-  assignedToId: string | undefined,
+  assignedToIds: unknown,
 ): Promise<void> {
-  if (!assignedToId || typeof assignedToId !== 'string' || assignedToId === '') return;
-  try {
-    const employee = await Employee.findById(assignedToId).select('email').lean();
-    if (!employee?.email) return;
-    const user = await User.findOne({ email: employee.email.toLowerCase() }).lean();
-    if (!user) return;
-    const project = await Project.findById(projectId).lean();
-    if (!project) return;
-    const isAlreadyMember = project.members?.some(
-      (m: any) => m.userId && m.userId.toString() === user._id.toString(),
-    );
-    if (isAlreadyMember) return;
-    await Project.findByIdAndUpdate(projectId, {
-      $push: {
-        members: {
-          userId: user._id,
-          role: 'member',
-          joinedAt: new Date(),
+  const ids = Array.isArray(assignedToIds) ? assignedToIds : typeof assignedToIds === 'string' ? [assignedToIds] : [];
+  for (const assigneeId of ids) {
+    if (!assigneeId || typeof assigneeId !== 'string' || assigneeId === '') continue;
+    try {
+      const employee = await Employee.findById(assigneeId).select('email').lean();
+      if (!employee?.email) continue;
+      const user = await User.findOne({ email: employee.email.toLowerCase() }).lean();
+      if (!user) continue;
+      const project = await Project.findById(projectId).lean();
+      if (!project) continue;
+      const isAlreadyMember = project.members?.some(
+        (m: any) => m.userId && m.userId.toString() === user._id.toString(),
+      );
+      if (isAlreadyMember) continue;
+      await Project.findByIdAndUpdate(projectId, {
+        $push: {
+          members: {
+            userId: user._id,
+            role: 'member',
+            joinedAt: new Date(),
+          },
         },
-      },
-    });
-  } catch (err) {
-    logger.warn({ err }, 'Failed to auto-add task assignee as project member');
+      });
+    } catch (err) {
+      logger.warn({ err }, 'Failed to auto-add task assignee as project member');
+    }
   }
 }
 
@@ -316,7 +321,7 @@ export async function addTask(id: string, data: Record<string, unknown>): Promis
   }
   const created = project.tasks[project.tasks.length - 1];
   void notifyAssignee(project, created, data.assignedToId, data.assignedByName as string | undefined);
-  void ensureAssigneeIsMember(id, data.assignedToId as string | undefined);
+  void ensureAssigneeIsMember(id, data.assignedToId);
   return project;
 }
 
@@ -341,14 +346,14 @@ export async function updateTask(
   if (!updated) {
     throw ApiError.notFound('Project or task not found');
   }
-  const newAssigneeId = data.assignedToId as string | undefined;
-  if (
-    typeof newAssigneeId === 'string' &&
-    newAssigneeId !== '' &&
-    newAssigneeId !== target.assignedToId
-  ) {
-    void notifyAssignee(updated, target, newAssigneeId, data.assignedByName as string | undefined);
-    void ensureAssigneeIsMember(id, newAssigneeId);
+  const newAssigneeIds = data.assignedToId as string[] | undefined;
+  if (Array.isArray(newAssigneeIds)) {
+    const oldIds = Array.isArray(target.assignedToId) ? target.assignedToId : [];
+    const addedIds = newAssigneeIds.filter((id) => !oldIds.includes(id));
+    if (addedIds.length) {
+      void notifyAssignee(updated, target, addedIds, data.assignedByName as string | undefined);
+      void ensureAssigneeIsMember(id, addedIds);
+    }
   }
   return updated;
 }

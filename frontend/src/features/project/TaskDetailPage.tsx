@@ -129,7 +129,7 @@ export default function TaskDetailPage({
 
   const taskIndex = project.tasks.findIndex((t) => t.id === task.id);
   const taskKey = taskIndex >= 0 ? `${project.name.slice(0, 4).toUpperCase()}-${taskIndex + 1}` : task.id.slice(-6);
-  const assigneeName = employeeName(findEmployee(employees, task.assignedToId));
+  const assigneeNames = (task.assignedToId || []).map(id => employeeName(findEmployee(employees, id))).filter(Boolean);
   const comments = task.comments ?? [];
   const subtasks = task.subTasks ?? [];
 
@@ -418,26 +418,39 @@ export default function TaskDetailPage({
               </div>
             </Field>
 
-            <Field label="Assignee">
-              <select
-                value={task.assignedToId}
-                onChange={(e) => {
-                  const emp = findEmployee(employees, e.target.value);
-                  updateTask({
-                    assignedToId: e.target.value,
-                    ...(e.target.value && emp ? { assignedByName: `${emp.firstName} ${emp.lastName}` } : {}),
-                  } as Partial<Task>);
-                  toast.success('Assignee updated.');
-                }}
-                className="w-full bg-slate-50 border border-slate-150 px-3 py-2 rounded-xl text-xs font-bold text-slate-700 focus:outline-none"
-              >
-                <option value="">Unassigned</option>
+            <Field label="Assignees">
+              <div className="max-h-32 overflow-y-auto border border-slate-150 rounded-xl bg-slate-50 p-2 space-y-1">
                 {employees.map((emp) => (
-                  <option key={emp.id} value={emp.id}>
-                    {emp.firstName} {emp.lastName}
-                  </option>
+                  <label key={emp.id} className="flex items-center gap-2 cursor-pointer hover:bg-slate-100 rounded px-1 py-0.5">
+                    <input
+                      type="checkbox"
+                      checked={(task.assignedToId || []).includes(emp.id)}
+                      onChange={(e) => {
+                        const current = task.assignedToId || [];
+                        let updated: string[];
+                        if (e.target.checked) {
+                          updated = [...current, emp.id];
+                        } else {
+                          updated = current.filter(id => id !== emp.id);
+                        }
+                        updateTask({
+                          assignedToId: updated,
+                          ...(updated.length > 0 ? { assignedByName: updated.map(id => {
+                            const e = findEmployee(employees, id);
+                            return e ? `${e.firstName} ${e.lastName}` : '';
+                          }).filter(Boolean).join(', ') } : {}),
+                        } as Partial<Task>);
+                        toast.success('Assignees updated.');
+                      }}
+                      className="w-3 h-3 rounded border-slate-300 text-teal-600 focus:ring-teal-500"
+                    />
+                    <span className="text-[10px] font-bold text-slate-700">{emp.firstName} {emp.lastName}</span>
+                  </label>
                 ))}
-              </select>
+              </div>
+              {(task.assignedToId || []).length > 0 && (
+                <p className="text-[9px] text-slate-400 font-semibold mt-1">{(task.assignedToId || []).length} selected</p>
+              )}
             </Field>
 
             <Field label="Due Date">
@@ -497,10 +510,10 @@ export default function TaskDetailPage({
           </div>
 
           <div className="bg-white border border-slate-100 rounded-2xl shadow-xs p-5 flex items-center gap-3">
-            <AssigneeAvatar name={assigneeName} size="h-9 w-9 text-xs" />
+            <AssigneeAvatar name={assigneeNames[0] || ''} size="h-9 w-9 text-xs" />
             <div className="min-w-0">
-              <p className="text-[10px] font-black text-slate-400 uppercase tracking-wider">Assignee</p>
-              <p className="text-xs font-extrabold text-slate-800 truncate">{assigneeName}</p>
+              <p className="text-[10px] font-black text-slate-400 uppercase tracking-wider">Assignees</p>
+              <p className="text-xs font-extrabold text-slate-800 truncate">{assigneeNames.length > 0 ? assigneeNames.join(', ') : 'Unassigned'}</p>
             </div>
           </div>
         </div>
@@ -557,7 +570,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 
 function SubTaskSection({ task, projectId, employees, onProjectChange }: SubTaskSectionProps) {
   const [newTitle, setNewTitle] = useState('');
-  const [newAssigneeId, setNewAssigneeId] = useState('');
+  const [newAssigneeIds, setNewAssigneeIds] = useState<string[]>([]);
   const [collapsedComments, setCollapsedComments] = useState<Set<string>>(new Set());
   const [commentText, setCommentText] = useState('');
   const [adding, setAdding] = useState(false);
@@ -581,17 +594,20 @@ function SubTaskSection({ task, projectId, employees, onProjectChange }: SubTask
   const handleAdd = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newTitle.trim()) return;
-    const emp = findEmployee(employees, newAssigneeId);
+    const assigneeNames = newAssigneeIds.map(id => {
+      const emp = findEmployee(employees, id);
+      return emp ? `${emp.firstName} ${emp.lastName}` : '';
+    }).filter(Boolean);
     projectApi
       .addSubTask(projectId, task.id, {
         title: newTitle.trim(),
-        assignedToId: newAssigneeId,
-        assignedByName: emp ? `${emp.firstName} ${emp.lastName}` : '',
+        assignedToId: newAssigneeIds,
+        assignedByName: assigneeNames.join(', '),
       })
       .then((server) => {
         onProjectChange(server);
         setNewTitle('');
-        setNewAssigneeId('');
+        setNewAssigneeIds([]);
         setAdding(false);
       })
       .catch(() => {});
@@ -698,9 +714,9 @@ function SubTaskSection({ task, projectId, employees, onProjectChange }: SubTask
             </div>
 
             <div className="flex items-center gap-2 pl-6.5">
-              <AssigneeAvatar name={sub.assignedByName || employeeName(findEmployee(employees, sub.assignedToId))} size="h-5 w-5 text-[7px]" />
+              <AssigneeAvatar name={sub.assignedByName || (sub.assignedToId || []).map(id => employeeName(findEmployee(employees, id))).filter(Boolean)[0] || ''} size="h-5 w-5 text-[7px]" />
               <span className="text-[9px] font-bold text-slate-400">
-                {sub.assignedByName || employeeName(findEmployee(employees, sub.assignedToId))}
+                {sub.assignedByName || (sub.assignedToId || []).map(id => employeeName(findEmployee(employees, id))).filter(Boolean).join(', ') || 'Unassigned'}
               </span>
               <span className="text-[9px] font-bold text-slate-400 flex items-center gap-0.5 ml-auto">
                 <Clock className="w-2.5 h-2.5" />
@@ -757,19 +773,29 @@ function SubTaskSection({ task, projectId, employees, onProjectChange }: SubTask
             onChange={(e) => setNewTitle(e.target.value)}
             className="w-full bg-slate-50 border border-slate-150 px-3 py-2 rounded-lg text-xs font-semibold focus:outline-none focus:border-teal-500"
           />
+          <div className="max-h-24 overflow-y-auto border border-slate-150 rounded-lg bg-slate-50 p-1.5 space-y-0.5">
+            {employees.map((emp) => (
+              <label key={emp.id} className="flex items-center gap-1.5 cursor-pointer hover:bg-slate-100 rounded px-1 py-0.5">
+                <input
+                  type="checkbox"
+                  checked={newAssigneeIds.includes(emp.id)}
+                  onChange={(e) => {
+                    if (e.target.checked) {
+                      setNewAssigneeIds(prev => [...prev, emp.id]);
+                    } else {
+                      setNewAssigneeIds(prev => prev.filter(id => id !== emp.id));
+                    }
+                  }}
+                  className="w-2.5 h-2.5 rounded border-slate-300 text-teal-600 focus:ring-teal-500"
+                />
+                <span className="text-[9px] font-bold text-slate-700">{emp.firstName} {emp.lastName}</span>
+              </label>
+            ))}
+          </div>
+          {newAssigneeIds.length > 0 && (
+            <p className="text-[8px] text-slate-400 font-semibold">{newAssigneeIds.length} selected</p>
+          )}
           <div className="flex items-center gap-2">
-            <select
-              value={newAssigneeId}
-              onChange={(e) => setNewAssigneeId(e.target.value)}
-              className="flex-1 bg-slate-50 border border-slate-150 px-2 py-1.5 rounded-lg text-[10px] font-bold focus:outline-none"
-            >
-              <option value="">Unassigned</option>
-              {employees.map((emp) => (
-                <option key={emp.id} value={emp.id}>
-                  {emp.firstName} {emp.lastName}
-                </option>
-              ))}
-            </select>
             <button
               type="submit"
               className="px-3 py-1.5 bg-teal-800 hover:bg-teal-700 text-white rounded-lg text-[10px] font-bold transition cursor-pointer"

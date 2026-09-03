@@ -77,7 +77,7 @@ function toLocalProject(doc: ProjectDoc): Project {
       subTasks: (t.subTasks ?? []).map((st: any) => ({
         id: st.id ?? st._id,
         title: st.title ?? '',
-        assignedToId: st.assignedToId ?? '',
+        assignedToId: Array.isArray(st.assignedToId) ? st.assignedToId : st.assignedToId ? [st.assignedToId] : [],
         assignedByName: st.assignedByName ?? '',
         status: st.status ?? 'Assigned',
         completedAt: st.completedAt ?? null,
@@ -218,7 +218,7 @@ export default function ProjectsModule({
   // Form Fields: Add Scoped Task
   const [newTaskTitle, setNewTaskTitle] = useState('');
   const [newTaskDesc, setNewTaskDesc] = useState('');
-  const [newTaskAssigneeId, setNewTaskAssigneeId] = useState(() => employees.length > 0 ? employees[0].id : '');
+  const [newTaskAssigneeIds, setNewTaskAssigneeIds] = useState<string[]>([]);
   const [newTaskPriority, setNewTaskPriority] = useState<Task['priority']>('High');
   const [newTaskDue, setNewTaskDue] = useState(todayStr);
   const [newTaskEst, setNewTaskEst] = useState(4);
@@ -250,6 +250,7 @@ export default function ProjectsModule({
   const [inviteSearch, setInviteSearch] = useState('');
   const [inviteRole, setInviteRole] = useState<'owner' | 'admin' | 'member' | 'viewer'>('member');
   const [assigneeSearch, setAssigneeSearch] = useState('');
+  const [projectAssigneeId, setProjectAssigneeId] = useState('');
 
   // Sync to Storage
   // Load real projects from the backend when reachable
@@ -604,7 +605,7 @@ export default function ProjectsModule({
       id: `task-sc-${Date.now()}`,
       title: newTaskTitle,
       description: newTaskDesc,
-      assignedToId: newTaskAssigneeId,
+      assignedToId: newTaskAssigneeIds,
       priority: newTaskPriority,
       dueDate: newTaskDue,
       estimatedHours: newTaskEst,
@@ -634,8 +635,11 @@ export default function ProjectsModule({
       title: newTask.title,
       description: newTask.description,
       assignedToId: newTask.assignedToId,
-      assignedByName: employees.find(emp => emp.id === newTaskAssigneeId)
-        ? `${employees.find(emp => emp.id === newTaskAssigneeId)!.firstName} ${employees.find(emp => emp.id === newTaskAssigneeId)!.lastName}`
+      assignedByName: newTaskAssigneeIds.length > 0
+        ? newTaskAssigneeIds.map(id => {
+            const emp = employees.find(e => e.id === id);
+            return emp ? `${emp.firstName} ${emp.lastName}` : '';
+          }).filter(Boolean).join(', ')
         : '',
       priority: newTask.priority,
       dueDate: newTask.dueDate,
@@ -644,10 +648,13 @@ export default function ProjectsModule({
     }).then(replaceProject).catch(() => {});
 
     // Notification trigger
-    const assignee = employees.find(emp => emp.id === newTaskAssigneeId);
+    const assigneeNames = newTaskAssigneeIds.map(id => {
+      const emp = employees.find(e => e.id === id);
+      return emp ? `${emp.firstName} ${emp.lastName}` : '';
+    }).filter(Boolean);
     onAddNotification(
       'New Scoped Task',
-      `Task "${newTask.title}" has been assigned to ${assignee ? `${assignee.firstName} ${assignee.lastName}` : 'Unassigned'} under ${activeProject.name}.`,
+      `Task "${newTask.title}" has been assigned to ${assigneeNames.length > 0 ? assigneeNames.join(', ') : 'Unassigned'} under ${activeProject.name}.`,
       'task'
     );
   };
@@ -673,7 +680,7 @@ export default function ProjectsModule({
     setEditingTask(task);
     setNewTaskTitle(task.title);
     setNewTaskDesc(task.description);
-    setNewTaskAssigneeId(task.assignedToId || '');
+    setNewTaskAssigneeIds(task.assignedToId || []);
     setNewTaskPriority(task.priority);
     setNewTaskDue(task.dueDate);
     setNewTaskEst(task.estimatedHours);
@@ -696,7 +703,7 @@ export default function ProjectsModule({
                 ...t,
                 title: newTaskTitle,
                 description: newTaskDesc,
-                assignedToId: newTaskAssigneeId,
+                assignedToId: newTaskAssigneeIds,
                 priority: newTaskPriority,
                 dueDate: newTaskDue,
                 estimatedHours: newTaskEst,
@@ -711,7 +718,7 @@ export default function ProjectsModule({
     projectApi.updateProjectTask(activeProject.id, editingTask.id, {
       title: newTaskTitle,
       description: newTaskDesc,
-      assignedToId: newTaskAssigneeId,
+      assignedToId: newTaskAssigneeIds,
       priority: newTaskPriority,
       dueDate: newTaskDue,
       estimatedHours: newTaskEst,
@@ -781,9 +788,12 @@ export default function ProjectsModule({
 
     projectApi.addSubTask(activeProject.id, taskId, {
       title: newSubTaskTitle,
-      assignedToId: newTaskAssigneeId,
-      assignedByName: employees.find(emp => emp.id === newTaskAssigneeId)
-        ? `${employees.find(emp => emp.id === newTaskAssigneeId)!.firstName} ${employees.find(emp => emp.id === newTaskAssigneeId)!.lastName}`
+      assignedToId: newTaskAssigneeIds,
+      assignedByName: newTaskAssigneeIds.length > 0
+        ? newTaskAssigneeIds.map(id => {
+            const emp = employees.find(e => e.id === id);
+            return emp ? `${emp.firstName} ${emp.lastName}` : '';
+          }).filter(Boolean).join(', ')
         : '',
     }).then(replaceProject).catch(() => {});
 
@@ -1349,7 +1359,10 @@ export default function ProjectsModule({
                   {/* Scoped Task Lists */}
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4 max-h-[380px] overflow-y-auto pr-1">
                     {activeProject.tasks.map(task => {
-                      const assignee = employees.find(emp => emp.id === task.assignedToId);
+                      const assigneeNames = (task.assignedToId || []).map(id => {
+                        const emp = employees.find(e => e.id === id);
+                        return emp ? `${emp.firstName} ${emp.lastName}` : '';
+                      }).filter(Boolean);
                       const isTaskSelected = activeTaskId === task.id;
 
                       return (
@@ -1406,7 +1419,7 @@ export default function ProjectsModule({
 
                           {/* Assignee Details */}
                           <div className="flex items-center justify-between text-[10px] text-slate-400 font-bold uppercase border-t border-slate-100 pt-2.5">
-                            <span>Assignee: {assignee ? `${assignee.firstName} ${assignee.lastName}` : 'Unassigned'}</span>
+                            <span>Assignee: {assigneeNames.length > 0 ? assigneeNames.join(', ') : 'Unassigned'}</span>
                             <span className="text-slate-500">Due: {task.dueDate}</span>
                           </div>
 
@@ -1676,15 +1689,15 @@ export default function ProjectsModule({
                     <Search className="absolute left-3 top-2.5 w-3.5 h-3.5 text-slate-400" />
                     <input
                       type="text"
-                      placeholder={newTaskAssigneeId ? employees.find(e => e.id === newTaskAssigneeId) ? `${employees.find(e => e.id === newTaskAssigneeId)!.firstName} ${employees.find(e => e.id === newTaskAssigneeId)!.lastName}` : 'Search assignee...' : 'Search assignee... (optional)'}
+                      placeholder={projectAssigneeId ? employees.find(e => e.id === projectAssigneeId) ? `${employees.find(e => e.id === projectAssigneeId)!.firstName} ${employees.find(e => e.id === projectAssigneeId)!.lastName}` : 'Search assignee...' : 'Search assignee... (optional)'}
                       value={assigneeSearch}
-                      onChange={(e) => { setAssigneeSearch(e.target.value); if (newTaskAssigneeId) setNewTaskAssigneeId(''); }}
+                      onChange={(e) => { setAssigneeSearch(e.target.value); if (projectAssigneeId) setProjectAssigneeId(''); }}
                       onFocus={() => setAssigneeSearch('')}
                       className="w-full bg-slate-50 border border-slate-150 pl-9 pr-3 py-2 rounded-xl text-xs font-bold text-slate-700 focus:outline-none focus:border-teal-500"
                     />
-                    {newTaskAssigneeId && (
+                    {projectAssigneeId && (
                       <button
-                        onClick={() => { setNewTaskAssigneeId(''); setAssigneeSearch(''); }}
+                        onClick={() => { setProjectAssigneeId(''); setAssigneeSearch(''); }}
                         className="absolute right-2 top-2 text-slate-400 hover:text-slate-600 cursor-pointer"
                       >
                         <X className="w-3.5 h-3.5" />
@@ -1703,7 +1716,7 @@ export default function ProjectsModule({
                         .map(emp => (
                           <button
                             key={emp.id}
-                            onClick={() => { setNewTaskAssigneeId(emp.id); setAssigneeSearch(''); }}
+                            onClick={() => { setProjectAssigneeId(emp.id); setAssigneeSearch(''); }}
                             className="w-full text-left px-3 py-2 hover:bg-teal-50 transition flex items-center gap-2.5 cursor-pointer"
                           >
                             <div className="h-6 w-6 shrink-0 rounded-lg bg-teal-50 text-teal-800 font-extrabold flex items-center justify-center text-[9px]">
@@ -1917,15 +1930,15 @@ export default function ProjectsModule({
                     <Search className="absolute left-3 top-2.5 w-3.5 h-3.5 text-slate-400" />
                     <input
                       type="text"
-                      placeholder={newTaskAssigneeId ? employees.find(e => e.id === newTaskAssigneeId) ? `${employees.find(e => e.id === newTaskAssigneeId)!.firstName} ${employees.find(e => e.id === newTaskAssigneeId)!.lastName}` : 'Search assignee...' : 'Search assignee... (optional)'}
+                      placeholder={projectAssigneeId ? employees.find(e => e.id === projectAssigneeId) ? `${employees.find(e => e.id === projectAssigneeId)!.firstName} ${employees.find(e => e.id === projectAssigneeId)!.lastName}` : 'Search assignee...' : 'Search assignee... (optional)'}
                       value={assigneeSearch}
-                      onChange={(e) => { setAssigneeSearch(e.target.value); if (newTaskAssigneeId) setNewTaskAssigneeId(''); }}
+                      onChange={(e) => { setAssigneeSearch(e.target.value); if (projectAssigneeId) setProjectAssigneeId(''); }}
                       onFocus={() => setAssigneeSearch('')}
                       className="w-full bg-slate-50 border border-slate-150 pl-9 pr-3 py-2 rounded-xl text-xs font-bold text-slate-700 focus:outline-none focus:border-teal-500"
                     />
-                    {newTaskAssigneeId && (
+                    {projectAssigneeId && (
                       <button
-                        onClick={() => { setNewTaskAssigneeId(''); setAssigneeSearch(''); }}
+                        onClick={() => { setProjectAssigneeId(''); setAssigneeSearch(''); }}
                         className="absolute right-2 top-2 text-slate-400 hover:text-slate-600 cursor-pointer"
                       >
                         <X className="w-3.5 h-3.5" />
@@ -1944,7 +1957,7 @@ export default function ProjectsModule({
                         .map(emp => (
                           <button
                             key={emp.id}
-                            onClick={() => { setNewTaskAssigneeId(emp.id); setAssigneeSearch(''); }}
+                            onClick={() => { setProjectAssigneeId(emp.id); setAssigneeSearch(''); }}
                             className="w-full text-left px-3 py-2 hover:bg-teal-50 transition flex items-center gap-2.5 cursor-pointer"
                           >
                             <div className="h-6 w-6 shrink-0 rounded-lg bg-teal-50 text-teal-800 font-extrabold flex items-center justify-center text-[9px]">
@@ -2455,18 +2468,29 @@ export default function ProjectsModule({
 
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1">
-                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Assignee</label>
-                  <select
-                    value={newTaskAssigneeId}
-                    onChange={(e) => setNewTaskAssigneeId(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-150 px-3 py-2 rounded-xl text-xs font-bold text-slate-700 focus:outline-none"
-                  >
+                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Assignees</label>
+                  <div className="max-h-32 overflow-y-auto border border-slate-150 rounded-xl bg-slate-50 p-2 space-y-1">
                     {employees.map(emp => (
-                      <option key={emp.id} value={emp.id}>
-                        {emp.firstName} {emp.lastName} ({emp.designation})
-                      </option>
+                      <label key={emp.id} className="flex items-center gap-2 cursor-pointer hover:bg-slate-100 rounded px-1 py-0.5">
+                        <input
+                          type="checkbox"
+                          checked={newTaskAssigneeIds.includes(emp.id)}
+                          onChange={(e) => {
+                            if (e.target.checked) {
+                              setNewTaskAssigneeIds(prev => [...prev, emp.id]);
+                            } else {
+                              setNewTaskAssigneeIds(prev => prev.filter(id => id !== emp.id));
+                            }
+                          }}
+                          className="w-3 h-3 rounded border-slate-300 text-teal-600 focus:ring-teal-500"
+                        />
+                        <span className="text-[10px] font-bold text-slate-700">{emp.firstName} {emp.lastName}</span>
+                      </label>
                     ))}
-                  </select>
+                  </div>
+                  {newTaskAssigneeIds.length > 0 && (
+                    <p className="text-[9px] text-slate-400 font-semibold">{newTaskAssigneeIds.length} selected</p>
+                  )}
                 </div>
 
                 <div className="space-y-1">
@@ -2590,18 +2614,29 @@ export default function ProjectsModule({
 
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1">
-                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Assignee</label>
-                  <select
-                    value={newTaskAssigneeId}
-                    onChange={(e) => setNewTaskAssigneeId(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-150 px-3 py-2 rounded-xl text-xs font-bold text-slate-700 focus:outline-none"
-                  >
+                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Assignees</label>
+                  <div className="max-h-32 overflow-y-auto border border-slate-150 rounded-xl bg-slate-50 p-2 space-y-1">
                     {employees.map(emp => (
-                      <option key={emp.id} value={emp.id}>
-                        {emp.firstName} {emp.lastName} ({emp.designation})
-                      </option>
+                      <label key={emp.id} className="flex items-center gap-2 cursor-pointer hover:bg-slate-100 rounded px-1 py-0.5">
+                        <input
+                          type="checkbox"
+                          checked={newTaskAssigneeIds.includes(emp.id)}
+                          onChange={(e) => {
+                            if (e.target.checked) {
+                              setNewTaskAssigneeIds(prev => [...prev, emp.id]);
+                            } else {
+                              setNewTaskAssigneeIds(prev => prev.filter(id => id !== emp.id));
+                            }
+                          }}
+                          className="w-3 h-3 rounded border-slate-300 text-teal-600 focus:ring-teal-500"
+                        />
+                        <span className="text-[10px] font-bold text-slate-700">{emp.firstName} {emp.lastName}</span>
+                      </label>
                     ))}
-                  </select>
+                  </div>
+                  {newTaskAssigneeIds.length > 0 && (
+                    <p className="text-[9px] text-slate-400 font-semibold">{newTaskAssigneeIds.length} selected</p>
+                  )}
                 </div>
 
                 <div className="space-y-1">

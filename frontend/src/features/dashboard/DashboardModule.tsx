@@ -147,7 +147,7 @@ export default function DashboardModule({
   const performerEmployees = employees.slice(0, 6);
   const PERFORMERS = performerEmployees.map((emp, idx) => {
     const initials = `${emp.firstName[0]}${emp.lastName[0]}`;
-    const assignedTasks = tasks.filter(t => t.assignedToId === emp.id);
+    const assignedTasks = tasks.filter(t => (t.assignedToId || []).includes(emp.id));
     const completedTasks = assignedTasks.filter(t => t.status === 'Completed').length;
     const score = assignedTasks.length > 0 ? Math.round((completedTasks / assignedTasks.length) * 100) : 0;
     const colors = [
