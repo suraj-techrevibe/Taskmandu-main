@@ -7,7 +7,7 @@ import { Employee } from '../employee/employee.model';
 import { ApiError } from '../../utils/ApiError';
 import { parsePagination, type PaginatedResult } from '../../types/pagination';
 import { UPLOAD_ROOT } from '../../middlewares/upload';
-import { sendTaskAssignmentEmail } from '../../services/email.service';
+import { sendTaskAssignmentEmail, sendProjectMemberEmail } from '../../services/email.service';
 import { env } from '../../config/env';
 import logger from '../../config/logger';
 import type { Lean } from '../../types/lean';
@@ -32,14 +32,28 @@ async function notifyAssignee(
       .select('firstName lastName email')
       .lean();
     if (!assignee?.email) return;
-    await sendTaskAssignmentEmail({
-      to: assignee.email,
-      name: `${assignee.firstName} ${assignee.lastName}`,
-      taskTitle: task.title || 'Untitled task',
-      projectName: project.name,
-      taskLink: `${env.FRONTEND_URL}/projects/${String(project._id)}/tasks/${String(task._id)}`,
-      assignedByName,
-    });
+
+    // Collect emails from both Employee and User (deduplicated)
+    const emails: string[] = [assignee.email];
+    const user = await User.findOne({ email: assignee.email.trim().toLowerCase() })
+      .select('email')
+      .lean();
+    if (user?.email) {
+      emails.push(user.email);
+    }
+    const uniqueEmails = [...new Set(emails.map((e) => e.trim().toLowerCase()))];
+
+    const taskLink = `${env.FRONTEND_URL}/projects/${String(project._id)}/tasks/${String(task._id)}`;
+    for (const email of uniqueEmails) {
+      await sendTaskAssignmentEmail({
+        to: email,
+        name: `${assignee.firstName} ${assignee.lastName}`,
+        taskTitle: task.title || 'Untitled task',
+        projectName: project.name,
+        taskLink,
+        assignedByName,
+      });
+    }
   } catch (err) {
     logger.warn({ err }, 'Failed to send task assignment email');
   }
@@ -471,6 +485,7 @@ export async function addSubTaskComment(
 export async function addMember(
   id: string,
   data: Record<string, unknown>,
+  actor?: { id: string; name: string },
 ): Promise<Lean<Project>> {
   const project = await Project.findById(id).lean();
   if (!project) {
@@ -517,6 +532,30 @@ export async function addMember(
   if (!updated) {
     throw ApiError.notFound('Project not found');
   }
+
+  // Send project invitation email to Employee and User (deduplicated)
+  try {
+    const emails: string[] = [user.email];
+    if (typeof data.userId === 'string') {
+      const employee = await Employee.findById(data.userId).select('email').lean();
+      if (employee?.email) {
+        emails.push(employee.email);
+      }
+    }
+    const uniqueEmails = [...new Set(emails.map((e) => e.trim().toLowerCase()))];
+    if (uniqueEmails.length) {
+      void sendProjectMemberEmail({
+        to: uniqueEmails,
+        name: (data.name as string) || user.name || 'Member',
+        projectName: project.name,
+        projectLink: `${env.FRONTEND_URL}/projects/${String(project._id)}`,
+        addedByName: actor?.name,
+      });
+    }
+  } catch (err) {
+    logger.warn({ err }, 'Failed to send project member email');
+  }
+
   return updated;
 }
 

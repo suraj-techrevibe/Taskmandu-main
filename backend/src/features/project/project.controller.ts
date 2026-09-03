@@ -157,7 +157,10 @@ export const addSubTaskComment = catchAsync(async (req: Request, res: Response) 
 });
 
 export const addMember = catchAsync(async (req: Request, res: Response) => {
-  const project = await projectService.addMember(req.params.id, req.body);
+  const project = await projectService.addMember(req.params.id, req.body, {
+    id: req.user!.id,
+    name: req.user!.name,
+  });
   res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Member added', project));
 });
 

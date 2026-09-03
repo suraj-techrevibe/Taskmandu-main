@@ -321,3 +321,57 @@ export async function sendOnboardingActivationEmail(options: {
   });
   logger.info(`📧 Onboarding activation email queued for ${to}`);
 }
+
+export async function sendProjectMemberEmail(options: {
+  to: string[];
+  name: string;
+  projectName: string;
+  projectLink: string;
+  addedByName?: string;
+}): Promise<void> {
+  const { to, name, projectName, projectLink, addedByName } = options;
+  const uniqueEmails = [...new Set(to.map((e) => e.trim().toLowerCase()))];
+  if (!uniqueEmails.length) return;
+
+  const subject = `You've been added to project "${projectName}"`;
+  const text = [
+    `Hi ${name},`,
+    '',
+    `You have been added as a member to the project "${projectName}".`,
+    ...(addedByName ? [`Added by: ${addedByName}`] : []),
+    '',
+    `View the project here: ${projectLink}`,
+    '',
+    'You can view tasks, documents, and other project details from your Taskmandu workspace.',
+  ].join('\n');
+
+  const html = renderLayout({
+    subject,
+    headline: 'You joined a project',
+    greeting: `Hi ${name},`,
+    bodyHtml: `
+      <p style="margin:0 0 6px;">You have been added as a member to the project <strong>${escapeHtml(projectName)}</strong>.</p>
+      ${addedByName ? `<p style="margin:0;">Added by ${escapeHtml(addedByName)}.</p>` : ''}
+    `,
+    actionLabel: 'View Project',
+    actionUrl: projectLink,
+    noteHtml:
+      'Open the project from your Taskmandu workspace to see tasks, documents, and other details.',
+  });
+
+  const smtp = getTransporter();
+  if (!smtp) {
+    logger.info(`📧 [DEV] Project member email for ${uniqueEmails.join(', ')} (project: ${projectName})`);
+    logger.info(`🔗 [DEV] Project link: ${projectLink}`);
+    return;
+  }
+
+  await smtp.sendMail({
+    from: env.SMTP_FROM,
+    to: uniqueEmails.join(','),
+    subject,
+    text,
+    html,
+  });
+  logger.info(`📧 Project member email queued for ${uniqueEmails.join(', ')}`);
+}
