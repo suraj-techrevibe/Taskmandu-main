@@ -49,6 +49,36 @@ function resolveUserProjectIds(userId: string): string[] {
   return [userId];
 }
 
+async function ensureAssigneeIsMember(
+  projectId: string,
+  assignedToId: string | undefined,
+): Promise<void> {
+  if (!assignedToId || typeof assignedToId !== 'string' || assignedToId === '') return;
+  try {
+    const employee = await Employee.findById(assignedToId).select('email').lean();
+    if (!employee?.email) return;
+    const user = await User.findOne({ email: employee.email.toLowerCase() }).lean();
+    if (!user) return;
+    const project = await Project.findById(projectId).lean();
+    if (!project) return;
+    const isAlreadyMember = project.members?.some(
+      (m: any) => m.userId && m.userId.toString() === user._id.toString(),
+    );
+    if (isAlreadyMember) return;
+    await Project.findByIdAndUpdate(projectId, {
+      $push: {
+        members: {
+          userId: user._id,
+          role: 'member',
+          joinedAt: new Date(),
+        },
+      },
+    });
+  } catch (err) {
+    logger.warn({ err }, 'Failed to auto-add task assignee as project member');
+  }
+}
+
 export interface ListProjectsOptions {
   page: number;
   limit: number;
@@ -272,6 +302,7 @@ export async function addTask(id: string, data: Record<string, unknown>): Promis
   }
   const created = project.tasks[project.tasks.length - 1];
   void notifyAssignee(project, created, data.assignedToId, data.assignedByName as string | undefined);
+  void ensureAssigneeIsMember(id, data.assignedToId as string | undefined);
   return project;
 }
 
@@ -303,6 +334,7 @@ export async function updateTask(
     newAssigneeId !== target.assignedToId
   ) {
     void notifyAssignee(updated, target, newAssigneeId, data.assignedByName as string | undefined);
+    void ensureAssigneeIsMember(id, newAssigneeId);
   }
   return updated;
 }
@@ -356,6 +388,7 @@ export async function addSubTask(
   if (!project) {
     throw ApiError.notFound('Project or task not found');
   }
+  void ensureAssigneeIsMember(id, data.assignedToId as string | undefined);
   return project;
 }
 
@@ -444,14 +477,21 @@ export async function addMember(
     throw ApiError.notFound('Project not found');
   }
 
-  // Resolve the user account: prefer the passed auth user id, otherwise fall
-  // back to the member email so roster-driven adds still link to the User.
+  // Resolve the user account: try userId directly as a User, then resolve
+  // through the Employee record by email so employee-driven invites still
+  // link to the correct User account.
   let user = typeof data.userId === 'string' ? await User.findById(data.userId).lean() : null;
+  if (!user && typeof data.userId === 'string') {
+    const employee = await Employee.findById(data.userId).select('email').lean();
+    if (employee?.email) {
+      user = await User.findOne({ email: employee.email.trim().toLowerCase() }).lean();
+    }
+  }
   if (!user && typeof data.email === 'string') {
-    user = await User.findOne({ email: data.email.toLowerCase() }).lean();
+    user = await User.findOne({ email: data.email.trim().toLowerCase() }).lean();
   }
   if (!user) {
-    throw ApiError.badRequest('Member must correspond to an existing user account');
+    throw ApiError.badRequest('No user account found for this person. They need to sign up first.');
   }
 
   const existingMember = project.members?.find(
