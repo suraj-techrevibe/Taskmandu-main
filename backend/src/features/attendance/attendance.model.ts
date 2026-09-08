@@ -17,7 +17,7 @@ const attendanceSchema = new Schema(
   },
 );
 
-attendanceSchema.index({ employeeId: 1, date: 1, checkInTime: -1 });
+attendanceSchema.index({ employeeId: 1, date: 1, checkInTime: -1 }, { unique: false });
 
 export type Attendance = InferSchemaType<typeof attendanceSchema> & {
   status: AttendanceStatus;
