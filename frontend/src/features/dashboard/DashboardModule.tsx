@@ -661,11 +661,11 @@ export default function DashboardModule({
               </div>
             ) : myTodayRecord ? (
               myTodayRecord.checkOutTime ? (
-                // Checked out
+                // Checked out - show summary and allow re-check-in
                 <div className="space-y-3.5">
                   <div className="bg-slate-50 border border-slate-100 rounded-xl p-3 text-center">
                     <p className="text-[10px] font-black text-slate-400 uppercase tracking-wider">Shift Status</p>
-                    <p className="text-xs font-bold text-slate-700 mt-1">Shift Completed Today 🎉</p>
+                    <p className="text-xs font-bold text-slate-700 mt-1">Shift Completed Today</p>
                     <div className="flex items-center justify-around mt-2.5 text-[10px] font-semibold text-slate-500 border-t border-slate-100/60 pt-2">
                       <div>
                         <span className="block text-slate-400 font-bold uppercase tracking-widest text-[8px]">In</span>
@@ -679,15 +679,17 @@ export default function DashboardModule({
                       <div className="border-l border-slate-200 h-5"></div>
                       <div>
                         <span className="block text-slate-400 font-bold uppercase tracking-widest text-[8px]">Hours</span>
-                        <span className="text-teal-700 font-extrabold">{(myTodayRecord.workingHours || 8).toFixed(1)}h</span>
+                        <span className="text-teal-700 font-extrabold">{(myTodayRecord.workingHours ?? 0).toFixed(1)}h</span>
                       </div>
                     </div>
                   </div>
                   <button
-                    onClick={() => { if (onNavigateTab) onNavigateTab('attendance'); }}
-                    className="w-full text-center py-2 bg-slate-100 hover:bg-slate-200 text-slate-750 text-slate-700 text-xs font-black rounded-xl transition cursor-pointer"
+                    onClick={() => setPendingAction('checkin')}
+                    disabled={quickBusy}
+                    className="w-full bg-teal-800 hover:bg-teal-700 text-white py-2.5 rounded-xl font-extrabold text-xs shadow-md shadow-teal-950/10 hover:shadow-lg transition cursor-pointer flex items-center justify-center gap-1.5 disabled:opacity-60"
                   >
-                    View History & logs
+                    <Play className="w-3.5 h-3.5" />
+                    <span>Check In Again</span>
                   </button>
                 </div>
               ) : (

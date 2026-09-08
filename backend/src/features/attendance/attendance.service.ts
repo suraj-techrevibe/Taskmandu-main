@@ -28,6 +28,17 @@ export async function checkIn(
 
   const existing = await Attendance.findOne({ employeeId, date });
   if (existing) {
+    // If already checked out today, allow re-check-in (reset the record)
+    if (existing.checkOutTime) {
+      existing.checkInTime = now;
+      existing.checkOutTime = null;
+      existing.workingHours = 0;
+      existing.locationType = data.locationType ?? existing.locationType;
+      existing.status = deriveStatus(now);
+      await existing.save();
+      return existing.toObject();
+    }
+    // If still on shift (no checkout), block duplicate check-in
     throw ApiError.conflict('You have already checked in today');
   }
 

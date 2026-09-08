@@ -210,15 +210,24 @@ export default function AttendanceModule({
                   </button>
                 </div>
               ) : (
-                /* BOTH DONE */
-                <div className="flex items-center gap-4 py-2">
-                  <div className="inline-flex p-2 bg-emerald-50 text-emerald-600 rounded-full border border-emerald-100">
-                    <CheckCircle2 className="w-6 h-6" />
+                /* BOTH DONE - Show summary and allow re-check-in */
+                <div className="space-y-3">
+                  <div className="flex items-center gap-4 py-2">
+                    <div className="inline-flex p-2 bg-emerald-50 text-emerald-600 rounded-full border border-emerald-100">
+                      <CheckCircle2 className="w-6 h-6" />
+                    </div>
+                    <div>
+                      <h4 className="text-xs font-bold text-gray-900">Today's Shift Complete</h4>
+                      <p className="text-[10px] text-gray-500">Total recorded hours: {myTodayLog.workingHours?.toFixed(2) ?? '0.00'} hrs</p>
+                    </div>
                   </div>
-                  <div>
-                    <h4 className="text-xs font-bold text-gray-900">Today's Shift Log Complete</h4>
-                    <p className="text-[10px] text-gray-500">Your total recorded hours for today: {myTodayLog.workingHours?.toFixed(2)} hrs.</p>
-                  </div>
+                  <button
+                    onClick={handleCheckInSubmit}
+                    className="w-full py-2.5 px-6 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-xl text-xs transition shadow-xs flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <Play className="w-4 h-4 fill-white" />
+                    <span>CHECK IN AGAIN</span>
+                  </button>
                 </div>
               )}
             </div>
