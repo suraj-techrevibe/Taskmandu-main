@@ -7,12 +7,14 @@ interface QuickAttendanceProps {
   onCheckIn?: (locationType: 'Onsite' | 'WFH') => void;
   onCheckOut?: () => void;
   setPendingAction: (action: 'checkin' | 'checkout' | null) => void;
+  refreshTrigger?: number;
 }
 
 export default function QuickAttendance({
   onCheckIn,
   onCheckOut,
-  setPendingAction
+  setPendingAction,
+  refreshTrigger
 }: QuickAttendanceProps) {
   const [quickNotes, setQuickNotes] = useState('');
   const [quickLocation, setQuickLocation] = useState<'onsite' | 'remote'>('onsite');
@@ -43,6 +45,13 @@ export default function QuickAttendance({
   useEffect(() => {
     void refreshMyToday();
   }, []);
+
+  useEffect(() => {
+    if (refreshTrigger && refreshTrigger > 0) {
+      loadedOnceRef.current = true;
+      void refreshMyToday();
+    }
+  }, [refreshTrigger]);
 
   const [elapsedMinutes, setElapsedMinutes] = useState(0);
 

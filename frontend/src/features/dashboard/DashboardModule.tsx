@@ -53,6 +53,7 @@ export default function DashboardModule({
 
   const [quickLocation, setQuickLocation] = useState<'onsite' | 'remote'>('onsite');
   const [pendingAction, setPendingAction] = useState<'checkin' | 'checkout' | null>(null);
+  const [refreshTrigger, setRefreshTrigger] = useState(0);
 
   const [myTodaySessions, setMyTodaySessions] = useState<Attendance[]>([]);
   const [myTodayTotalHours, setMyTodayTotalHours] = useState(0);
@@ -147,7 +148,7 @@ export default function DashboardModule({
       void onCheckOut?.();
     }
     setPendingAction(null);
-    setTimeout(() => void refreshMyToday(), 500);
+    setRefreshTrigger(prev => prev + 1);
   };
 
   return (
@@ -198,6 +199,7 @@ export default function DashboardModule({
             onCheckIn={onCheckIn}
             onCheckOut={onCheckOut}
             setPendingAction={setPendingAction}
+            refreshTrigger={refreshTrigger}
           />
 
           <MiniCalendar
