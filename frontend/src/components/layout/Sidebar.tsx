@@ -363,12 +363,20 @@ export default function Sidebar({
             className="flex items-center gap-2.5 overflow-hidden cursor-pointer group"
             title="My Profile"
           >
-            <div className="h-7 w-7 shrink-0 rounded-lg bg-teal-50 text-teal-800 font-extrabold flex items-center justify-center text-xs ring-1 ring-teal-100 group-hover:bg-teal-100 transition">
-              {user.name
-                .split(' ')
-                .map((n) => n[0])
-                .join('')}
-            </div>
+            {user.avatar ? (
+              <img
+                src={user.avatar}
+                alt={user.name}
+                className="h-7 w-7 shrink-0 rounded-lg object-cover ring-1 ring-slate-200 group-hover:ring-teal-200 transition"
+              />
+            ) : (
+              <div className="h-7 w-7 shrink-0 rounded-lg bg-teal-50 text-teal-800 font-extrabold flex items-center justify-center text-xs ring-1 ring-teal-100 group-hover:bg-teal-100 transition">
+                {user.name
+                  .split(' ')
+                  .map((n) => n[0])
+                  .join('')}
+              </div>
+            )}
             {expanded && (
               <div className="truncate animate-fadeIn text-left leading-tight group-hover:opacity-70 transition">
                 <p className="font-extrabold text-xs text-slate-900">{user.name}</p>
