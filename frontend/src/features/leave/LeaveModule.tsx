@@ -213,12 +213,10 @@ export default function LeaveModule({
                     : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
                 }`}
               >
-                Manager Approvals
-                {leaveRequests.filter(r => r.status === 'Pending').length > 0 && (
-                  <span className="absolute -top-1.5 -right-1.5 bg-rose-500 text-white text-[9px] font-bold px-1.5 py-0.5 rounded-full border border-white">
-                    {leaveRequests.filter(r => r.status === 'Pending').length}
-                  </span>
-                )}
+                Leave Requests
+                <span className="absolute -top-1.5 -right-1.5 bg-rose-500 text-white text-[9px] font-bold px-1.5 py-0.5 rounded-full border border-white">
+                  {leaveRequests.filter(r => r.status === 'Pending').length}
+                </span>
               </button>
             )}
           </div>
