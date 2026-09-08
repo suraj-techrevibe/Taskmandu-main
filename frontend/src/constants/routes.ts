@@ -8,7 +8,7 @@ export interface AppRouteInfo {
 export const APP_ROUTES: AppRouteInfo[] = [
   { id: 'profile', path: '/profile', label: 'My Profile', permissions: [] },
   { id: 'dashboard', path: '/dashboard', label: 'Dashboard', permissions: ['dashboard:view'] },
-  { id: 'projects', path: '/projects', label: 'Projects', permissions: ['tasks:view'] },
+  { id: 'projects', path: '/projects', label: 'Projects', permissions: ['projects:view'] },
   { id: 'notes', path: '/notes', label: 'Notes', permissions: ['notes:view'] },
   { id: 'chat', path: '/chat', label: 'Group Chat', permissions: ['chat:manage'] },
   { id: 'reports', path: '/reports', label: 'Reports', permissions: ['reports:view'] },

@@ -37,6 +37,7 @@ export const updateTaskStatus = catchAsync(async (req: Request, res: Response) =
       id: req.user!.id,
       employeeId: req.user!.employeeId,
       role: req.user!.role,
+      permissions: req.user!.permissions,
     },
   );
   res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Task status updated', task));

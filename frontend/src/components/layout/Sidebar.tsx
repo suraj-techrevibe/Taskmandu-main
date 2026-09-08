@@ -51,7 +51,7 @@ const NAV_GROUPS: {
       items: [
         { id: 'profile', label: 'My Profile', icon: <UserRound className="w-4 h-4" />, permissions: [] },
         { id: 'dashboard', label: 'Dashboard', icon: <BarChart3 className="w-4 h-4" />, permissions: ['dashboard:view'] },
-        { id: 'projects', label: 'Projects', icon: <Layers className="w-4 h-4" />, permissions: ['tasks:view'] },
+        { id: 'projects', label: 'Projects', icon: <Layers className="w-4 h-4" />, permissions: ['projects:view'] },
         { id: 'notes', label: 'Notes', icon: <Bookmark className="w-4 h-4" />, permissions: ['notes:view'] },
         { id: 'chat', label: 'Group Chat', icon: <MessageSquare className="w-4 h-4" />, permissions: ['chat:manage'] },
       ],

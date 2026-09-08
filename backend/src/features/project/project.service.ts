@@ -127,10 +127,11 @@ function buildFilter(options: ListProjectsOptions, userIds?: string[]): FilterQu
 export async function listProjects(
   options: ListProjectsOptions,
   userId?: string,
-  userRole?: string,
+  _userRole?: string,
+  permissions?: string[],
 ): Promise<PaginatedResult<Lean<Project>>> {
   const userIds =
-    userId && userRole !== 'Super Admin' ? resolveUserProjectIds(userId) : undefined;
+    userId && !permissions?.includes('projects:manage') ? resolveUserProjectIds(userId) : undefined;
   const filter = buildFilter(options, userIds);
   const sort: Record<string, 1 | -1> = { [options.sortBy]: options.sortOrder };
 
@@ -155,13 +156,14 @@ export async function listProjects(
 export async function getProjectById(
   id: string,
   userId?: string,
-  userRole?: string,
+  _userRole?: string,
+  permissions?: string[],
 ): Promise<Lean<Project>> {
   const project = await Project.findById(id).lean();
   if (!project) {
     throw ApiError.notFound('Project not found');
   }
-  if (userId && userRole !== 'Super Admin') {
+  if (userId && !permissions?.includes('projects:manage')) {
     const userIds = resolveUserProjectIds(userId);
     const isMember =
       userIds.includes(project.createdBy?.toString() ?? '') ||

@@ -402,7 +402,7 @@ export default function App() {
               <Route
                 path="/projects"
                 element={
-                  <PermissionGate permissions={['tasks:view']} effectivePermissions={effectivePermissions}>
+                  <PermissionGate permissions={['projects:view']} effectivePermissions={effectivePermissions}>
                     <ProjectListPage
                       employees={workspace.employees}
                       currentRole={currentRole}
@@ -417,7 +417,7 @@ export default function App() {
               <Route
                 path="/projects/:projectId"
                 element={
-                  <PermissionGate permissions={['tasks:view']} effectivePermissions={effectivePermissions}>
+                  <PermissionGate permissions={['projects:view']} effectivePermissions={effectivePermissions}>
                     <ProjectsModule
                       employees={workspace.employees}
                       currentRole={currentRole}
@@ -432,7 +432,7 @@ export default function App() {
               <Route
                 path="/projects/:projectId/board"
                 element={
-                  <PermissionGate permissions={['tasks:view']} effectivePermissions={effectivePermissions}>
+                  <PermissionGate permissions={['projects:view']} effectivePermissions={effectivePermissions}>
                     <ProjectBoardPage
                       employees={workspace.employees}
                       currentRole={currentRole}
@@ -447,7 +447,7 @@ export default function App() {
               <Route
                 path="/projects/:projectId/tasks/:taskId"
                 element={
-                  <PermissionGate permissions={['tasks:view']} effectivePermissions={effectivePermissions}>
+                  <PermissionGate permissions={['projects:view']} effectivePermissions={effectivePermissions}>
                     <TaskDetailPage
                       employees={workspace.employees}
                       currentRole={currentRole}

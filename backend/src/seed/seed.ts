@@ -71,6 +71,10 @@ async function seed() {
     'attendance:view',
     'attendance:manage',
     'tasks:view',
+    'tasks:create',
+    'tasks:update',
+    'tasks:delete',
+    'tasks:manage',
     'leaves:view',
     'leaves:approve',
     'rosters:view',
@@ -90,6 +94,7 @@ async function seed() {
     'projects:create',
     'projects:update',
     'projects:delete',
+    'projects:manage',
     'departments:view',
     'departments:manage',
   ];

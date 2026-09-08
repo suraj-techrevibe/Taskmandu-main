@@ -22,7 +22,7 @@ export async function requireProjectMember(
     }
 
     const isMember =
-      user.role === 'Super Admin' ||
+      user.permissions?.includes('projects:manage') ||
       project.createdBy?.toString() === user.id ||
       project.members?.some((m: any) => m.userId?.toString() === user.id);
 

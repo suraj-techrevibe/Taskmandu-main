@@ -115,14 +115,14 @@ export async function updateTask(
 export async function updateTaskStatus(
   id: string,
   status: TaskStatus,
-  actor: { id: string; employeeId?: string | null; role: string },
+  actor: { id: string; employeeId?: string | null; role: string; permissions?: string[] },
 ): Promise<Lean<Task>> {
   const task = await Task.findById(id).lean();
   if (!task) {
     throw ApiError.notFound('Task not found');
   }
 
-  const isPrivileged = actor.role !== 'Employee';
+  const isPrivileged = actor.permissions?.includes('tasks:manage') || actor.role !== 'Employee';
   const assigneeIds = Array.isArray(task.assignedToId) ? task.assignedToId : [];
   const isAssignee = assigneeIds.includes(actor.employeeId ?? actor.id);
   if (!isPrivileged && !isAssignee) {
