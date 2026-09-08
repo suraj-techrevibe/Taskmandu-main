@@ -275,57 +275,99 @@ export default function AttendanceModule({
             </button>
 
             {isHistoryExpanded && (
-              <div className="overflow-x-auto max-h-80 overflow-y-auto">
-                <table className="w-full text-xs text-left text-gray-500">
-                  <thead className="text-[10px] uppercase tracking-wider text-gray-400 bg-gray-50 border-b border-gray-100 sticky top-0">
-                    <tr>
-                      <th className="px-5 py-3">Date</th>
-                      <th className="px-5 py-3">Check-In</th>
-                      <th className="px-5 py-3">Check-Out</th>
-                      <th className="px-5 py-3">Location</th>
-                      <th className="px-5 py-3">Working Hours</th>
-                      <th className="px-5 py-3 text-right">Status</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-gray-100">
-                    {myLogs.map((log) => {
-                      const checkInFormatted = log.checkInTime
-                        ? new Date(log.checkInTime).toLocaleTimeString('en-US', { hour12: false })
-                        : '--';
-                      const checkOutFormatted = log.checkOutTime
-                        ? new Date(log.checkOutTime).toLocaleTimeString('en-US', { hour12: false })
-                        : '--';
+              <div className="max-h-80 overflow-y-auto">
+                {(() => {
+                  // Group logs by date
+                  const groupedByDate = myLogs.reduce<Record<string, typeof myLogs>>((acc, log) => {
+                    if (!acc[log.date]) acc[log.date] = [];
+                    acc[log.date].push(log);
+                    return acc;
+                  }, {});
 
-                      return (
-                        <tr key={log.id} className="hover:bg-gray-50 transition">
-                          <td className="px-5 py-3.5 font-bold text-gray-900">{log.date}</td>
-                          <td className="px-5 py-3.5 font-semibold text-gray-700">{checkInFormatted}</td>
-                          <td className="px-5 py-3.5 font-semibold text-gray-700">{checkOutFormatted}</td>
-                          <td className="px-5 py-3.5">
-                            <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold ${
-                              log.locationType === 'WFH' 
-                                ? 'bg-purple-50 text-purple-800' 
-                                : 'bg-blue-50 text-blue-800'
-                            }`}>
-                              {log.locationType === 'WFH' ? <Home className="w-2.5 h-2.5" /> : <Building className="w-2.5 h-2.5" />}
-                              {log.locationType || 'Onsite'}
+                  return Object.entries(groupedByDate).map(([date, sessions]) => {
+                    const dayTotalHours = sessions.reduce((sum, s) => sum + (s.workingHours || 0), 0);
+                    const dateObj = new Date(`${date}T00:00:00Z`);
+                    const dayLabel = dateObj.toLocaleDateString('en-US', { weekday: 'short' });
+                    const monthDay = dateObj.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+                    const isToday = date === today;
+
+                    return (
+                      <div key={date} className="border-b border-gray-100 last:border-b-0">
+                        {/* Date header */}
+                        <div className={`px-5 py-2.5 flex items-center justify-between ${isToday ? 'bg-indigo-50/50' : 'bg-gray-50/50'}`}>
+                          <div className="flex items-center gap-2">
+                            <Calendar className={`w-3.5 h-3.5 ${isToday ? 'text-indigo-500' : 'text-gray-400'}`} />
+                            <span className={`text-[11px] font-black ${isToday ? 'text-indigo-700' : 'text-gray-700'}`}>
+                              {dayLabel}, {monthDay}
                             </span>
-                          </td>
-                          <td className="px-5 py-3.5 font-mono text-gray-900">
-                            {log.workingHours ? `${log.workingHours.toFixed(2)} hrs` : '--'}
-                          </td>
-                          <td className="px-5 py-3.5 text-right">
-                            <span className={`px-2 py-0.5 rounded-full text-[9px] font-bold border ${
-                              log.status === 'Present' ? 'bg-emerald-50 text-emerald-800 border-emerald-150' : 'bg-amber-50 text-amber-800 border-amber-150'
-                            }`}>
-                              {log.status}
+                            {isToday && (
+                              <span className="text-[8px] font-bold text-indigo-600 bg-indigo-100 px-1.5 py-0.5 rounded">TODAY</span>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-3">
+                            <span className="text-[10px] font-bold text-gray-400">
+                              {sessions.length} session{sessions.length > 1 ? 's' : ''}
                             </span>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+                            <span className="text-[10px] font-black text-gray-600">
+                              {dayTotalHours.toFixed(1)}h total
+                            </span>
+                          </div>
+                        </div>
+
+                        {/* Sessions for this date */}
+                        <div className="divide-y divide-gray-50">
+                          {sessions.map((log, idx) => {
+                            const checkInFormatted = log.checkInTime
+                              ? new Date(log.checkInTime).toLocaleTimeString('en-US', { hour12: false })
+                              : '--';
+                            const checkOutFormatted = log.checkOutTime
+                              ? new Date(log.checkOutTime).toLocaleTimeString('en-US', { hour12: false })
+                              : '--';
+
+                            return (
+                              <div key={log.id} className="px-5 py-3 flex items-center gap-6 hover:bg-gray-50/50 transition">
+                                <span className="text-[10px] font-black text-gray-300 w-5">#{idx + 1}</span>
+                                <div className="flex items-center gap-6 flex-1">
+                                  <div className="w-28">
+                                    <p className="text-[10px] text-gray-400 font-bold">Check-In</p>
+                                    <p className="text-xs font-bold text-gray-800">{checkInFormatted}</p>
+                                  </div>
+                                  <div className="w-28">
+                                    <p className="text-[10px] text-gray-400 font-bold">Check-Out</p>
+                                    <p className="text-xs font-bold text-gray-800">{checkOutFormatted}</p>
+                                  </div>
+                                  <div>
+                                    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold ${
+                                      log.locationType === 'WFH' 
+                                        ? 'bg-purple-50 text-purple-800' 
+                                        : 'bg-blue-50 text-blue-800'
+                                    }`}>
+                                      {log.locationType === 'WFH' ? <Home className="w-2.5 h-2.5" /> : <Building className="w-2.5 h-2.5" />}
+                                      {log.locationType || 'Onsite'}
+                                    </span>
+                                  </div>
+                                  <div className="w-20">
+                                    <p className="text-[10px] text-gray-400 font-bold">Hours</p>
+                                    <p className="text-xs font-mono font-bold text-gray-800">
+                                      {log.workingHours ? `${log.workingHours.toFixed(1)}h` : '--'}
+                                    </p>
+                                  </div>
+                                  <div>
+                                    <span className={`px-2 py-0.5 rounded-full text-[9px] font-bold border ${
+                                      log.status === 'Present' ? 'bg-emerald-50 text-emerald-800 border-emerald-150' : 'bg-amber-50 text-amber-800 border-amber-150'
+                                    }`}>
+                                      {log.status}
+                                    </span>
+                                  </div>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  });
+                })()}
               </div>
             )}
           </div>
