@@ -363,6 +363,7 @@ export default function App() {
                       currentRole={currentRole}
                       currentEmployeeId={currentUserNonNull.employeeId}
                       todayDate={todayStr()}
+                      effectivePermissions={effectivePermissions}
                       onCheckIn={workspace.handleCheckIn}
                       onCheckOut={workspace.handleCheckOut}
                     />

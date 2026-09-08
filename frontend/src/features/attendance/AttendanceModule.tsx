@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { Attendance, Employee, Role } from '../../types';
-import { Clock, AlertCircle, CheckCircle2, UserCheck, Play, Power, Calendar, Search, Loader2, Building, Home } from 'lucide-react';
+import { Clock, AlertCircle, CheckCircle2, UserCheck, Play, Power, Calendar, Loader2, Building, Home, ChevronDown, ChevronUp } from 'lucide-react';
 import { useServerList } from '../../hooks/useServerList';
 import Pager from '../../components/list/Pager';
 import { listAttendancePage } from '../../services/attendance';
@@ -11,6 +11,7 @@ interface AttendanceModuleProps {
   currentRole: Role;
   currentEmployeeId?: string | null;
   todayDate?: string;
+  effectivePermissions: string[];
   onCheckIn: (locationType: 'Onsite' | 'WFH') => void;
   onCheckOut: () => void;
 }
@@ -21,17 +22,14 @@ export default function AttendanceModule({
   currentRole,
   currentEmployeeId,
   todayDate,
+  effectivePermissions,
   onCheckIn,
   onCheckOut
 }: AttendanceModuleProps) {
   const [locationType, setLocationType] = useState<'Onsite' | 'WFH'>('Onsite');
+  const [isHistoryExpanded, setIsHistoryExpanded] = useState(false);
 
-  // Live clock for the logging terminal
-  const [liveTime, setLiveTime] = useState(new Date());
-  useEffect(() => {
-    const timer = setInterval(() => setLiveTime(new Date()), 1000);
-    return () => clearInterval(timer);
-  }, []);
+  const hasManagePermission = effectivePermissions.includes('attendance:manage');
 
   // Current logged-in employee identity (employee id from the API)
   const myEmployeeId = currentEmployeeId ?? '';
@@ -123,44 +121,22 @@ export default function AttendanceModule({
         </div>
       )}
       {myEmployeeId && (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* Active Terminal */}
-          <div className="lg:col-span-1 bg-white border border-gray-150 rounded-2xl shadow-xs overflow-hidden flex flex-col justify-between">
-            {/* Terminal Header */}
+        <div className="space-y-6">
+          {/* Check-In / Check-Out Actions */}
+          <div className="bg-white border border-gray-150 rounded-2xl shadow-xs overflow-hidden">
             <div className="p-5 border-b border-gray-100 bg-gray-50 flex items-center justify-between">
-              <span className="text-xs uppercase tracking-wider font-bold text-gray-500">Live Logging Terminal</span>
-              <span className="flex h-2 w-2 relative">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-              </span>
-            </div>
-
-            {/* Core Clock */}
-            <div className="p-6 text-center space-y-4 flex-1 flex flex-col justify-center">
-              <div>
-                <p className="text-sm font-semibold text-gray-400 uppercase tracking-widest">
-                  {liveTime.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric', year: 'numeric' })}
-                </p>
-                <p className="text-4xl font-mono font-bold text-gray-900 mt-2 tracking-tight">
-                  {liveTime.toLocaleTimeString('en-US', { hour12: false })}
-                </p>
-                <span className="text-[10px] text-gray-500 font-medium">
-                  {Intl.DateTimeFormat().resolvedOptions().timeZone} (UTC{liveTime.getTimezoneOffset() === 0 ? '' : `${liveTime.getTimezoneOffset() > 0 ? '-' : '+'}${Math.abs(liveTime.getTimezoneOffset() / 60)}`})
-                </span>
-              </div>
-
-              {/* Status Badge */}
-              <div className="flex justify-center">
+              <span className="text-xs uppercase tracking-wider font-bold text-gray-500">Check-In / Check-Out Terminal</span>
+              <div className="flex items-center gap-2">
                 {myTodayLog ? (
                   myTodayLog.checkOutTime ? (
                     <div className="flex items-center gap-1.5 px-3 py-1 bg-gray-100 text-gray-700 rounded-full text-xs font-semibold border border-gray-200">
                       <CheckCircle2 className="w-4 h-4 text-gray-500" />
-                      <span>Shift Complete (Checked Out)</span>
+                      <span>Shift Complete</span>
                     </div>
                   ) : (
                     <div className="flex items-center gap-1.5 px-3 py-1 bg-emerald-50 text-emerald-800 rounded-full text-xs font-semibold border border-emerald-200 animate-pulse">
                       <Clock className="w-4 h-4 text-emerald-600 animate-spin" />
-                      <span>On-Shift (Checked In)</span>
+                      <span>On-Shift</span>
                     </div>
                   )
                 ) : (
@@ -172,16 +148,13 @@ export default function AttendanceModule({
               </div>
             </div>
 
-            {/* Check-In / Check-Out Actions */}
-            <div className="p-5 border-t border-gray-100 bg-gray-50/50 space-y-4">
-              {/* Action Buttons */}
+            <div className="p-5 space-y-4">
               {!myTodayLog ? (
                 /* CHECK IN PROCESS */
                 <div className="space-y-4">
-                  {/* Location Type Selection */}
                   <div className="space-y-2">
                     <label className="text-xs font-semibold text-gray-700">Work Location</label>
-                    <div className="grid grid-cols-2 gap-2">
+                    <div className="grid grid-cols-2 gap-2 max-w-xs">
                       <button
                         type="button"
                         onClick={() => setLocationType('Onsite')}
@@ -212,7 +185,7 @@ export default function AttendanceModule({
                   <button
                     id="check-in-action-btn"
                     onClick={handleCheckInSubmit}
-                    className="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-xl text-xs transition shadow-xs flex items-center justify-center gap-1.5 cursor-pointer"
+                    className="py-2.5 px-6 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-xl text-xs transition shadow-xs flex items-center justify-center gap-1.5 cursor-pointer"
                   >
                     <Play className="w-4 h-4 fill-white" />
                     <span>CHECK IN AT CURRENT SHIFT</span>
@@ -230,7 +203,7 @@ export default function AttendanceModule({
                   <button
                     id="check-out-action-btn"
                     onClick={handleCheckOutSubmit}
-                    className="w-full py-2.5 bg-red-600 hover:bg-red-700 text-white font-semibold rounded-xl text-xs transition shadow-xs flex items-center justify-center gap-1.5 cursor-pointer"
+                    className="py-2.5 px-6 bg-red-600 hover:bg-red-700 text-white font-semibold rounded-xl text-xs transition shadow-xs flex items-center justify-center gap-1.5 cursor-pointer"
                   >
                     <Power className="w-4 h-4" />
                     <span>CHECK OUT NOW</span>
@@ -238,7 +211,7 @@ export default function AttendanceModule({
                 </div>
               ) : (
                 /* BOTH DONE */
-                <div className="text-center py-4 space-y-2">
+                <div className="flex items-center gap-4 py-2">
                   <div className="inline-flex p-2 bg-emerald-50 text-emerald-600 rounded-full border border-emerald-100">
                     <CheckCircle2 className="w-6 h-6" />
                   </div>
@@ -251,39 +224,51 @@ export default function AttendanceModule({
             </div>
           </div>
 
-          {/* History & Personal stats */}
-          <div className="lg:col-span-2 space-y-6">
-            {/* Metric widgets */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div className="bg-white border border-gray-150 p-4 rounded-2xl shadow-xs">
-                <span className="text-[10px] uppercase font-bold text-gray-400 tracking-wider">Attendance Rate</span>
-                <p className="text-2xl font-bold text-gray-900 mt-1">{attendancePercentage}%</p>
-                <span className="text-[10px] text-emerald-600 font-medium">Present days of all logged shifts</span>
-              </div>
-              <div className="bg-white border border-gray-150 p-4 rounded-2xl shadow-xs">
-                <span className="text-[10px] uppercase font-bold text-gray-400 tracking-wider">Total Work Hours</span>
-                <p className="text-2xl font-bold text-indigo-600 mt-1">{myTotalWorkingHours.toFixed(2)} h</p>
-                <span className="text-[10px] text-gray-500">Recorded across {myLogs.length} shift{myLogs.length === 1 ? '' : 's'}</span>
-              </div>
-              <div className="bg-white border border-gray-150 p-4 rounded-2xl shadow-xs">
-                <span className="text-[10px] uppercase font-bold text-gray-400 tracking-wider">Late Arrivals</span>
-                <p className={`text-2xl font-bold mt-1 ${myLateCount > 0 ? 'text-amber-600' : 'text-gray-900'}`}>{myLateCount}</p>
-                <span className="text-[10px] text-gray-500">Buffer grace is 15 minutes</span>
-              </div>
+          {/* Metric widgets */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="bg-white border border-gray-150 p-4 rounded-2xl shadow-xs">
+              <span className="text-[10px] uppercase font-bold text-gray-400 tracking-wider">Attendance Rate</span>
+              <p className="text-2xl font-bold text-gray-900 mt-1">{attendancePercentage}%</p>
+              <span className="text-[10px] text-emerald-600 font-medium">Present days of all logged shifts</span>
             </div>
+            <div className="bg-white border border-gray-150 p-4 rounded-2xl shadow-xs">
+              <span className="text-[10px] uppercase font-bold text-gray-400 tracking-wider">Total Work Hours</span>
+              <p className="text-2xl font-bold text-indigo-600 mt-1">{myTotalWorkingHours.toFixed(2)} h</p>
+              <span className="text-[10px] text-gray-500">Recorded across {myLogs.length} shift{myLogs.length === 1 ? '' : 's'}</span>
+            </div>
+            <div className="bg-white border border-gray-150 p-4 rounded-2xl shadow-xs">
+              <span className="text-[10px] uppercase font-bold text-gray-400 tracking-wider">Late Arrivals</span>
+              <p className={`text-2xl font-bold mt-1 ${myLateCount > 0 ? 'text-amber-600' : 'text-gray-900'}`}>{myLateCount}</p>
+              <span className="text-[10px] text-gray-500">Buffer grace is 15 minutes</span>
+            </div>
+          </div>
 
-            {/* Logs Table */}
-            <div className="bg-white border border-gray-150 rounded-2xl shadow-xs overflow-hidden">
-              <div className="p-4 border-b border-gray-100 bg-gray-50/50 flex items-center justify-between">
-                <h3 className="text-xs font-bold text-gray-900 flex items-center gap-1.5">
-                  <Calendar className="w-4 h-4 text-indigo-600" />
-                  <span>Your Attendance Log History ({new Date(`${today}T00:00:00Z`).toLocaleString('en-US', { month: 'long' })})</span>
-                </h3>
+          {/* Personal Attendance Log History - Full Width */}
+          <div className="bg-white border border-gray-150 rounded-2xl shadow-xs overflow-hidden">
+            <button
+              onClick={() => setIsHistoryExpanded(!isHistoryExpanded)}
+              className="w-full p-4 border-b border-gray-100 bg-gray-50/50 flex items-center justify-between cursor-pointer hover:bg-gray-50 transition"
+            >
+              <h3 className="text-xs font-bold text-gray-900 flex items-center gap-1.5">
+                <Calendar className="w-4 h-4 text-indigo-600" />
+                <span>Your Attendance Log History ({new Date(`${today}T00:00:00Z`).toLocaleString('en-US', { month: 'long' })})</span>
+              </h3>
+              <div className="flex items-center gap-2">
+                <span className="text-[10px] text-gray-400 font-medium">
+                  {isHistoryExpanded ? 'Collapse' : 'Expand to view logs'}
+                </span>
+                {isHistoryExpanded ? (
+                  <ChevronUp className="w-4 h-4 text-gray-400" />
+                ) : (
+                  <ChevronDown className="w-4 h-4 text-gray-400" />
+                )}
               </div>
+            </button>
 
-              <div className="overflow-x-auto">
+            {isHistoryExpanded && (
+              <div className="overflow-x-auto max-h-80 overflow-y-auto">
                 <table className="w-full text-xs text-left text-gray-500">
-                  <thead className="text-[10px] uppercase tracking-wider text-gray-400 bg-gray-50 border-b border-gray-100">
+                  <thead className="text-[10px] uppercase tracking-wider text-gray-400 bg-gray-50 border-b border-gray-100 sticky top-0">
                     <tr>
                       <th className="px-5 py-3">Date</th>
                       <th className="px-5 py-3">Check-In</th>
@@ -333,13 +318,13 @@ export default function AttendanceModule({
                   </tbody>
                 </table>
               </div>
-            </div>
+            )}
           </div>
         </div>
       )}
 
       {/* 2. Manager/HR/Admin View */}
-      {currentRole !== 'Employee' && (
+      {currentRole !== 'Employee' && hasManagePermission && (
         <div className="space-y-6 animate-fadeIn">
           {/* Key Metric Widgets */}
           <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
@@ -546,7 +531,7 @@ export default function AttendanceModule({
             <div className="p-5 space-y-3">
               <p className="text-xs text-slate-600 font-medium leading-relaxed">
                 {pendingAction === 'checkin'
-                  ? `You are about to check in at ${liveTime.toLocaleTimeString('en-US', { hour12: false })}.`
+                  ? `You are about to check in at ${new Date().toLocaleTimeString('en-US', { hour12: false })}.`
                   : `You are about to check out. Your shift today started at ${
                       myTodayLog
                         ? new Date(myTodayLog.checkInTime).toLocaleTimeString('en-US', { hour12: false })
