@@ -20,7 +20,13 @@ import {
   CalendarDays as CalendarIcon,
   FileText,
   AlertCircle,
-  MapPin
+  MapPin,
+  X,
+  Play,
+  Power,
+  CheckCircle2,
+  Building,
+  Home
 } from 'lucide-react';
 
 interface DashboardModuleProps {
@@ -100,6 +106,7 @@ export default function DashboardModule({
   }, [myEmployee?.id]);
 
   const [quickBusy, setQuickBusy] = useState(false);
+  const [pendingAction, setPendingAction] = useState<'checkin' | 'checkout' | null>(null);
 
   // Elapsed time since check-in
   const [elapsedMinutes, setElapsedMinutes] = useState(0);
@@ -704,7 +711,7 @@ export default function DashboardModule({
                     />
 
                     <button
-                      onClick={() => void handleQuickCheckOut()}
+                      onClick={() => setPendingAction('checkout')}
                       disabled={quickBusy}
                       className="w-full bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-500 hover:to-amber-500 text-white py-2.5 rounded-xl font-extrabold text-xs shadow-md shadow-orange-900/10 hover:shadow-lg transition cursor-pointer flex items-center justify-center gap-1.5 disabled:opacity-60"
                     >
@@ -761,7 +768,7 @@ export default function DashboardModule({
                   </div>
 
                   <button
-                    onClick={() => void handleQuickCheckIn()}
+                    onClick={() => setPendingAction('checkin')}
                     disabled={quickBusy}
                     className="w-full bg-teal-800 hover:bg-teal-700 text-white py-2.5 rounded-xl font-extrabold text-xs shadow-md shadow-teal-950/10 hover:shadow-lg transition cursor-pointer flex items-center justify-center gap-1.5 disabled:opacity-60"
                   >
@@ -841,6 +848,94 @@ export default function DashboardModule({
         </div>
 
       </div>
+
+      {/* Check-In / Check-Out Confirmation Modal */}
+      {pendingAction && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4 animate-fadeIn">
+          <div className="bg-white rounded-2xl border border-slate-150 shadow-xl max-w-sm w-full overflow-hidden text-left">
+            <div className="p-5 border-b border-slate-100 flex items-center justify-between">
+              <h3 className="text-sm font-black text-slate-900 uppercase tracking-tight flex items-center gap-2">
+                {pendingAction === 'checkin' ? (
+                  <Play className="w-4 h-4 text-teal-600" />
+                ) : (
+                  <Power className="w-4 h-4 text-orange-600" />
+                )}
+                <span>{pendingAction === 'checkin' ? 'Confirm Check-In' : 'Confirm Check-Out'}</span>
+              </h3>
+              <button
+                onClick={() => setPendingAction(null)}
+                className="text-xs font-bold text-slate-400 hover:text-slate-600 px-2 py-1 rounded-lg hover:bg-slate-50 transition cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-3">
+              {pendingAction === 'checkin' ? (
+                <>
+                  <p className="text-xs text-slate-600 font-medium leading-relaxed">
+                    You are about to check in for today's shift. This will start tracking your work hours.
+                  </p>
+                  <div className="flex items-center gap-2 text-xs">
+                    <span className="text-slate-400 font-semibold">Location:</span>
+                    <span
+                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full font-bold ${
+                        quickLocation === 'remote' ? 'bg-purple-50 text-purple-800' : 'bg-blue-50 text-blue-800'
+                      }`}
+                    >
+                      {quickLocation === 'remote' ? <Home className="w-3 h-3" /> : <Building className="w-3 h-3" />}
+                      {quickLocation === 'remote' ? 'Remote' : 'Onsite'}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-400 font-semibold">
+                    Confirm to proceed with check-in.
+                  </p>
+                </>
+              ) : (
+                <>
+                  <p className="text-xs text-slate-600 font-medium leading-relaxed">
+                    You are about to check out. This will end your current shift and calculate your working hours.
+                  </p>
+                  {myTodayRecord?.checkInTime && (
+                    <div className="bg-slate-50 border border-slate-100 rounded-lg p-3 text-xs text-slate-700 space-y-1">
+                      <p className="font-bold">Shift Started At:</p>
+                      <p>{new Date(myTodayRecord.checkInTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</p>
+                      <p className="font-bold mt-1">Elapsed: <span className="text-teal-700">{elapsedDisplay}</span></p>
+                    </div>
+                  )}
+                  <p className="text-[11px] text-slate-400 font-semibold">
+                    This action cannot be undone.
+                  </p>
+                </>
+              )}
+            </div>
+
+            <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-2.5 p-5">
+              <button
+                onClick={() => setPendingAction(null)}
+                className="px-4 py-2 rounded-xl text-xs font-bold text-slate-500 bg-slate-50 hover:bg-slate-100 border border-slate-200 transition cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => {
+                  if (pendingAction === 'checkin') {
+                    void handleQuickCheckIn();
+                  } else {
+                    void handleQuickCheckOut();
+                  }
+                  setPendingAction(null);
+                }}
+                className={`px-4 py-2 rounded-xl text-xs font-black text-white transition cursor-pointer shadow-sm ${
+                  pendingAction === 'checkin' ? 'bg-teal-700 hover:bg-teal-800' : 'bg-orange-600 hover:bg-orange-700'
+                }`}
+              >
+                {pendingAction === 'checkin' ? 'Confirm Check-In' : 'Confirm Check-Out'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
     </div>
   );
