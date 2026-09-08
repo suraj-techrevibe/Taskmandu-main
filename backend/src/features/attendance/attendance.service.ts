@@ -26,20 +26,10 @@ export async function checkIn(
   const now = new Date();
   const date = toDateString(now);
 
-  const existing = await Attendance.findOne({ employeeId, date });
-  if (existing) {
-    // If already checked out today, allow re-check-in (reset the record)
-    if (existing.checkOutTime) {
-      existing.checkInTime = now;
-      existing.checkOutTime = null;
-      existing.workingHours = 0;
-      existing.locationType = data.locationType ?? existing.locationType;
-      existing.status = deriveStatus(now);
-      await existing.save();
-      return existing.toObject();
-    }
-    // If still on shift (no checkout), block duplicate check-in
-    throw ApiError.conflict('You have already checked in today');
+  // Check if there's an active (unchecked-out) session for today
+  const activeSession = await Attendance.findOne({ employeeId, date, checkOutTime: null }).sort({ checkInTime: -1 });
+  if (activeSession) {
+    throw ApiError.conflict('You are already checked in. Please check out first before checking in again.');
   }
 
   const attendance = await Attendance.create({
@@ -59,12 +49,10 @@ export async function checkOut(
 ): Promise<Lean<Attendance>> {
   const date = toDateString(new Date());
 
-  const attendance = await Attendance.findOne({ employeeId, date });
+  // Find the latest unchecked-out session for today
+  const attendance = await Attendance.findOne({ employeeId, date, checkOutTime: null }).sort({ checkInTime: -1 });
   if (!attendance) {
-    throw ApiError.notFound('No check-in record found for today. Please check in first.');
-  }
-  if (attendance.checkOutTime) {
-    throw ApiError.conflict('You have already checked out today');
+    throw ApiError.notFound('No active check-in session found for today. Please check in first.');
   }
 
   const checkOutTime = new Date();
@@ -75,6 +63,24 @@ export async function checkOut(
 
   await attendance.save();
   return attendance.toObject();
+}
+
+export async function getTodaySessions(employeeId: string): Promise<{
+  sessions: Lean<Attendance>[];
+  totalWorkingHours: number;
+  activeSession: Lean<Attendance> | null;
+}> {
+  const date = toDateString(new Date());
+  const sessions = await Attendance.find({ employeeId, date }).sort({ checkInTime: 1 }).lean();
+
+  const totalWorkingHours = sessions.reduce((sum, s) => sum + (s.workingHours || 0), 0);
+  const activeSession = sessions.find(s => !s.checkOutTime) ?? null;
+
+  return {
+    sessions,
+    totalWorkingHours: Math.round(totalWorkingHours * 100) / 100,
+    activeSession,
+  };
 }
 
 export interface ListAttendancesOptions {

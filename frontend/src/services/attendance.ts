@@ -19,6 +19,12 @@ export interface AttendanceDoc {
   workingHours?: number;
 }
 
+export interface TodaySessionsResponse {
+  sessions: AttendanceDoc[];
+  totalWorkingHours: number;
+  activeSession: AttendanceDoc | null;
+}
+
 function mapAttendance(doc: AttendanceDoc): Attendance {
   return {
     id: doc._id,
@@ -51,6 +57,19 @@ export async function getMyAttendance(
   if (params.to) query.set('to', params.to);
   const res = await apiGet<AttendanceDoc[]>(`/attendance/my?${query.toString()}`);
   return res.map(mapAttendance);
+}
+
+export async function getTodaySessions(): Promise<{
+  sessions: Attendance[];
+  totalWorkingHours: number;
+  activeSession: Attendance | null;
+}> {
+  const res = await apiGet<TodaySessionsResponse>('/attendance/today-sessions');
+  return {
+    sessions: res.sessions.map(mapAttendance),
+    totalWorkingHours: res.totalWorkingHours,
+    activeSession: res.activeSession ? mapAttendance(res.activeSession) : null,
+  };
 }
 
 export async function listAttendances(

@@ -12,6 +12,7 @@ router.use(authenticate);
 router.post('/check-in', validate(attendanceValidation.checkInSchema), attendanceController.checkIn);
 router.post('/check-out', validate(attendanceValidation.checkOutSchema), attendanceController.checkOut);
 router.get('/my', validate(attendanceValidation.getMyAttendanceSchema), attendanceController.getMyAttendance);
+router.get('/today-sessions', attendanceController.getTodaySessions);
 
 router.get('/', requirePermission('attendance:view'), validate(attendanceValidation.getAttendancesSchema), attendanceController.getAttendances);
 router.get('/:id', requirePermission('attendance:view'), validate(attendanceValidation.getAttendanceSchema), attendanceController.getAttendance);

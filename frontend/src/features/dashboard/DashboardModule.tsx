@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Employee, Roster, Attendance, Task, Role, JobApplication, UpcomingInterview, LeaveRequest } from '../../types';
-import { getMyAttendance } from '../../services/attendance';
+import { getTodaySessions } from '../../services/attendance';
 import { 
   Users, 
   UserCheck, 
@@ -81,7 +81,9 @@ export default function DashboardModule({
     employees.find((e) => `${e.firstName} ${e.lastName}` === currentUserName);
 
   // Today's check-in status, fetched live from the attendance API
-  const [myTodayRecord, setMyTodayRecord] = useState<Attendance | null>(null);
+  const [myTodaySessions, setMyTodaySessions] = useState<Attendance[]>([]);
+  const [myTodayTotalHours, setMyTodayTotalHours] = useState(0);
+  const [myTodayActiveSession, setMyTodayActiveSession] = useState<Attendance | null>(null);
   const [myTodayLoading, setMyTodayLoading] = useState(true);
   const [myTodayError, setMyTodayError] = useState(false);
   const loadedOnceRef = useRef(false);
@@ -89,8 +91,10 @@ export default function DashboardModule({
   const refreshMyToday = async () => {
     if (!loadedOnceRef.current) setMyTodayLoading(true);
     try {
-      const records = await getMyAttendance({ from: today, to: today, limit: 5 });
-      setMyTodayRecord(records[0] ?? null);
+      const result = await getTodaySessions();
+      setMyTodaySessions(result.sessions);
+      setMyTodayTotalHours(result.totalWorkingHours);
+      setMyTodayActiveSession(result.activeSession);
       setMyTodayError(false);
     } catch {
       setMyTodayError(true);
@@ -112,13 +116,13 @@ export default function DashboardModule({
   const [elapsedMinutes, setElapsedMinutes] = useState(0);
 
   useEffect(() => {
-    if (!myTodayRecord?.checkInTime || myTodayRecord?.checkOutTime) {
+    if (!myTodayActiveSession?.checkInTime) {
       setElapsedMinutes(0);
       return;
     }
 
     const calcElapsed = () => {
-      const checkIn = new Date(myTodayRecord.checkInTime);
+      const checkIn = new Date(myTodayActiveSession.checkInTime);
       const now = new Date();
       const diffMs = now.getTime() - checkIn.getTime();
       setElapsedMinutes(Math.floor(diffMs / 60000));
@@ -127,11 +131,19 @@ export default function DashboardModule({
     calcElapsed();
     const interval = setInterval(calcElapsed, 60000);
     return () => clearInterval(interval);
-  }, [myTodayRecord?.checkInTime, myTodayRecord?.checkOutTime]);
+  }, [myTodayActiveSession?.checkInTime]);
 
   const elapsedHours = Math.floor(elapsedMinutes / 60);
   const elapsedMins = elapsedMinutes % 60;
   const elapsedDisplay = elapsedHours > 0 ? `${elapsedHours}h ${elapsedMins}m` : `${elapsedMins}m`;
+
+  // Total accumulated time today (completed sessions + current session elapsed)
+  const totalAccumulatedMinutes = myTodayTotalHours * 60 + (myTodayActiveSession ? elapsedMinutes : 0);
+  const totalAccumulatedHours = Math.floor(totalAccumulatedMinutes / 60);
+  const totalAccumulatedMins = Math.round(totalAccumulatedMinutes % 60);
+  const totalAccumulatedDisplay = totalAccumulatedHours > 0
+    ? `${totalAccumulatedHours}h ${totalAccumulatedMins}m`
+    : `${totalAccumulatedMins}m`;
 
   const handleQuickCheckIn = async () => {
     if (!onCheckIn) return;
@@ -659,71 +671,7 @@ export default function DashboardModule({
                   Retry
                 </button>
               </div>
-            ) : myTodayRecord ? (
-              myTodayRecord.checkOutTime ? (
-                // Checked out - show summary and allow re-check-in
-                <div className="space-y-3.5">
-                  <div className="bg-slate-50 border border-slate-100 rounded-xl p-3 text-center">
-                    <p className="text-[10px] font-black text-slate-400 uppercase tracking-wider">Shift Status</p>
-                    <p className="text-xs font-bold text-slate-700 mt-1">Shift Completed Today</p>
-                    <div className="flex items-center justify-around mt-2.5 text-[10px] font-semibold text-slate-500 border-t border-slate-100/60 pt-2">
-                      <div>
-                        <span className="block text-slate-400 font-bold uppercase tracking-widest text-[8px]">In</span>
-                        <span className="text-slate-700 font-extrabold">{new Date(myTodayRecord.checkInTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
-                      </div>
-                      <div className="border-l border-slate-200 h-5"></div>
-                      <div>
-                        <span className="block text-slate-400 font-bold uppercase tracking-widest text-[8px]">Out</span>
-                        <span className="text-slate-700 font-extrabold">{new Date(myTodayRecord.checkOutTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
-                      </div>
-                      <div className="border-l border-slate-200 h-5"></div>
-                      <div>
-                        <span className="block text-slate-400 font-bold uppercase tracking-widest text-[8px]">Hours</span>
-                        <span className="text-teal-700 font-extrabold">{(myTodayRecord.workingHours ?? 0).toFixed(1)}h</span>
-                      </div>
-                    </div>
-                  </div>
-                  <button
-                    onClick={() => setPendingAction('checkin')}
-                    disabled={quickBusy}
-                    className="w-full bg-teal-800 hover:bg-teal-700 text-white py-2.5 rounded-xl font-extrabold text-xs shadow-md shadow-teal-950/10 hover:shadow-lg transition cursor-pointer flex items-center justify-center gap-1.5 disabled:opacity-60"
-                  >
-                    <Play className="w-3.5 h-3.5" />
-                    <span>Check In Again</span>
-                  </button>
-                </div>
-              ) : (
-                // Checked in (on shift) - allow checking out
-                <div className="space-y-3.5">
-                  <div className="bg-emerald-50/40 border border-emerald-100/50 rounded-xl p-3 text-center">
-                    <p className="text-[10px] font-black text-emerald-600 uppercase tracking-wider">Active Shift</p>
-                    <p className="text-xs font-bold text-slate-700 mt-0.5">Checked In at {new Date(myTodayRecord.checkInTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</p>
-                    <div className="flex items-center justify-center gap-2 mt-1.5">
-                      <span className="inline-block text-[9px] text-teal-600 bg-teal-50 px-2 py-0.5 rounded-full font-bold animate-pulse">On-Shift</span>
-                      <span className="text-[10px] font-extrabold text-emerald-700">{elapsedDisplay} elapsed</span>
-                    </div>
-                  </div>
-
-                  <div className="space-y-2">
-                    <textarea
-                      value={quickNotes}
-                      onChange={(e) => setQuickNotes(e.target.value)}
-                      placeholder="Handoff notes or tasks completed..."
-                      className="w-full bg-slate-50 border border-slate-150 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-teal-500 placeholder-slate-400 resize-none h-14 font-medium"
-                    />
-
-                    <button
-                      onClick={() => setPendingAction('checkout')}
-                      disabled={quickBusy}
-                      className="w-full bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-500 hover:to-amber-500 text-white py-2.5 rounded-xl font-extrabold text-xs shadow-md shadow-orange-900/10 hover:shadow-lg transition cursor-pointer flex items-center justify-center gap-1.5 disabled:opacity-60"
-                    >
-                      <Clock className={`w-3.5 h-3.5 ${quickBusy ? 'animate-spin' : ''}`} />
-                      <span>{quickBusy ? 'Checking Out...' : 'Instant Check-Out'}</span>
-                    </button>
-                  </div>
-                </div>
-              )
-            ) : (
+            ) : myTodaySessions.length === 0 ? (
               // Not checked in yet
               <div className="space-y-3.5">
                 <div className="bg-slate-50 border border-slate-100 rounded-xl p-3 text-center">
@@ -732,7 +680,6 @@ export default function DashboardModule({
                 </div>
 
                 <div className="space-y-2.5">
-                  {/* Notes input */}
                   <input
                     type="text"
                     value={quickNotes}
@@ -741,7 +688,6 @@ export default function DashboardModule({
                     className="w-full bg-slate-50 border border-slate-150 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-teal-500 placeholder-slate-400 font-medium"
                   />
 
-                  {/* Location Selector */}
                   <div className="grid grid-cols-2 gap-1.5 bg-slate-100/80 p-1 rounded-xl">
                     <button
                       type="button"
@@ -778,6 +724,116 @@ export default function DashboardModule({
                     {!quickBusy && <ArrowRight className="w-3.5 h-3.5" />}
                   </button>
                 </div>
+              </div>
+            ) : myTodayActiveSession ? (
+              // Active session (on shift) - show all sessions and allow checkout
+              <div className="space-y-3.5">
+                <div className="bg-emerald-50/40 border border-emerald-100/50 rounded-xl p-3 text-center">
+                  <p className="text-[10px] font-black text-emerald-600 uppercase tracking-wider">Active Shift</p>
+                  <p className="text-xs font-bold text-slate-700 mt-0.5">
+                    Checked In at {new Date(myTodayActiveSession.checkInTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                  </p>
+                  <div className="flex items-center justify-center gap-2 mt-1.5">
+                    <span className="inline-block text-[9px] text-teal-600 bg-teal-50 px-2 py-0.5 rounded-full font-bold animate-pulse">On-Shift</span>
+                    <span className="text-[10px] font-extrabold text-emerald-700">{elapsedDisplay} elapsed</span>
+                  </div>
+                </div>
+
+                {/* Sessions Log */}
+                {myTodaySessions.length > 0 && (
+                  <div className="bg-slate-50 border border-slate-100 rounded-xl p-2.5 max-h-32 overflow-y-auto">
+                    <div className="space-y-1.5">
+                      {myTodaySessions.map((session, idx) => (
+                        <div key={session.id} className="flex items-center justify-between text-[10px] px-2 py-1 rounded-lg bg-white border border-slate-100">
+                          <div className="flex items-center gap-2">
+                            <span className="font-extrabold text-slate-400 w-4">#{idx + 1}</span>
+                            <span className="font-bold text-slate-700">
+                              {new Date(session.checkInTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                              {' - '}
+                              {session.checkOutTime
+                                ? new Date(session.checkOutTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                                : <span className="text-teal-600 animate-pulse">now</span>
+                              }
+                            </span>
+                          </div>
+                          <span className="font-extrabold text-slate-600">
+                            {session.workingHours ? `${session.workingHours.toFixed(1)}h` : elapsedDisplay}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Total accumulated time */}
+                <div className="bg-teal-50 border border-teal-100 rounded-xl p-2.5 text-center">
+                  <p className="text-[9px] font-black text-teal-500 uppercase tracking-wider">Total Time Today</p>
+                  <p className="text-lg font-extrabold text-teal-800">{totalAccumulatedDisplay}</p>
+                </div>
+
+                <div className="space-y-2">
+                  <textarea
+                    value={quickNotes}
+                    onChange={(e) => setQuickNotes(e.target.value)}
+                    placeholder="Handoff notes or tasks completed..."
+                    className="w-full bg-slate-50 border border-slate-150 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-teal-500 placeholder-slate-400 resize-none h-14 font-medium"
+                  />
+
+                  <button
+                    onClick={() => setPendingAction('checkout')}
+                    disabled={quickBusy}
+                    className="w-full bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-500 hover:to-amber-500 text-white py-2.5 rounded-xl font-extrabold text-xs shadow-md shadow-orange-900/10 hover:shadow-lg transition cursor-pointer flex items-center justify-center gap-1.5 disabled:opacity-60"
+                  >
+                    <Clock className={`w-3.5 h-3.5 ${quickBusy ? 'animate-spin' : ''}`} />
+                    <span>{quickBusy ? 'Checking Out...' : 'Instant Check-Out'}</span>
+                  </button>
+                </div>
+              </div>
+            ) : (
+              // All sessions completed - show summary and allow re-check-in
+              <div className="space-y-3.5">
+                <div className="bg-slate-50 border border-slate-100 rounded-xl p-3 text-center">
+                  <p className="text-[10px] font-black text-slate-400 uppercase tracking-wider">Shift Status</p>
+                  <p className="text-xs font-bold text-slate-700 mt-1">All Shifts Completed Today</p>
+                  <div className="mt-2 text-[10px] font-semibold text-slate-500 border-t border-slate-100/60 pt-2">
+                    <span className="text-teal-700 font-extrabold">{myTodaySessions.length} session{myTodaySessions.length > 1 ? 's' : ''}</span>
+                    <span className="mx-1.5">•</span>
+                    <span className="text-slate-700 font-extrabold">{totalAccumulatedDisplay}</span>
+                  </div>
+                </div>
+
+                {/* Sessions Log */}
+                <div className="bg-slate-50 border border-slate-100 rounded-xl p-2.5 max-h-32 overflow-y-auto">
+                  <div className="space-y-1.5">
+                    {myTodaySessions.map((session, idx) => (
+                      <div key={session.id} className="flex items-center justify-between text-[10px] px-2 py-1 rounded-lg bg-white border border-slate-100">
+                        <div className="flex items-center gap-2">
+                          <span className="font-extrabold text-slate-400 w-4">#{idx + 1}</span>
+                          <span className="font-bold text-slate-700">
+                            {new Date(session.checkInTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                            {' - '}
+                            {session.checkOutTime
+                              ? new Date(session.checkOutTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                              : '--'
+                            }
+                          </span>
+                        </div>
+                        <span className="font-extrabold text-slate-600">
+                          {session.workingHours ? `${session.workingHours.toFixed(1)}h` : '--'}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <button
+                  onClick={() => setPendingAction('checkin')}
+                  disabled={quickBusy}
+                  className="w-full bg-teal-800 hover:bg-teal-700 text-white py-2.5 rounded-xl font-extrabold text-xs shadow-md shadow-teal-950/10 hover:shadow-lg transition cursor-pointer flex items-center justify-center gap-1.5 disabled:opacity-60"
+                >
+                  <Play className="w-3.5 h-3.5" />
+                  <span>Check In Again</span>
+                </button>
               </div>
             )}
           </div>
@@ -876,7 +932,10 @@ export default function DashboardModule({
               {pendingAction === 'checkin' ? (
                 <>
                   <p className="text-xs text-slate-600 font-medium leading-relaxed">
-                    You are about to check in for today's shift. This will start tracking your work hours.
+                    {myTodaySessions.length > 0
+                      ? 'You are about to start a new check-in session. This will add to your total work hours for today.'
+                      : 'You are about to check in for today\'s shift. This will start tracking your work hours.'
+                    }
                   </p>
                   <div className="flex items-center gap-2 text-xs">
                     <span className="text-slate-400 font-semibold">Location:</span>
@@ -889,6 +948,11 @@ export default function DashboardModule({
                       {quickLocation === 'remote' ? 'Remote' : 'Onsite'}
                     </span>
                   </div>
+                  {myTodaySessions.length > 0 && (
+                    <div className="bg-slate-50 border border-slate-100 rounded-lg p-3 text-xs text-slate-700">
+                      <p className="font-bold">Previous sessions today: <span className="text-teal-700">{totalAccumulatedDisplay}</span></p>
+                    </div>
+                  )}
                   <p className="text-[11px] text-slate-400 font-semibold">
                     Confirm to proceed with check-in.
                   </p>
@@ -898,11 +962,14 @@ export default function DashboardModule({
                   <p className="text-xs text-slate-600 font-medium leading-relaxed">
                     You are about to check out. This will end your current shift and calculate your working hours.
                   </p>
-                  {myTodayRecord?.checkInTime && (
+                  {myTodayActiveSession?.checkInTime && (
                     <div className="bg-slate-50 border border-slate-100 rounded-lg p-3 text-xs text-slate-700 space-y-1">
                       <p className="font-bold">Shift Started At:</p>
-                      <p>{new Date(myTodayRecord.checkInTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</p>
+                      <p>{new Date(myTodayActiveSession.checkInTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</p>
                       <p className="font-bold mt-1">Elapsed: <span className="text-teal-700">{elapsedDisplay}</span></p>
+                      {myTodaySessions.length > 1 && (
+                        <p className="font-bold mt-1">Total Today: <span className="text-teal-700">{totalAccumulatedDisplay}</span></p>
+                      )}
                     </div>
                   )}
                   <p className="text-[11px] text-slate-400 font-semibold">
