@@ -1,6 +1,5 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState } from 'react';
 import { Employee, Roster, Attendance, Task, Role, JobApplication, UpcomingInterview, LeaveRequest } from '../../types';
-import { getTodaySessions } from '../../services/attendance';
 import WelcomeBanner from './components/WelcomeBanner';
 import StatsCards from './components/StatsCards';
 import SchedulesToday from './components/SchedulesToday';
@@ -9,7 +8,6 @@ import TopPerformers from './components/TopPerformers';
 import QuickAttendance from './components/QuickAttendance';
 import MiniCalendar from './components/MiniCalendar';
 import JobApplicationsBanner from './components/JobApplicationsBanner';
-import ConfirmationModal from './components/ConfirmationModal';
 
 interface DashboardModuleProps {
   employees: Employee[];
@@ -51,61 +49,6 @@ export default function DashboardModule({
   const today = realToday.toISOString().slice(0, 10);
   const [selectedDate, setSelectedDate] = useState(today);
 
-  const [quickLocation, setQuickLocation] = useState<'onsite' | 'remote'>('onsite');
-  const [pendingAction, setPendingAction] = useState<'checkin' | 'checkout' | null>(null);
-  const [refreshTrigger, setRefreshTrigger] = useState(0);
-
-  const [myTodaySessions, setMyTodaySessions] = useState<Attendance[]>([]);
-  const [myTodayTotalHours, setMyTodayTotalHours] = useState(0);
-  const [myTodayActiveSession, setMyTodayActiveSession] = useState<Attendance | null>(null);
-  const [elapsedMinutes, setElapsedMinutes] = useState(0);
-  const loadedOnceRef = useRef(false);
-
-  const refreshMyToday = async () => {
-    if (!loadedOnceRef.current) return;
-    try {
-      const result = await getTodaySessions();
-      setMyTodaySessions(result.sessions);
-      setMyTodayTotalHours(result.totalWorkingHours);
-      setMyTodayActiveSession(result.activeSession);
-    } catch {
-      // ignore
-    }
-  };
-
-  useEffect(() => {
-    void refreshMyToday();
-  }, []);
-
-  useEffect(() => {
-    if (!myTodayActiveSession?.checkInTime) {
-      setElapsedMinutes(0);
-      return;
-    }
-
-    const calcElapsed = () => {
-      const checkIn = new Date(myTodayActiveSession.checkInTime);
-      const now = new Date();
-      const diffMs = now.getTime() - checkIn.getTime();
-      setElapsedMinutes(Math.floor(diffMs / 60000));
-    };
-
-    calcElapsed();
-    const interval = setInterval(calcElapsed, 60000);
-    return () => clearInterval(interval);
-  }, [myTodayActiveSession?.checkInTime]);
-
-  const elapsedHours = Math.floor(elapsedMinutes / 60);
-  const elapsedMins = elapsedMinutes % 60;
-  const elapsedDisplay = elapsedHours > 0 ? `${elapsedHours}h ${elapsedMins}m` : `${elapsedMins}m`;
-
-  const totalAccumulatedMinutes = myTodayTotalHours * 60 + (myTodayActiveSession ? elapsedMinutes : 0);
-  const totalAccumulatedHours = Math.floor(totalAccumulatedMinutes / 60);
-  const totalAccumulatedMins = Math.round(totalAccumulatedMinutes % 60);
-  const totalAccumulatedDisplay = totalAccumulatedHours > 0
-    ? `${totalAccumulatedHours}h ${totalAccumulatedMins}m`
-    : `${totalAccumulatedMins}m`;
-
   const activeStaffCount = employees.filter(e => e.status === 'Active').length;
   
   const todayAttendances = attendances.filter(a => a.date === today);
@@ -140,16 +83,6 @@ export default function DashboardModule({
   const monthLabel = monday.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
 
   const dayRosters = rosters.filter(r => r.date === selectedDate);
-
-  const handleConfirmAction = () => {
-    if (pendingAction === 'checkin') {
-      void onCheckIn?.(quickLocation === 'onsite' ? 'Onsite' : 'WFH');
-    } else {
-      void onCheckOut?.();
-    }
-    setPendingAction(null);
-    setRefreshTrigger(prev => prev + 1);
-  };
 
   return (
     <div className="space-y-6 animate-fadeIn text-slate-800">
@@ -198,8 +131,6 @@ export default function DashboardModule({
           <QuickAttendance
             onCheckIn={onCheckIn}
             onCheckOut={onCheckOut}
-            setPendingAction={setPendingAction}
-            refreshTrigger={refreshTrigger}
           />
 
           <MiniCalendar
@@ -216,19 +147,6 @@ export default function DashboardModule({
           />
         </div>
       </div>
-
-      {pendingAction && (
-        <ConfirmationModal
-          pendingAction={pendingAction}
-          setPendingAction={setPendingAction}
-          myTodaySessions={myTodaySessions}
-          myTodayActiveSession={myTodayActiveSession}
-          quickLocation={quickLocation}
-          elapsedDisplay={elapsedDisplay}
-          totalAccumulatedDisplay={totalAccumulatedDisplay}
-          onConfirm={handleConfirmAction}
-        />
-      )}
     </div>
   );
 }
