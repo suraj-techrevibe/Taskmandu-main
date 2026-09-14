@@ -164,6 +164,86 @@ export async function getMyRecent(employeeId: string, from?: string, to?: string
   return Attendance.find(filter).sort({ date: -1 }).limit(limit).lean();
 }
 
+export interface MyStats {
+  totalWorkHours: number;
+  totalShifts: number;
+  lateCount: number;
+  attendancePercentage: number;
+}
+
+export async function getMyStats(employeeId: string): Promise<MyStats> {
+  const result = await Attendance.aggregate<MyStats>([
+    { $match: { employeeId } },
+    {
+      $group: {
+        _id: null,
+        totalWorkHours: { $sum: { $ifNull: ['$workingHours', 0] } },
+        totalShifts: { $sum: 1 },
+        lateCount: { $sum: { $cond: [{ $eq: ['$status', 'Late'] }, 1, 0] } },
+        leaveCount: { $sum: { $cond: [{ $eq: ['$status', 'Leave'] }, 1, 0] } },
+      },
+    },
+    {
+      $project: {
+        _id: 0,
+        totalWorkHours: { $round: ['$totalWorkHours', 2] },
+        totalShifts: 1,
+        lateCount: 1,
+        attendancePercentage: {
+          $cond: [
+            { $eq: ['$totalShifts', 0] },
+            0,
+            {
+              $round: [
+                {
+                  $multiply: [
+                    { $divide: [{ $subtract: ['$totalShifts', '$leaveCount'] }, '$totalShifts'] },
+                    100,
+                  ],
+                },
+                0,
+              ],
+            },
+          ],
+        },
+      },
+    },
+  ]);
+
+  return result[0] ?? { totalWorkHours: 0, totalShifts: 0, lateCount: 0, attendancePercentage: 0 };
+}
+
+export interface MyHistoryOptions {
+  from?: string;
+  to?: string;
+  status?: string;
+  locationType?: string;
+}
+
+export async function getMyHistory(employeeId: string, options: MyHistoryOptions = {}): Promise<Lean<Attendance>[]> {
+  const today = new Date().toISOString().slice(0, 10);
+  const now = new Date();
+  const currentMonthStart = `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}-01`;
+  const lastDay = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0)).getUTCDate();
+  const currentMonthEnd = `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
+
+  const filter: FilterQuery<AttendanceDoc> = { employeeId };
+
+  const fromDate = options.from || currentMonthStart;
+  const toDate = options.to && options.to < today ? options.to : currentMonthEnd;
+
+  filter.date = { $gte: fromDate, $lte: toDate };
+
+  if (options.status) {
+    filter.status = options.status;
+  }
+  if (options.locationType) {
+    filter.locationType = options.locationType;
+  }
+
+  return Attendance.find(filter).sort({ date: -1, checkInTime: -1 }).lean();
+}
+
 export async function updateAttendance(
   id: string,
   data: Record<string, unknown>,

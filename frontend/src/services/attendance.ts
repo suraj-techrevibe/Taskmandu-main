@@ -87,6 +87,35 @@ export async function listAttendances(
   return unwrapItems(res).map(mapAttendance);
 }
 
+export interface MyStats {
+  totalWorkHours: number;
+  totalShifts: number;
+  lateCount: number;
+  attendancePercentage: number;
+}
+
+export async function getMyStats(): Promise<MyStats> {
+  return apiGet<MyStats>('/attendance/my-stats');
+}
+
+export interface MyHistoryParams {
+  from?: string;
+  to?: string;
+  status?: string;
+  locationType?: string;
+}
+
+export async function getMyHistory(params: MyHistoryParams = {}): Promise<Attendance[]> {
+  const query = new URLSearchParams();
+  if (params.from) query.set('from', params.from);
+  if (params.to) query.set('to', params.to);
+  if (params.status) query.set('status', params.status);
+  if (params.locationType) query.set('locationType', params.locationType);
+  const qs = query.toString();
+  const res = await apiGet<AttendanceDoc[]>(`/attendance/my-history${qs ? `?${qs}` : ''}`);
+  return Array.isArray(res) ? res.map(mapAttendance) : [];
+}
+
 export interface ListAttendancePageParams {
   page?: number;
   limit?: number;

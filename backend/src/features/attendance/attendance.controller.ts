@@ -59,6 +59,27 @@ export const getTodaySessions = catchAsync(async (req: Request, res: Response) =
   res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Today sessions fetched', result));
 });
 
+export const getMyStats = catchAsync(async (req: Request, res: Response) => {
+  const result = await attendanceService.getMyStats(requireEmployeeProfile(req));
+  res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'My stats fetched', result));
+});
+
+export const getMyHistory = catchAsync(async (req: Request, res: Response) => {
+  const { from, to, status, locationType } = req.query as {
+    from?: string;
+    to?: string;
+    status?: string;
+    locationType?: string;
+  };
+  const records = await attendanceService.getMyHistory(requireEmployeeProfile(req), {
+    from,
+    to,
+    status,
+    locationType,
+  });
+  res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'My history fetched', records));
+});
+
 export const updateAttendance = catchAsync(async (req: Request, res: Response) => {
   const record = await attendanceService.updateAttendance(req.params.id, req.body);
   res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Attendance updated', record));

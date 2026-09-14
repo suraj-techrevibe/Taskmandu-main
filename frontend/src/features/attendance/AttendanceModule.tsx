@@ -1,9 +1,9 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Attendance, Employee, Role } from '../../types';
 import { Clock, AlertCircle, CheckCircle2, UserCheck, Play, Power, Calendar, Loader2, Building, Home, ChevronDown, ChevronUp } from 'lucide-react';
 import { useServerList } from '../../hooks/useServerList';
 import Pager from '../../components/list/Pager';
-import { listAttendancePage } from '../../services/attendance';
+import { listAttendancePage, getMyStats, getMyHistory, MyStats } from '../../services/attendance';
 
 interface AttendanceModuleProps {
   attendances: Attendance[];
@@ -28,12 +28,49 @@ export default function AttendanceModule({
 }: AttendanceModuleProps) {
   const [locationType, setLocationType] = useState<'Onsite' | 'WFH'>('Onsite');
   const [isHistoryExpanded, setIsHistoryExpanded] = useState(false);
+  const [myStats, setMyStats] = useState<MyStats | null>(null);
+  const [myHistory, setMyHistory] = useState<Attendance[]>([]);
+  const [myHistoryLoading, setMyHistoryLoading] = useState(false);
+  const [historyFrom, setHistoryFrom] = useState<string>('');
+  const [historyTo, setHistoryTo] = useState<string>('');
+  const [historyStatus, setHistoryStatus] = useState<string>('');
+  const [historyLocationType, setHistoryLocationType] = useState<string>('');
 
   const hasManagePermission = effectivePermissions.includes('attendance:manage');
 
   // Current logged-in employee identity (employee id from the API)
   const myEmployeeId = currentEmployeeId ?? '';
   const today = todayDate ?? new Date().toISOString().slice(0, 10);
+
+  // Fetch stats and history on mount
+  useEffect(() => {
+    if (!myEmployeeId) return;
+    getMyStats().then(setMyStats).catch(() => {});
+    fetchHistory();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [myEmployeeId]);
+
+  const fetchHistory = async (filters?: { from?: string; to?: string; status?: string; locationType?: string }) => {
+    if (!myEmployeeId) return;
+    setMyHistoryLoading(true);
+    try {
+      const data = await getMyHistory(filters || {});
+      setMyHistory(data);
+    } catch {
+      setMyHistory([]);
+    } finally {
+      setMyHistoryLoading(false);
+    }
+  };
+
+  const handleHistoryFilterApply = () => {
+    fetchHistory({
+      from: historyFrom || undefined,
+      to: historyTo || undefined,
+      status: historyStatus || undefined,
+      locationType: historyLocationType || undefined,
+    });
+  };
 
   // Manager logs table — server-driven (employee, status, date range, pagination)
   const logs = useServerList({
@@ -70,16 +107,6 @@ export default function AttendanceModule({
   const missingCheckouts = todayLogs.filter((l) => l.checkInTime && !l.checkOutTime).length;
   const onLeaveToday = todayLogs.filter((l) => l.status === 'Leave').length;
   const absentToday = Math.max(0, activeStaffCount - presentToday - onLeaveToday);
-
-  // Personal history logs (no future-dated records, newest first)
-  const myLogs = attendances
-    .filter((att) => att.employeeId === myEmployeeId && att.date <= today)
-    .sort((a, b) => b.date.localeCompare(a.date));
-  const myTotalWorkingHours = myLogs.reduce((sum, log) => sum + (log.workingHours || 0), 0);
-  const myLateCount = myLogs.filter((log) => log.status === 'Late').length;
-  const attendancePercentage = myLogs.length === 0
-    ? 0
-    : Math.round((myLogs.filter((log) => log.status !== 'Leave').length / myLogs.length) * 100);
 
   const [pendingAction, setPendingAction] = useState<'checkin' | 'checkout' | null>(null);
 
@@ -237,17 +264,17 @@ export default function AttendanceModule({
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="bg-white border border-gray-150 p-4 rounded-2xl shadow-xs">
               <span className="text-[10px] uppercase font-bold text-gray-400 tracking-wider">Attendance Rate</span>
-              <p className="text-2xl font-bold text-gray-900 mt-1">{attendancePercentage}%</p>
+              <p className="text-2xl font-bold text-gray-900 mt-1">{myStats?.attendancePercentage ?? 0}%</p>
               <span className="text-[10px] text-emerald-600 font-medium">Present days of all logged shifts</span>
             </div>
             <div className="bg-white border border-gray-150 p-4 rounded-2xl shadow-xs">
               <span className="text-[10px] uppercase font-bold text-gray-400 tracking-wider">Total Work Hours</span>
-              <p className="text-2xl font-bold text-indigo-600 mt-1">{myTotalWorkingHours.toFixed(2)} h</p>
-              <span className="text-[10px] text-gray-500">Recorded across {myLogs.length} shift{myLogs.length === 1 ? '' : 's'}</span>
+              <p className="text-2xl font-bold text-indigo-600 mt-1">{(myStats?.totalWorkHours ?? 0).toFixed(2)} h</p>
+              <span className="text-[10px] text-gray-500">Recorded across {myStats?.totalShifts ?? 0} shift{(myStats?.totalShifts ?? 0) === 1 ? '' : 's'}</span>
             </div>
             <div className="bg-white border border-gray-150 p-4 rounded-2xl shadow-xs">
               <span className="text-[10px] uppercase font-bold text-gray-400 tracking-wider">Late Arrivals</span>
-              <p className={`text-2xl font-bold mt-1 ${myLateCount > 0 ? 'text-amber-600' : 'text-gray-900'}`}>{myLateCount}</p>
+              <p className={`text-2xl font-bold mt-1 ${(myStats?.lateCount ?? 0) > 0 ? 'text-amber-600' : 'text-gray-900'}`}>{myStats?.lateCount ?? 0}</p>
               <span className="text-[10px] text-gray-500">Buffer grace is 15 minutes</span>
             </div>
           </div>
@@ -275,99 +302,170 @@ export default function AttendanceModule({
             </button>
 
             {isHistoryExpanded && (
-              <div className="max-h-80 overflow-y-auto">
-                {(() => {
-                  // Group logs by date
-                  const groupedByDate = myLogs.reduce<Record<string, typeof myLogs>>((acc, log) => {
-                    if (!acc[log.date]) acc[log.date] = [];
-                    acc[log.date].push(log);
-                    return acc;
-                  }, {});
+              <div>
+                {/* History Filters */}
+                <div className="px-5 py-3 border-b border-gray-100 bg-gray-50/30 flex flex-wrap items-center gap-3">
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="date"
+                      value={historyFrom}
+                      onChange={(e) => setHistoryFrom(e.target.value)}
+                      className="text-[10px] border border-gray-200 px-2 py-1.5 bg-white rounded-lg"
+                      title="From date"
+                    />
+                    <span className="text-[10px] text-gray-400">to</span>
+                    <input
+                      type="date"
+                      value={historyTo}
+                      onChange={(e) => setHistoryTo(e.target.value)}
+                      className="text-[10px] border border-gray-200 px-2 py-1.5 bg-white rounded-lg"
+                      title="To date"
+                    />
+                  </div>
+                  <select
+                    value={historyStatus}
+                    onChange={(e) => setHistoryStatus(e.target.value)}
+                    className="text-[10px] border border-gray-200 px-2 py-1.5 bg-white rounded-lg cursor-pointer"
+                  >
+                    <option value="">All Status</option>
+                    <option value="Present">Present</option>
+                    <option value="Late">Late</option>
+                    <option value="Leave">Leave</option>
+                    <option value="Half Day">Half Day</option>
+                  </select>
+                  <select
+                    value={historyLocationType}
+                    onChange={(e) => setHistoryLocationType(e.target.value)}
+                    className="text-[10px] border border-gray-200 px-2 py-1.5 bg-white rounded-lg cursor-pointer"
+                  >
+                    <option value="">All Locations</option>
+                    <option value="Onsite">Onsite</option>
+                    <option value="WFH">WFH</option>
+                  </select>
+                  <button
+                    onClick={handleHistoryFilterApply}
+                    className="px-3 py-1.5 bg-indigo-600 text-white text-[10px] font-bold rounded-lg hover:bg-indigo-700 transition cursor-pointer"
+                  >
+                    Apply
+                  </button>
+                  <button
+                    onClick={() => {
+                      setHistoryFrom('');
+                      setHistoryTo('');
+                      setHistoryStatus('');
+                      setHistoryLocationType('');
+                      fetchHistory({});
+                    }}
+                    className="px-3 py-1.5 bg-gray-100 text-gray-600 text-[10px] font-bold rounded-lg hover:bg-gray-200 transition cursor-pointer"
+                  >
+                    Reset
+                  </button>
+                </div>
 
-                  return Object.entries(groupedByDate).map(([date, sessions]) => {
-                    const dayTotalHours = sessions.reduce((sum, s) => sum + (s.workingHours || 0), 0);
-                    const dateObj = new Date(`${date}T00:00:00Z`);
-                    const dayLabel = dateObj.toLocaleDateString('en-US', { weekday: 'short' });
-                    const monthDay = dateObj.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-                    const isToday = date === today;
+                {/* History Content */}
+                <div className="max-h-80 overflow-y-auto">
+                  {myHistoryLoading ? (
+                    <div className="text-center py-12 text-gray-400 flex flex-col items-center gap-2">
+                      <Loader2 className="w-5 h-5 animate-spin opacity-60" />
+                      <p className="text-[10px]">Loading history...</p>
+                    </div>
+                  ) : myHistory.length === 0 ? (
+                    <div className="text-center py-12 text-gray-400">
+                      <Calendar className="w-8 h-8 mx-auto mb-2 opacity-40" />
+                      <p className="text-[10px]">No attendance records found.</p>
+                    </div>
+                  ) : (
+                    (() => {
+                      const groupedByDate = myHistory.reduce<Record<string, typeof myHistory>>((acc, log) => {
+                        if (!acc[log.date]) acc[log.date] = [];
+                        acc[log.date].push(log);
+                        return acc;
+                      }, {});
 
-                    return (
-                      <div key={date} className="border-b border-gray-100 last:border-b-0">
-                        {/* Date header */}
-                        <div className={`px-5 py-2.5 flex items-center justify-between ${isToday ? 'bg-indigo-50/50' : 'bg-gray-50/50'}`}>
-                          <div className="flex items-center gap-2">
-                            <Calendar className={`w-3.5 h-3.5 ${isToday ? 'text-indigo-500' : 'text-gray-400'}`} />
-                            <span className={`text-[11px] font-black ${isToday ? 'text-indigo-700' : 'text-gray-700'}`}>
-                              {dayLabel}, {monthDay}
-                            </span>
-                            {isToday && (
-                              <span className="text-[8px] font-bold text-indigo-600 bg-indigo-100 px-1.5 py-0.5 rounded">TODAY</span>
-                            )}
-                          </div>
-                          <div className="flex items-center gap-3">
-                            <span className="text-[10px] font-bold text-gray-400">
-                              {sessions.length} session{sessions.length > 1 ? 's' : ''}
-                            </span>
-                            <span className="text-[10px] font-black text-gray-600">
-                              {dayTotalHours.toFixed(1)}h total
-                            </span>
-                          </div>
-                        </div>
+                      return Object.entries(groupedByDate).map(([date, sessions]) => {
+                        const dayTotalHours = sessions.reduce((sum, s) => sum + (s.workingHours || 0), 0);
+                        const dateObj = new Date(`${date}T00:00:00Z`);
+                        const dayLabel = dateObj.toLocaleDateString('en-US', { weekday: 'short' });
+                        const monthDay = dateObj.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+                        const isToday = date === today;
 
-                        {/* Sessions for this date */}
-                        <div className="divide-y divide-gray-50">
-                          {sessions.map((log, idx) => {
-                            const checkInFormatted = log.checkInTime
-                              ? new Date(log.checkInTime).toLocaleTimeString('en-US', { hour12: false })
-                              : '--';
-                            const checkOutFormatted = log.checkOutTime
-                              ? new Date(log.checkOutTime).toLocaleTimeString('en-US', { hour12: false })
-                              : '--';
-
-                            return (
-                              <div key={log.id} className="px-5 py-3 flex items-center gap-6 hover:bg-gray-50/50 transition">
-                                <span className="text-[10px] font-black text-gray-300 w-5">#{idx + 1}</span>
-                                <div className="flex items-center gap-6 flex-1">
-                                  <div className="w-28">
-                                    <p className="text-[10px] text-gray-400 font-bold">Check-In</p>
-                                    <p className="text-xs font-bold text-gray-800">{checkInFormatted}</p>
-                                  </div>
-                                  <div className="w-28">
-                                    <p className="text-[10px] text-gray-400 font-bold">Check-Out</p>
-                                    <p className="text-xs font-bold text-gray-800">{checkOutFormatted}</p>
-                                  </div>
-                                  <div>
-                                    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold ${
-                                      log.locationType === 'WFH' 
-                                        ? 'bg-purple-50 text-purple-800' 
-                                        : 'bg-blue-50 text-blue-800'
-                                    }`}>
-                                      {log.locationType === 'WFH' ? <Home className="w-2.5 h-2.5" /> : <Building className="w-2.5 h-2.5" />}
-                                      {log.locationType || 'Onsite'}
-                                    </span>
-                                  </div>
-                                  <div className="w-20">
-                                    <p className="text-[10px] text-gray-400 font-bold">Hours</p>
-                                    <p className="text-xs font-mono font-bold text-gray-800">
-                                      {log.workingHours ? `${log.workingHours.toFixed(1)}h` : '--'}
-                                    </p>
-                                  </div>
-                                  <div>
-                                    <span className={`px-2 py-0.5 rounded-full text-[9px] font-bold border ${
-                                      log.status === 'Present' ? 'bg-emerald-50 text-emerald-800 border-emerald-150' : 'bg-amber-50 text-amber-800 border-amber-150'
-                                    }`}>
-                                      {log.status}
-                                    </span>
-                                  </div>
-                                </div>
+                        return (
+                          <div key={date} className="border-b border-gray-100 last:border-b-0">
+                            <div className={`px-5 py-2.5 flex items-center justify-between ${isToday ? 'bg-indigo-50/50' : 'bg-gray-50/50'}`}>
+                              <div className="flex items-center gap-2">
+                                <Calendar className={`w-3.5 h-3.5 ${isToday ? 'text-indigo-500' : 'text-gray-400'}`} />
+                                <span className={`text-[11px] font-black ${isToday ? 'text-indigo-700' : 'text-gray-700'}`}>
+                                  {dayLabel}, {monthDay}
+                                </span>
+                                {isToday && (
+                                  <span className="text-[8px] font-bold text-indigo-600 bg-indigo-100 px-1.5 py-0.5 rounded">TODAY</span>
+                                )}
                               </div>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    );
-                  });
-                })()}
+                              <div className="flex items-center gap-3">
+                                <span className="text-[10px] font-bold text-gray-400">
+                                  {sessions.length} session{sessions.length > 1 ? 's' : ''}
+                                </span>
+                                <span className="text-[10px] font-black text-gray-600">
+                                  {dayTotalHours.toFixed(1)}h total
+                                </span>
+                              </div>
+                            </div>
+
+                            <div className="divide-y divide-gray-50">
+                              {sessions.map((log, idx) => {
+                                const checkInFormatted = log.checkInTime
+                                  ? new Date(log.checkInTime).toLocaleTimeString('en-US', { hour12: false })
+                                  : '--';
+                                const checkOutFormatted = log.checkOutTime
+                                  ? new Date(log.checkOutTime).toLocaleTimeString('en-US', { hour12: false })
+                                  : '--';
+
+                                return (
+                                  <div key={log.id} className="px-5 py-3 flex items-center gap-6 hover:bg-gray-50/50 transition">
+                                    <span className="text-[10px] font-black text-gray-300 w-5">#{idx + 1}</span>
+                                    <div className="flex items-center gap-6 flex-1">
+                                      <div className="w-28">
+                                        <p className="text-[10px] text-gray-400 font-bold">Check-In</p>
+                                        <p className="text-xs font-bold text-gray-800">{checkInFormatted}</p>
+                                      </div>
+                                      <div className="w-28">
+                                        <p className="text-[10px] text-gray-400 font-bold">Check-Out</p>
+                                        <p className="text-xs font-bold text-gray-800">{checkOutFormatted}</p>
+                                      </div>
+                                      <div>
+                                        <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold ${
+                                          log.locationType === 'WFH' 
+                                            ? 'bg-purple-50 text-purple-800' 
+                                            : 'bg-blue-50 text-blue-800'
+                                        }`}>
+                                          {log.locationType === 'WFH' ? <Home className="w-2.5 h-2.5" /> : <Building className="w-2.5 h-2.5" />}
+                                          {log.locationType || 'Onsite'}
+                                        </span>
+                                      </div>
+                                      <div className="w-20">
+                                        <p className="text-[10px] text-gray-400 font-bold">Hours</p>
+                                        <p className="text-xs font-mono font-bold text-gray-800">
+                                          {log.workingHours ? `${log.workingHours.toFixed(1)}h` : '--'}
+                                        </p>
+                                      </div>
+                                      <div>
+                                        <span className={`px-2 py-0.5 rounded-full text-[9px] font-bold border ${
+                                          log.status === 'Present' ? 'bg-emerald-50 text-emerald-800 border-emerald-150' : 'bg-amber-50 text-amber-800 border-amber-150'
+                                        }`}>
+                                          {log.status}
+                                        </span>
+                                      </div>
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        );
+                      });
+                    })()
+                  )}
+                </div>
               </div>
             )}
           </div>

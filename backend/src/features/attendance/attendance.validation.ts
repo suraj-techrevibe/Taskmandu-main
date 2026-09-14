@@ -84,3 +84,22 @@ export const deleteAttendanceSchema = {
   params: idParamsSchema,
   headers: commonHeadersSchema,
 };
+
+export const getMyStatsSchema = {
+  body: z.object({}),
+  query: z.object({}),
+  params: z.object({}),
+  headers: commonHeadersSchema,
+};
+
+export const getMyHistorySchema = {
+  body: z.object({}),
+  query: z.object({
+    from: dateSchema.optional(),
+    to: dateSchema.optional(),
+    status: z.enum(ATTENDANCE_STATUSES, { errorMap: () => ({ message: 'Invalid status' }) }).optional(),
+    locationType: z.enum(['Onsite', 'WFH']).optional(),
+  }),
+  params: z.object({}),
+  headers: commonHeadersSchema,
+};
