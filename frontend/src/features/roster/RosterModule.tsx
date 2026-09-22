@@ -10,7 +10,7 @@ interface RosterModuleProps {
   currentRole: Role;
   currentEmployeeId?: string | null;
   departments?: Department[];
-  onAddRoster: (roster: Omit<Roster, 'id'>) => void;
+  onAddRoster: (roster: Omit<Roster, 'id'>) => Promise<void>;
   onCopyRoster: () => void;
 }
 
@@ -137,13 +137,13 @@ export default function RosterModule({
   // Employee's own schedule
   const myRosters = rosterData.items.filter((roster) => roster.employeeIds.includes(myEmployeeId));
 
-  const handleAddShiftSubmit = (e: React.FormEvent) => {
+  const handleAddShiftSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (formEmployeeIds.length === 0) {
       alert('Please select at least one employee');
       return;
     }
-    onAddRoster({
+    await onAddRoster({
       employeeIds: formEmployeeIds,
       department: formDept,
       shiftType: formShift,

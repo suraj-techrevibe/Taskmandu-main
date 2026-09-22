@@ -160,25 +160,21 @@ export function useWorkspaceData(enabled: boolean, permissions: string[]) {
 
   // ─── ROSTERS ────────────────────────────────────────────────────────────────
   const handleAddRoster = async (newRoster: Omit<Roster, 'id'>) => {
-    try {
-      const created = await rosterApi.createRoster(newRoster);
-      setRosters((prev) => [created, ...prev]);
+    const created = await rosterApi.createRoster(newRoster);
+    setRosters((prev) => [created, ...prev]);
 
-      // Create Notification
-      const newNot: SystemNotification = {
-        id: `not-${Date.now()}`,
-        title: 'Shift Schedule Released',
-        message: `A new ${newRoster.shiftType} roster for ${newRoster.department} has been scheduled.`,
-        type: 'shift',
-        createdAt: new Date().toISOString(),
-        read: false,
-      };
-      const updatedNots = [newNot, ...notifications];
-      setNotifications(updatedNots);
-      toast.success('Shift assignment saved.');
-    } catch {
-      // Error toast is already surfaced by the HTTP layer
-    }
+    // Create Notification
+    const newNot: SystemNotification = {
+      id: `not-${Date.now()}`,
+      title: 'Shift Schedule Released',
+      message: `A new ${newRoster.shiftType} roster for ${newRoster.department} has been scheduled.`,
+      type: 'shift',
+      createdAt: new Date().toISOString(),
+      read: false,
+    };
+    const updatedNots = [newNot, ...notifications];
+    setNotifications(updatedNots);
+    toast.success('Shift assignment saved.');
   };
 
   const handleCopyRoster = async () => {
@@ -521,6 +517,24 @@ export function useWorkspaceData(enabled: boolean, permissions: string[]) {
     }
   };
 
+  const handleMarkNotAsRead = async (id: string) => {
+    try {
+      await notificationApi.markAsRead(id);
+      setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, read: true } : n)));
+    } catch {
+      // Error toast is already surfaced by the HTTP layer
+    }
+  };
+
+  const handleDeleteNotification = async (id: string) => {
+    try {
+      await notificationApi.deleteNotification(id);
+      setNotifications((prev) => prev.filter((n) => n.id !== id));
+    } catch {
+      // Error toast is already surfaced by the HTTP layer
+    }
+  };
+
   const addNotification = (title: string, message: string, type: SystemNotification['type']) => {
     const newNot: SystemNotification = {
       id: `not-${Date.now()}`,
@@ -531,6 +545,13 @@ export function useWorkspaceData(enabled: boolean, permissions: string[]) {
       read: false,
     };
     setNotifications((prev) => [newNot, ...prev]);
+  };
+
+  const addNotificationFromWs = (notification: SystemNotification) => {
+    setNotifications((prev) => {
+      if (prev.some((n) => n.id === notification.id)) return prev;
+      return [notification, ...prev];
+    });
   };
 
   return {
@@ -571,6 +592,9 @@ export function useWorkspaceData(enabled: boolean, permissions: string[]) {
     handleActionLeaveRequest,
     handleMarkAllNotsRead,
     handleClearAllNots,
+    handleMarkNotAsRead,
+    handleDeleteNotification,
     addNotification,
+    addNotificationFromWs,
   };
 }
