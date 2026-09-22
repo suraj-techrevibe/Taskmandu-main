@@ -40,7 +40,7 @@ export default function RosterModule({
   const [formEnd, setFormEnd] = useState('17:00');
   const [formLocation, setFormLocation] = useState('San Francisco Office');
   const [formDate, setFormDate] = useState<string>(today);
-  const [formRecurring, setFormRecurring] = useState(false);
+  const [formRecurring, setFormRecurring] = useState(true);
 
   // Permission Check
   const canManageRoster = currentRole === 'Super Admin' || currentRole === 'HR' || currentRole === 'Manager';
