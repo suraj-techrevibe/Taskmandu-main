@@ -22,8 +22,17 @@ export async function listNotifications(limit = 50): Promise<SystemNotification[
   return res.map(mapNotification);
 }
 
+export async function markAsRead(id: string): Promise<SystemNotification> {
+  const res = await apiPatch<NotificationDoc>(`/notifications/${id}/read`, {});
+  return mapNotification(res);
+}
+
 export async function markAllRead(): Promise<void> {
   await apiPatch<{ modified: number }>('/notifications/read-all', {});
+}
+
+export async function deleteNotification(id: string): Promise<void> {
+  await apiDelete(`/notifications/${id}`);
 }
 
 export async function clearAll(): Promise<void> {
@@ -37,4 +46,19 @@ export async function createNotification(input: {
 }): Promise<SystemNotification> {
   const res = await apiPost<NotificationDoc>('/notifications', input);
   return mapNotification(res);
+}
+
+export interface NotificationPreferences {
+  channels: { inApp: boolean; email: boolean; push: boolean };
+  types: Record<string, boolean>;
+  soundEnabled: boolean;
+  pushAvailable?: boolean;
+}
+
+export async function getNotificationPreferences(): Promise<NotificationPreferences> {
+  return apiGet<NotificationPreferences>('/notification-preferences');
+}
+
+export async function updateNotificationPreferences(data: Partial<NotificationPreferences>): Promise<NotificationPreferences> {
+  return apiPatch<NotificationPreferences>('/notification-preferences', data);
 }

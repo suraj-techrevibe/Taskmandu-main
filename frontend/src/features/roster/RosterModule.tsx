@@ -356,6 +356,26 @@ export default function RosterModule({
           </div>
         </div>
 
+        {/* Shift Type Filter */}
+        <div className="flex items-center gap-2 self-start sm:self-center">
+          <span className="text-xs font-semibold text-gray-600">Shift:</span>
+          <div className="flex bg-gray-50 rounded-lg p-0.5 border border-gray-200">
+            {(['All', 'Morning', 'Evening', 'Night', 'Flexible', 'Custom'] as const).map((shift) => (
+              <button
+                key={shift}
+                onClick={() => rosterData.setFilter('shiftType', shift === 'All' ? '' : shift)}
+                className={`px-3 py-1 text-xs font-medium rounded-md transition cursor-pointer ${
+                  (shift === 'All' && !rosterData.filters.shiftType) || rosterData.filters.shiftType === shift
+                    ? 'bg-white text-indigo-600 shadow-xs font-semibold'
+                    : 'text-gray-500 hover:text-gray-700'
+                }`}
+              >
+                {shift}
+              </button>
+            ))}
+          </div>
+        </div>
+
         {/* Calendar View Toggle */}
         <div className="flex items-center gap-2">
           <div className="bg-gray-100 rounded-lg p-1 flex">

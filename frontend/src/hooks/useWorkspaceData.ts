@@ -76,12 +76,14 @@ export function useWorkspaceData(enabled: boolean, permissions: string[]) {
   const refreshRosters = async () => {
     try {
       const now = new Date();
-      const year = now.getUTCFullYear();
-      const month = now.getUTCMonth();
-      const monthPrefix = now.toISOString().slice(0, 7);
-      const daysInMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
-      const from = `${monthPrefix}-01`;
-      const to = `${monthPrefix}-${String(daysInMonth).padStart(2, '0')}`;
+      const today = now.toISOString().slice(0, 10);
+      const dayIndex = (now.getUTCDay() + 6) % 7;
+      const monday = new Date(now);
+      monday.setUTCDate(now.getUTCDate() - dayIndex);
+      const sunday = new Date(monday);
+      sunday.setUTCDate(monday.getUTCDate() + 6);
+      const from = monday.toISOString().slice(0, 10);
+      const to = sunday.toISOString().slice(0, 10);
       const records = await rosterApi.listRosters({ limit: 100, from, to });
       setRosters(records);
     } catch {
