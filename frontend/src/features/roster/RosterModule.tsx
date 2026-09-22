@@ -105,6 +105,7 @@ export default function RosterModule({
         from: windowFrom,
         to: windowTo,
         department: filters.department || undefined,
+        shiftType: filters.shiftType || undefined,
       }),
     defaultLimit: 100,
     defaultSortBy: 'date',
@@ -123,14 +124,15 @@ export default function RosterModule({
   // Filter schedules based on selection
   const filteredRosters = rosterData.items.filter((roster) => {
     const deptMatch = !rosterData.filters.department || roster.department === rosterData.filters.department;
+    const shiftMatch = !rosterData.filters.shiftType || roster.shiftType === rosterData.filters.shiftType;
     
     if (viewMode === 'daily') {
-      return roster.date === selectedDate && deptMatch;
+      return roster.date === selectedDate && deptMatch && shiftMatch;
     } else if (viewMode === 'weekly') {
       const datesInWeek = weekDays.map((d) => d.date);
-      return datesInWeek.includes(roster.date) && deptMatch;
+      return datesInWeek.includes(roster.date) && deptMatch && shiftMatch;
     } else {
-      return roster.date.startsWith(monthPrefix) && deptMatch;
+      return roster.date.startsWith(monthPrefix) && deptMatch && shiftMatch;
     }
   });
 
@@ -359,21 +361,18 @@ export default function RosterModule({
         {/* Shift Type Filter */}
         <div className="flex items-center gap-2 self-start sm:self-center">
           <span className="text-xs font-semibold text-gray-600">Shift:</span>
-          <div className="flex bg-gray-50 rounded-lg p-0.5 border border-gray-200">
-            {(['All', 'Morning', 'Evening', 'Night', 'Flexible', 'Custom'] as const).map((shift) => (
-              <button
-                key={shift}
-                onClick={() => rosterData.setFilter('shiftType', shift === 'All' ? '' : shift)}
-                className={`px-3 py-1 text-xs font-medium rounded-md transition cursor-pointer ${
-                  (shift === 'All' && !rosterData.filters.shiftType) || rosterData.filters.shiftType === shift
-                    ? 'bg-white text-indigo-600 shadow-xs font-semibold'
-                    : 'text-gray-500 hover:text-gray-700'
-                }`}
-              >
-                {shift}
-              </button>
-            ))}
-          </div>
+          <select
+            value={rosterData.filters.shiftType || 'All'}
+            onChange={(e) => rosterData.setFilter('shiftType', e.target.value === 'All' ? '' : e.target.value)}
+            className="text-xs border border-gray-200 rounded-lg px-2.5 py-1 bg-white w-36"
+          >
+            <option value="All">All</option>
+            <option value="Morning">Morning</option>
+            <option value="Evening">Evening</option>
+            <option value="Night">Night</option>
+            <option value="Flexible">Flexible</option>
+            <option value="Custom">Custom</option>
+          </select>
         </div>
 
         {/* Calendar View Toggle */}
