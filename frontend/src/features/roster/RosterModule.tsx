@@ -24,12 +24,13 @@ export default function RosterModule({
 }: RosterModuleProps) {
   const [viewMode, setViewMode] = useState<'daily' | 'weekly' | 'monthly'>('weekly');
 
-  // Real "today" (UTC, matches the backend date format)
-  const today = new Date().toISOString().slice(0, 10);
+// Real "today" in LOCAL time (matches backend date storage & Dashboard)
+  const realToday = new Date();
+  const today = realToday.toISOString().slice(0, 10);
   const monthPrefix = today.slice(0, 7);
   const myEmployeeId = currentEmployeeId ?? '';
 
-  const [selectedDate, setSelectedDate] = useState<string>(today); // Selected active date
+  const [selectedDate, setSelectedDate] = useState<string>(today);
   const [showAddForm, setShowAddForm] = useState(false);
 
   // Form states
@@ -54,17 +55,17 @@ export default function RosterModule({
     activeDepartmentNames.length > 0 ? activeDepartmentNames : fallbackDepartments;
   const departmentOptions = ['All', ...departmentNames];
 
-  // Days of the current week (Monday-based) for the weekly view
+  // Days of the current week (Monday-based, LOCAL time) for the weekly view
   const weekDays = (() => {
-    const monday = new Date(today + 'T00:00:00Z');
-    const dayIndex = (monday.getUTCDay() + 6) % 7;
-    monday.setUTCDate(monday.getUTCDate() - dayIndex);
+    const monday = new Date(realToday);
+    const dayIndex = (monday.getDay() + 6) % 7;
+    monday.setDate(realToday.getDate() - dayIndex);
     const names = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
     return Array.from({ length: 7 }, (_, i) => {
       const d = new Date(monday);
-      d.setUTCDate(monday.getUTCDate() + i);
+      d.setDate(monday.getDate() + i);
       const date = d.toISOString().slice(0, 10);
-      const label = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+      const label = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
       return {
         dayName: names[i],
         date,
@@ -75,15 +76,14 @@ export default function RosterModule({
   })();
 
   // Days of the current month for the monthly view
-  const daysInMonth = new Date(`${monthPrefix}-01T00:00:00Z`).getUTCDate();
+  const daysInMonth = new Date(realToday.getFullYear(), realToday.getMonth() + 1, 0).getDate();
   const monthDays = Array.from({ length: daysInMonth }, (_, i) =>
     `${monthPrefix}-${String(i + 1).padStart(2, '0')}`,
   );
-  const monthStartOffset = (new Date(`${monthPrefix}-01T00:00:00Z`).getUTCDay() + 6) % 7;
-  const monthLabel = new Date(`${monthPrefix}-01T00:00:00Z`).toLocaleDateString('en-US', {
+  const monthStartOffset = (new Date(realToday.getFullYear(), realToday.getMonth(), 1).getDay() + 6) % 7;
+  const monthLabel = new Date(realToday.getFullYear(), realToday.getMonth(), 1).toLocaleDateString('en-US', {
     month: 'long',
     year: 'numeric',
-    timeZone: 'UTC',
   });
 
   // Fetch the union of the current week + month window from the server; the
