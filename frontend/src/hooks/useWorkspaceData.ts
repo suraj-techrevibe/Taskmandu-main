@@ -75,7 +75,12 @@ export function useWorkspaceData(enabled: boolean, permissions: string[]) {
 
   const refreshRosters = async () => {
     try {
-      const records = await rosterApi.listRosters({ limit: 100 });
+      const now = new Date();
+      const monthPrefix = now.toISOString().slice(0, 7);
+      const daysInMonth = new Date(`${monthPrefix}-01T00:00:00Z`).getUTCDate();
+      const from = `${monthPrefix}-01`;
+      const to = `${monthPrefix}-${String(daysInMonth).padStart(2, '0')}`;
+      const records = await rosterApi.listRosters({ limit: 100, from, to });
       setRosters(records);
     } catch {
       // Error toast is surfaced by the HTTP layer
