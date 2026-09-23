@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Roster, Employee, ShiftType, Role, Department } from '../../types';
 import { Calendar as CalendarIcon, Clock, MapPin, Copy, Plus, Filter, Check, ShieldAlert, Loader2 } from 'lucide-react';
 import { useServerList } from '../../hooks/useServerList';
-import { listRosterPage } from '../../services/roster';
+import { listRosterPage, type ListRosterPageParams } from '../../services/roster';
 
 interface RosterModuleProps {
   rosters: Roster[];
@@ -53,7 +53,6 @@ export default function RosterModule({
   const fallbackDepartments = ['Engineering', 'HR', 'Operations', 'Marketing'];
   const departmentNames =
     activeDepartmentNames.length > 0 ? activeDepartmentNames : fallbackDepartments;
-  const departmentOptions = ['All', ...departmentNames];
 
   // Days of the current week (Monday-based, LOCAL time) for the weekly view
   const weekDays = (() => {
@@ -86,30 +85,40 @@ export default function RosterModule({
     year: 'numeric',
   });
 
-  // Fetch the union of the current week + month window from the server; the
-  // daily/weekly/monthly views filter this window client-side.
+  // Date window for weekly/monthly views
   const weekStart = weekDays[0].date;
   const weekEnd = weekDays[6].date;
   const monthStart = `${monthPrefix}-01`;
   const monthEnd = `${monthPrefix}-${String(daysInMonth).padStart(2, '0')}`;
-  const windowFrom = weekStart < monthStart ? weekStart : monthStart;
-  const windowTo = weekEnd > monthEnd ? weekEnd : monthEnd;
 
+  // Fetch rosters based on current view mode and filters
+  // Daily view uses 'date' param, Weekly/Monthly use 'from'/'to' window
   const rosterData = useServerList({
-    fetcher: ({ page, limit, sortBy, sortOrder, filters }) =>
-      listRosterPage({
+    fetcher: ({ page, limit, sortBy, sortOrder, filters }) => {
+      const params: ListRosterPageParams = {
         page,
         limit,
         sortBy,
         sortOrder,
-        from: windowFrom,
-        to: windowTo,
         department: filters.department || undefined,
         shiftType: filters.shiftType || undefined,
-      }),
+      };
+
+      if (viewMode === 'daily') {
+        params.date = filters.date || selectedDate;
+      } else {
+        params.from = filters.from || weekStart;
+        params.to = filters.to || weekEnd > monthEnd ? weekEnd : monthEnd;
+      }
+
+      return listRosterPage(params);
+    },
     defaultLimit: 100,
     defaultSortBy: 'date',
     defaultSortOrder: 'asc',
+    initialFilters: {
+      date: today,
+    },
   });
 
   // Shift Types Colors mapping
@@ -122,12 +131,14 @@ export default function RosterModule({
   };
 
   // Filter schedules based on selection
+  // For daily view, API returns only the selected date, so only filter by dept/shift
+  // For weekly/monthly, API returns a window, so filter by date range client-side
   const filteredRosters = rosterData.items.filter((roster) => {
     const deptMatch = !rosterData.filters.department || roster.department === rosterData.filters.department;
     const shiftMatch = !rosterData.filters.shiftType || roster.shiftType === rosterData.filters.shiftType;
     
     if (viewMode === 'daily') {
-      return roster.date === selectedDate && deptMatch && shiftMatch;
+      return deptMatch && shiftMatch;
     } else if (viewMode === 'weekly') {
       const datesInWeek = weekDays.map((d) => d.date);
       return datesInWeek.includes(roster.date) && deptMatch && shiftMatch;
@@ -337,26 +348,39 @@ export default function RosterModule({
 
       {/* Filters and View Toggles */}
       <div className="flex flex-col sm:flex-row items-center justify-between bg-white border border-gray-150 p-4 rounded-xl gap-4">
-        {/* Department Filter */}
+        {/* Department Filter - Dropdown */}
         <div className="flex items-center gap-2 self-start sm:self-center">
           <Filter className="w-4 h-4 text-gray-400" />
           <span className="text-xs font-semibold text-gray-600">Department:</span>
-          <div className="flex bg-gray-50 rounded-lg p-0.5 border border-gray-200">
-            {departmentOptions.map((dept) => (
-              <button
-                key={dept}
-                onClick={() => rosterData.setFilter('department', dept === 'All' ? '' : dept)}
-                className={`px-3 py-1 text-xs font-medium rounded-md transition cursor-pointer ${
-                  (dept === 'All' && !rosterData.filters.department) || rosterData.filters.department === dept
-                    ? 'bg-white text-indigo-600 shadow-xs font-semibold'
-                    : 'text-gray-500 hover:text-gray-700'
-                }`}
-              >
-                {dept}
-              </button>
+          <select
+            value={rosterData.filters.department || 'All'}
+            onChange={(e) => rosterData.setFilter('department', e.target.value === 'All' ? '' : e.target.value)}
+            className="text-xs border border-gray-200 rounded-lg px-2.5 py-1 bg-white min-w-[140px]"
+          >
+            <option value="All">All Departments</option>
+            {departmentNames.map((dept) => (
+              <option key={dept} value={dept}>{dept}</option>
             ))}
-          </div>
+          </select>
         </div>
+
+        {/* Date Filter (Daily View) */}
+        {viewMode === 'daily' && (
+          <div className="flex items-center gap-2 self-start sm:self-center">
+            <CalendarIcon className="w-4 h-4 text-gray-400" />
+            <span className="text-xs font-semibold text-gray-600">Date:</span>
+            <input
+              type="date"
+              value={rosterData.filters.date || selectedDate}
+              onChange={(e) => {
+                const newDate = e.target.value;
+                setSelectedDate(newDate);
+                rosterData.setFilter('date', newDate);
+              }}
+              className="text-xs border border-gray-200 rounded-lg px-2.5 py-1 bg-white"
+            />
+          </div>
+        )}
 
         {/* Shift Type Filter */}
         <div className="flex items-center gap-2 self-start sm:self-center">
@@ -381,7 +405,14 @@ export default function RosterModule({
             {(['daily', 'weekly', 'monthly'] as const).map((mode) => (
               <button
                 key={mode}
-                onClick={() => setViewMode(mode)}
+                onClick={() => {
+                  setViewMode(mode);
+                  if (mode === 'daily') {
+                    rosterData.setFilter('date', selectedDate);
+                  } else {
+                    rosterData.setFilter('date', '');
+                  }
+                }}
                 className={`px-3 py-1 text-xs font-medium capitalize rounded-md transition-all cursor-pointer ${
                   viewMode === mode
                     ? 'bg-white text-gray-900 shadow-xs font-semibold'
@@ -409,20 +440,14 @@ export default function RosterModule({
           <div className="p-6 space-y-4">
             <div className="flex items-center justify-between border-b border-gray-100 pb-3">
               <span className="text-sm font-bold text-gray-900">
-                Daily Roster Checklist ({selectedDate})
+                Daily Roster Checklist ({rosterData.filters.date || selectedDate})
               </span>
-              <input
-                type="date"
-                value={selectedDate}
-                onChange={(e) => setSelectedDate(e.target.value)}
-                className="border border-gray-200 rounded-lg p-1.5 text-xs font-semibold text-gray-700 bg-white"
-              />
             </div>
 
             {filteredRosters.length === 0 ? (
               <div className="text-center py-12 text-gray-400">
                 <CalendarIcon className="w-10 h-10 mx-auto mb-2 opacity-50" />
-                <p className="text-xs">No rosters scheduled for {selectedDate}</p>
+                <p className="text-xs">No rosters scheduled for {rosterData.filters.date || selectedDate}</p>
               </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
