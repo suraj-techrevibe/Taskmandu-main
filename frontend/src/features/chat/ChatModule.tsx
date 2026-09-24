@@ -15,13 +15,25 @@ import {
   Wifi,
   WifiOff,
   Pencil,
-  Trash2
+  Trash2,
+  Bold,
+  Italic,
+  Underline,
+  Strikethrough,
+  List,
+  ListOrdered,
+  AlignLeft,
+  AlignCenter,
+  AlignRight
 } from 'lucide-react';
 import { Employee, Role } from '../../types';
 import * as chatApi from '../../services/chat';
 import { mapChatMessage } from '../../services/chat';
 import { createChatSocket } from '../../services/chatSocket';
 import type { ChatGroupDoc, ChatMessageDoc } from '../../services/chat';
+import ReactQuill from 'react-quill';
+import 'react-quill/dist/quill.snow.css';
+import Quill, { DeltaStatic } from 'quill';
 
 type ChatGroup = ChatGroupDoc;
 type ChatMessage = ChatMessageDoc;
@@ -76,6 +88,7 @@ export default function ChatModule({ employees, currentRole, currentUserId, curr
 
   const messageEndRef = useRef<HTMLDivElement>(null);
   const activeGroupRef = useRef(activeGroupId);
+  const quillRef = useRef<ReactQuill>(null);
   activeGroupRef.current = activeGroupId;
 
   // Load real group + message data from the backend when reachable
@@ -168,9 +181,14 @@ export default function ChatModule({ employees, currentRole, currentUserId, curr
 
   const handleSendMessage = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newMessageText.trim() || !activeGroup) return;
+    if (!activeGroup) return;
 
-    const text = newMessageText.trim();
+    const quill = quillRef.current?.getEditor();
+    const html = quill?.root.innerHTML || '';
+    const text = quill?.getText()?.trim() || '';
+
+    if (!text && !html.trim()) return;
+
     const tempId = `temp-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
     const optimistic: ChatMessage = {
@@ -179,16 +197,17 @@ export default function ChatModule({ employees, currentRole, currentUserId, curr
       senderName: currentUserName,
       senderRole: currentRole,
       senderId: currentUserId,
-      text,
+      text: html,
       createdAt: new Date().toISOString(),
       isNotice: activeGroup.category === 'Notice'
     };
 
     setMessages(prev => [...prev, optimistic]);
+    quill?.setContents([] as unknown as DeltaStatic);
     setNewMessageText('');
     scrollToBottom();
 
-    chatApi.sendMessage(activeGroup.id, text)
+    chatApi.sendMessage(activeGroup.id, html)
       .then(saved => addMessage(saved, activeGroup.id))
       .catch(() => {
         // Roll back the optimistic message if the send failed
@@ -221,12 +240,12 @@ export default function ChatModule({ employees, currentRole, currentUserId, curr
 
   // EOD Template trigger
   const handleInsertEODTemplate = () => {
-    const template = `EOD Update:
-1. Done today: 
-- 
-2. Goals for tomorrow:
-- 
-3. Blockers: None.`;
+    const template = `<p><strong>EOD Update:</strong></p><ol><li><strong>Done today:</strong><br></li><li><strong>Goals for tomorrow:</strong><br></li><li><strong>Blockers:</strong> None.</li></ol>`;
+    const quill = quillRef.current?.getEditor();
+    if (quill) {
+      quill.clipboard.dangerouslyPasteHTML(template);
+      (quill as any).history.cutoff();
+    }
     setNewMessageText(template);
   };
 
@@ -505,7 +524,7 @@ export default function ChatModule({ employees, currentRole, currentUserId, curr
                       <span className="font-bold text-slate-600 shrink-0">
                         {lastMsg.senderId === currentUserId ? 'You' : lastMsg.senderName}:
                       </span>
-                      <span className="truncate">{lastMsg.text}</span>
+                      <span className="truncate">{lastMsg.text.replace(/<[^>]*>/g, '')}</span>
                     </div>
                     {unreadCount > 0 && (
                       <span className="ml-auto shrink-0 min-w-[18px] h-[18px] px-1.5 rounded-full bg-teal-700 text-white text-[9px] font-black flex items-center justify-center">
@@ -675,14 +694,17 @@ export default function ChatModule({ employees, currentRole, currentUserId, curr
                             </div>
                           </div>
                         ) : (
-                          <div className={`group relative text-xs p-3 rounded-2xl whitespace-pre-line border leading-relaxed font-medium ${
+                          <div className={`group relative text-xs p-3 rounded-2xl border leading-relaxed font-medium ${
                             isMe 
                               ? 'bg-blue-100 border-blue-200 text-slate-800 rounded-tr-none w-fit max-w-full'
                               : msg.isNotice 
                                 ? 'bg-rose-50 border-rose-100 text-slate-900 rounded-tl-none ring-1 ring-rose-200/20'
                                 : 'bg-white border-slate-150 text-slate-800 rounded-tl-none'
                           }`}>
-                            {msg.text}
+                            <div 
+                              className="whitespace-pre-wrap break-words" 
+                              dangerouslySetInnerHTML={{ __html: msg.text }}
+                            />
                             {msg.isEdited && (
                               <span className="text-[8px] text-slate-400 font-semibold ml-1.5">(edited)</span>
                             )}
@@ -729,8 +751,8 @@ export default function ChatModule({ employees, currentRole, currentUserId, curr
               {canPostMessage() ? (
                 <form onSubmit={handleSendMessage} className="space-y-2.5">
                   
-                  {/* Action row with EOD report helper template */}
-                  <div className="flex items-center justify-between">
+                  {/* Toolbar */}
+                  <div className="flex items-center gap-1.5 flex-wrap">
                     <div className="flex items-center gap-1.5 text-[10px] text-slate-400">
                       <Clock className="w-3.5 h-3.5" />
                       <span>Always adhere to channel rules.</span>
@@ -747,24 +769,145 @@ export default function ChatModule({ employees, currentRole, currentUserId, curr
                         <span>Insert EOD Template</span>
                       </button>
                     )}
+
+                    <div className="flex-1"></div>
+
+                    {/* Format buttons */}
+                    <div className="flex items-center gap-0.5 border-l border-slate-200 pl-2">
+                      <button
+                        type="button"
+                        onClick={() => quillRef.current?.getEditor()?.format('bold', true)}
+                        onMouseDown={(e) => e.preventDefault()}
+                        className="p-1.5 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded transition cursor-pointer"
+                        title="Bold (Ctrl+B)"
+                      >
+                        <Bold className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => quillRef.current?.getEditor()?.format('italic', true)}
+                        onMouseDown={(e) => e.preventDefault()}
+                        className="p-1.5 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded transition cursor-pointer"
+                        title="Italic (Ctrl+I)"
+                      >
+                        <Italic className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => quillRef.current?.getEditor()?.format('underline', true)}
+                        onMouseDown={(e) => e.preventDefault()}
+                        className="p-1.5 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded transition cursor-pointer"
+                        title="Underline (Ctrl+U)"
+                      >
+                        <Underline className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => quillRef.current?.getEditor()?.format('strike', true)}
+                        onMouseDown={(e) => e.preventDefault()}
+                        className="p-1.5 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded transition cursor-pointer"
+                        title="Strikethrough"
+                      >
+                        <Strikethrough className="w-3.5 h-3.5" />
+                      </button>
+                      <div className="w-[1px] h-5 bg-slate-200 mx-0.5"></div>
+                      <button
+                        type="button"
+                        onClick={() => quillRef.current?.getEditor()?.format('list', 'bullet')}
+                        onMouseDown={(e) => e.preventDefault()}
+                        className="p-1.5 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded transition cursor-pointer"
+                        title="Bullet List"
+                      >
+                        <List className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => quillRef.current?.getEditor()?.format('list', 'ordered')}
+                        onMouseDown={(e) => e.preventDefault()}
+                        className="p-1.5 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded transition cursor-pointer"
+                        title="Numbered List"
+                      >
+                        <ListOrdered className="w-3.5 h-3.5" />
+                      </button>
+                      <div className="w-[1px] h-5 bg-slate-200 mx-0.5"></div>
+                      <button
+                        type="button"
+                        onClick={() => quillRef.current?.getEditor()?.format('align', 'left')}
+                        onMouseDown={(e) => e.preventDefault()}
+                        className="p-1.5 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded transition cursor-pointer"
+                        title="Align Left"
+                      >
+                        <AlignLeft className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => quillRef.current?.getEditor()?.format('align', 'center')}
+                        onMouseDown={(e) => e.preventDefault()}
+                        className="p-1.5 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded transition cursor-pointer"
+                        title="Align Center"
+                      >
+                        <AlignCenter className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => quillRef.current?.getEditor()?.format('align', 'right')}
+                        onMouseDown={(e) => e.preventDefault()}
+                        className="p-1.5 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded transition cursor-pointer"
+                        title="Align Right"
+                      >
+                        <AlignRight className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
                   </div>
 
-                  {/* Input form element */}
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="text"
+                  {/* Editor */}
+                  <div className="relative">
+                    <ReactQuill
+                      ref={quillRef}
+                      theme="snow"
+                      value={newMessageText}
+                      onChange={setNewMessageText}
                       placeholder={
                         activeGroup.category === 'Notice' 
                           ? 'Publish an official notice...' 
-                          : 'Type your message...'
+                          : 'Type your message... (Shift+Enter for new line, Enter to send)'
                       }
-                      value={newMessageText}
-                      onChange={(e) => setNewMessageText(e.target.value)}
-                      className="flex-1 bg-slate-50 border border-slate-150 pl-4 pr-12 py-3 rounded-xl text-xs font-medium text-slate-700 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-teal-700 focus:border-teal-700"
+                      modules={{
+                        toolbar: false,
+                        keyboard: {
+                          bindings: {
+                            handleEnter: {
+                              key: 13,
+                              shiftKey: false,
+                              handler: (range: any, context: any) => {
+                                context.quill.history.cutoff();
+                                handleSendMessage({ preventDefault: () => {} } as React.FormEvent);
+                                return false;
+                              }
+                            },
+                            handleShiftEnter: {
+                              key: 13,
+                              shiftKey: true,
+                              handler: (range: any, context: any) => {
+                                const quill = context.quill;
+                                const index = range.index;
+                                quill.insertText(index, '\n');
+                                quill.setSelection(index + 1, 'silent');
+                                return false;
+                              }
+                            }
+                          }
+                        }
+                      }}
+                      className="ql-container-custom"
                     />
+                  </div>
 
+                  {/* Send button */}
+                  <div className="flex justify-end">
                     <button
-                      type="submit"
+                      type="button"
+                      onClick={handleSendMessage}
                       disabled={!newMessageText.trim()}
                       className="p-3 bg-teal-800 hover:bg-teal-700 text-white rounded-xl transition shadow-md shadow-teal-900/10 flex items-center justify-center cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                     >

@@ -90,3 +90,33 @@
     opacity: 1;
   }
 }
+
+/* Quill Editor Custom Styles */
+.ql-container-custom .ql-container {
+  font-family: inherit;
+  font-size: 12px;
+  min-height: 60px;
+  max-height: 150px;
+}
+.ql-container-custom .ql-editor {
+  padding: 8px 12px;
+  min-height: 60px;
+  max-height: 150px;
+  overflow-y: auto;
+}
+.ql-container-custom .ql-editor.ql-blank::before {
+  font-family: inherit;
+  font-size: 12px;
+  color: #94a3b8;
+  font-weight: 500;
+}
+
+/* Quill toolbar customization */
+.ql-toolbar.ql-snow {
+  border: none !important;
+  background: transparent !important;
+  padding: 0 !important;
+}
+.ql-container.ql-snow {
+  border: none !important;
+}
