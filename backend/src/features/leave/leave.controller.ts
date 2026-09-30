@@ -1,8 +1,17 @@
 import type { Request, Response } from 'express';
 import { StatusCodes } from 'http-status-codes';
 import { ApiResponse } from '../../utils/ApiResponse';
+import { ApiError } from '../../utils/ApiError';
 import { catchAsync } from '../../utils/catchAsync';
 import * as leaveService from './leave.service';
+
+// Viewers with `leaves:approve` (HR / Super Admin) see every request;
+// everyone else only sees and manages their own.
+const canViewAllLeaves = (req: Request): boolean =>
+  req.user?.permissions?.includes('leaves:approve') ?? false;
+
+const callerEmployeeId = (req: Request): string =>
+  req.user?.employeeId ?? req.user!.id;
 
 export const createLeave = catchAsync(async (req: Request, res: Response) => {
   const { employeeId, startDate, endDate, leaveType, reason } = req.body as {
@@ -14,7 +23,8 @@ export const createLeave = catchAsync(async (req: Request, res: Response) => {
   };
 
   const leave = await leaveService.createLeave(
-    { employeeId, startDate, endDate, leaveType, reason },
+    // Non-approvers can only submit requests for themselves
+    { employeeId: canViewAllLeaves(req) ? employeeId : undefined, startDate, endDate, leaveType, reason },
     { id: req.user!.id, name: req.user!.name, employeeId: req.user!.employeeId },
   );
 
@@ -23,12 +33,18 @@ export const createLeave = catchAsync(async (req: Request, res: Response) => {
 
 export const getLeaves = catchAsync(async (req: Request, res: Response) => {
   const options = leaveService.buildListOptions(req.query);
+  if (!canViewAllLeaves(req)) {
+    options.employeeId = callerEmployeeId(req);
+  }
   const result = await leaveService.listLeaves(options);
   res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Leave requests fetched', result.items, result));
 });
 
 export const getLeave = catchAsync(async (req: Request, res: Response) => {
   const leave = await leaveService.getLeaveById(req.params.id);
+  if (!canViewAllLeaves(req) && String(leave.employeeId ?? '') !== callerEmployeeId(req)) {
+    throw ApiError.forbidden('You do not have permission to view this leave request');
+  }
   res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Leave request fetched', leave));
 });
 

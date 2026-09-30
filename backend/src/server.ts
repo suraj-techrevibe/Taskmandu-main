@@ -5,6 +5,9 @@ import { env } from './config/env';
 import { connectDatabase, disconnectDatabase } from './config/database';
 import logger from './config/logger';
 import { attachRealtimeServer } from './services/realtime';
+import { createNotificationWorkers, closeNotificationWorkers } from './services/notification-workers';
+import { closeQueues } from './services/queue-manager';
+import { disconnectRedis } from './config/redis';
 
 async function bootstrap(): Promise<void> {
   try {
@@ -13,6 +16,7 @@ async function bootstrap(): Promise<void> {
     const app = createApp();
     const server = http.createServer(app);
     attachRealtimeServer(server);
+    createNotificationWorkers();
 
     server.listen(env.PORT, () => {
       const address = server.address() as AddressInfo;
@@ -23,6 +27,9 @@ async function bootstrap(): Promise<void> {
     const shutdown = async (signal: string) => {
       logger.info(`Received ${signal}, shutting down gracefully...`);
       server.close(async () => {
+        await closeNotificationWorkers();
+        await closeQueues();
+        await disconnectRedis();
         await disconnectDatabase();
         process.exit(0);
       });

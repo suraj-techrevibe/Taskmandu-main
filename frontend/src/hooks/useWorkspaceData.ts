@@ -456,15 +456,6 @@ export function useWorkspaceData(enabled: boolean, permissions: string[]) {
       if (updated.tags) patch.tags = updated.tags;
       const saved = await taskApi.updateTask(id, patch);
       setTasks((cur) => cur.map((t) => (t.id === id ? saved : t)));
-      if (statusNotification) {
-        notificationApi
-          .createNotification({
-            title: statusNotification.title,
-            message: statusNotification.message,
-            type: 'task',
-          })
-          .catch(() => {});
-      }
     } catch {
       // Error toast is surfaced by the HTTP layer — local optimistic state stands in
     }
@@ -563,6 +554,19 @@ export function useWorkspaceData(enabled: boolean, permissions: string[]) {
     });
   };
 
+  // Local-only sync handlers for websocket echoes (no API round-trip)
+  const markNotificationReadFromWs = (id: string) => {
+    if (id === '*') {
+      setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+      return;
+    }
+    setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, read: true } : n)));
+  };
+
+  const clearNotificationsFromWs = () => {
+    setNotifications([]);
+  };
+
   return {
     employees,
     rosters,
@@ -605,5 +609,7 @@ export function useWorkspaceData(enabled: boolean, permissions: string[]) {
     handleDeleteNotification,
     addNotification,
     addNotificationFromWs,
+    markNotificationReadFromWs,
+    clearNotificationsFromWs,
   };
 }

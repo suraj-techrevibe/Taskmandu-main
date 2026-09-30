@@ -9,6 +9,9 @@ interface TopbarProps {
   notifications: SystemNotification[];
   onMarkAllRead: () => void;
   onClearAll: () => void;
+  onMarkNotRead?: (id: string) => void;
+  onDeleteNotification?: (id: string) => void;
+  onOpenNotificationPrefs?: () => void;
   onNavigateChat: () => void;
   canInvite: boolean;
   onInvite: () => void;
@@ -21,6 +24,9 @@ export default function Topbar({
   notifications,
   onMarkAllRead,
   onClearAll,
+  onMarkNotRead,
+  onDeleteNotification,
+  onOpenNotificationPrefs,
   onNavigateChat,
   canInvite,
   onInvite,
@@ -100,6 +106,9 @@ export default function Topbar({
                 notifications={notifications}
                 onMarkAllRead={onMarkAllRead}
                 onClearAll={onClearAll}
+                onMarkRead={onMarkNotRead}
+                onDelete={onDeleteNotification}
+                onOpenPreferences={onOpenNotificationPrefs}
               />
             )}
           </div>

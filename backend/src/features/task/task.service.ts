@@ -4,6 +4,55 @@ import { ApiError } from '../../utils/ApiError';
 import { parsePagination, type PaginatedResult } from '../../types/pagination';
 import type { Lean } from '../../types/lean';
 import type { TaskStatus } from '../../types';
+import { dispatchNotification } from '../../services/notification-dispatch.service';
+import {
+  resolveRecipientById,
+  resolveUsersByEmployeeIds,
+} from '../../services/recipient-resolver.service';
+
+interface TaskActor {
+  id: string;
+  name: string;
+}
+
+async function notifyTaskAssigned(
+  assigneeIds: unknown,
+  taskTitle: string,
+  actor: TaskActor,
+): Promise<void> {
+  const recipients = await resolveUsersByEmployeeIds(assigneeIds);
+  for (const recipient of recipients) {
+    if (recipient.userId === actor.id) continue;
+    await dispatchNotification({
+      title: 'New task assigned',
+      message: `${actor.name} assigned you the task "${taskTitle}".`,
+      type: 'task',
+      recipientId: recipient.userId,
+      emailData: { email: recipient.email, name: recipient.name },
+    });
+  }
+}
+
+async function notifyTaskStatusChange(
+  task: { title: string; status: string; createdById?: string | null },
+  newStatus: string,
+  actor: TaskActor,
+): Promise<void> {
+  if (!task.createdById || task.createdById === actor.id) return;
+  if (task.status === newStatus) return;
+
+  const creator = await resolveRecipientById(task.createdById);
+  if (!creator || creator.userId === actor.id) return;
+
+  await dispatchNotification({
+    title: 'Task status updated',
+    message: `"${task.title}" moved from ${task.status} to ${newStatus} by ${actor.name}.`,
+    type: 'task',
+    recipientId: creator.userId,
+    sendEmail: false,
+    emailData: { email: creator.email, name: creator.name },
+  });
+}
 
 export interface ListTasksOptions {
   page: number;
@@ -86,13 +135,21 @@ export async function createTask(
     assignedByName: data.assignedByName ?? actor.name,
     createdById: actor.id,
   });
-  return task.toObject();
+  const doc = task.toObject();
+  void notifyTaskAssigned(doc.assignedToId, doc.title, actor);
+  return doc;
 }
 
 export async function updateTask(
   id: string,
   data: Record<string, unknown>,
+  actor?: TaskActor,
 ): Promise<Lean<Task>> {
+  const previous = await Task.findById(id).lean();
+  if (!previous) {
+    throw ApiError.notFound('Task not found');
+  }
+
   const update: Record<string, unknown> = { ...data };
 
   if (data.status === 'Completed') {
@@ -109,13 +166,27 @@ export async function updateTask(
   if (!task) {
     throw ApiError.notFound('Task not found');
   }
+
+  if (actor) {
+    if (Array.isArray(data.assignedToId)) {
+      const oldIds = Array.isArray(previous.assignedToId) ? previous.assignedToId : [];
+      const addedIds = (data.assignedToId as string[]).filter((assigneeId) => !oldIds.includes(assigneeId));
+      if (addedIds.length) {
+        void notifyTaskAssigned(addedIds, task.title, actor);
+      }
+    }
+    if (typeof data.status === 'string' && data.status !== previous.status) {
+      void notifyTaskStatusChange(previous, data.status, actor);
+    }
+  }
+
   return task;
 }
 
 export async function updateTaskStatus(
   id: string,
   status: TaskStatus,
-  actor: { id: string; employeeId?: string | null; role: string; permissions?: string[] },
+  actor: { id: string; employeeId?: string | null; role: string; permissions?: string[]; name?: string },
 ): Promise<Lean<Task>> {
   const task = await Task.findById(id).lean();
   if (!task) {
@@ -129,7 +200,7 @@ export async function updateTaskStatus(
     throw ApiError.forbidden('You can only update the status of tasks assigned to you');
   }
 
-  return updateTask(id, { status });
+  return updateTask(id, { status }, { id: actor.id, name: actor.name ?? 'A team member' });
 }
 
 export async function addTaskComment(

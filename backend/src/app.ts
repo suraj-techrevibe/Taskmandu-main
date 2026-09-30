@@ -9,6 +9,7 @@ import { errorHandler } from './middlewares/error-handler';
 import { notFoundHandler } from './middlewares/not-found';
 import { httpLogger } from './middlewares/http-logger';
 import { UPLOAD_ROOT } from './middlewares/upload';
+import { mountQueueBoard } from './services/queue-board';
 import apiRoutes from './routes';
 
 export function createApp(): Express {
@@ -44,6 +45,9 @@ export function createApp(): Express {
     });
   });
   app.use('/api/v1', apiRoutes);
+
+  // Queue dashboard (Bull Board) — outside /api/v1, guarded by basic auth
+  mountQueueBoard(app);
 
   // ---------- 404 & error handling ----------
   app.use(notFoundHandler);

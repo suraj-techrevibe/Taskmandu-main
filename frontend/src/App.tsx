@@ -5,6 +5,7 @@ import { APP_ROUTES, resolveRouteTitle, routeByTab } from './constants/routes';
 import { todayStr } from './utils/date';
 import { useWorkspaceData } from './hooks/useWorkspaceData';
 import { useDocumentTitle } from './hooks/useDocumentTitle';
+import { useNotificationSocket } from './hooks/useNotificationSocket';
 
 import AuthModule from './features/auth/AuthModule';
 import ResetPasswordModule from './features/auth/ResetPasswordModule';
@@ -36,10 +37,12 @@ import Sidebar from './components/layout/Sidebar';
 import Topbar from './components/layout/Topbar';
 
 import { clearSession, getStoredUser, logout as apiLogout, me, updateStoredUser } from './services/auth';
+import { getNotificationPreferences } from './services/notification';
 import { AUTH_EXPIRED_EVENT, getAccessToken } from './services/http';
 import { toast } from './services/toast';
 import { Shield, Sparkles } from 'lucide-react';
 import ProfileModule from './features/profile/ProfileModule';
+import NotificationPreferences from './features/notification/NotificationPreferences';
 
 export default function App() {
   // Session / Authentication state variables
@@ -67,6 +70,30 @@ export default function App() {
     sessionStatus === 'authenticated',
     currentUser?.permissions ?? [],
   );
+
+  // Live in-app notifications over websocket + notification sound preference
+  const [notifSoundEnabled, setNotifSoundEnabled] = useState(true);
+
+  useEffect(() => {
+    if (sessionStatus !== 'authenticated') return;
+    let cancelled = false;
+    void getNotificationPreferences()
+      .then((prefs) => {
+        if (!cancelled) setNotifSoundEnabled(prefs.soundEnabled !== false);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [sessionStatus]);
+
+  useNotificationSocket({
+    onNotification: workspace.addNotificationFromWs,
+    onNotificationRead: workspace.markNotificationReadFromWs,
+    onNotificationCleared: workspace.clearNotificationsFromWs,
+    enabled: sessionStatus === 'authenticated',
+    soundEnabled: notifSoundEnabled,
+  });
 
   const handleSidebarNav = (tabId: string) => {
     navigate(routeByTab[tabId]?.path ?? '/dashboard');
@@ -265,6 +292,9 @@ export default function App() {
             notifications={workspace.notifications}
             onMarkAllRead={workspace.handleMarkAllNotsRead}
             onClearAll={workspace.handleClearAllNots}
+            onMarkNotRead={workspace.handleMarkNotAsRead}
+            onDeleteNotification={workspace.handleDeleteNotification}
+            onOpenNotificationPrefs={() => navigate('/notifications/preferences')}
             onNavigateChat={() => navigate('/chat')}
             canInvite={effectivePermissions.includes('users:invite')}
             onInvite={() => setShowInviteModal(true)}
@@ -274,6 +304,11 @@ export default function App() {
           {/* Module Router View */}
           <div className="animate-fadeIn">
             <Routes>
+              <Route
+                path="/notifications/preferences"
+                element={<NotificationPreferences />}
+              />
+
               <Route
                 path="/profile"
                 element={
@@ -389,8 +424,9 @@ export default function App() {
                     <LeaveModule
                       leaveRequests={workspace.leaveRequests}
                       employees={workspace.employees}
-                      currentRole={currentRole}
+                      canApprove={effectivePermissions.includes('leaves:approve')}
                       currentEmployeeId={currentUserNonNull.employeeId}
+                      currentUserId={currentUserNonNull.id}
                       onAddLeaveRequest={workspace.handleAddLeaveRequest}
                       onActionLeaveRequest={workspace.handleActionLeaveRequest}
                       rosters={workspace.rosters}

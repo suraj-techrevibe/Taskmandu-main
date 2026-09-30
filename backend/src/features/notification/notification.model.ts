@@ -7,6 +7,7 @@ const notificationSchema = new Schema(
     message: { type: String, required: true, trim: true, maxlength: 2000 },
     type: { type: String, enum: NOTIFICATION_TYPES, required: true, index: true },
     recipientId: { type: String, default: null, index: true },
+    link: { type: String, default: null },
     read: { type: Boolean, default: false, index: true },
     readAt: { type: Date, default: null },
   },

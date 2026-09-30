@@ -6,6 +6,75 @@ import { Employee } from '../employee/employee.model';
 import { ApiError } from '../../utils/ApiError';
 import { parsePagination, type PaginatedResult } from '../../types/pagination';
 import type { Lean } from '../../types/lean';
+import { env } from '../../config/env';
+import logger from '../../config/logger';
+import { dispatchNotification } from '../../services/notification-dispatch.service';
+import {
+  getUsersByRoles,
+  resolveUsersByEmployeeIds,
+} from '../../services/recipient-resolver.service';
+
+const LEAVE_LINK = `${env.FRONTEND_URL}/leave`;
+
+/**
+ * Notify every HR / Super Admin user about a new pending leave request.
+ */
+async function notifyLeaveRequested(
+  leave: { employeeName: string; leaveType: string; startDate: string; endDate: string },
+  actor: { id: string },
+): Promise<void> {
+  try {
+    const recipients = await getUsersByRoles(['HR', 'Super Admin']);
+    for (const recipient of recipients) {
+      if (recipient.userId === actor.id) continue;
+      await dispatchNotification({
+        title: 'New leave request',
+        message: `${leave.employeeName} requested ${leave.leaveType} from ${leave.startDate} to ${leave.endDate}.`,
+        type: 'leave',
+        recipientId: recipient.userId,
+        link: LEAVE_LINK,
+        emailData: { email: recipient.email, name: recipient.name },
+      });
+    }
+  } catch (err) {
+    logger.warn({ err }, 'Failed to notify HR about leave request');
+  }
+}
+
+/**
+ * Notify the leave employee that their request was approved or rejected.
+ */
+async function notifyLeaveActioned(
+  leave: {
+    employeeId: string;
+    leaveType: string;
+    startDate: string;
+    endDate: string;
+    status: string;
+    managerNotes?: string;
+  },
+  actor: { id: string },
+): Promise<void> {
+  try {
+    const recipients = await resolveUsersByEmployeeIds([leave.employeeId]);
+    const notes = leave.managerNotes?.trim();
+    for (const recipient of recipients) {
+      if (recipient.userId === actor.id) continue;
+      await dispatchNotification({
+        title: leave.status === 'Approved' ? 'Leave request approved' : 'Leave request rejected',
+        message:
+          `Your ${leave.leaveType} from ${leave.startDate} to ${leave.endDate} was ` +
+          `${leave.status.toLowerCase()}${notes ? ` — ${notes}` : ''}.`,
+        type: 'leave',
+        recipientId: recipient.userId,
+        link: LEAVE_LINK,
+        emailData: { email: recipient.email, name: recipient.name },
+      });
+    }
+  } catch (err) {
+    logger.warn({ err }, 'Failed to notify employee about leave action');
+  }
+}
 
 
 export interface ListLeavesOptions {
@@ -127,7 +196,9 @@ export async function createLeave(
     status: 'Pending',
   });
 
-  return leave.toObject();
+  const doc = leave.toObject();
+  void notifyLeaveRequested(doc, actor);
+  return doc;
 }
 
 export async function actionLeave(
@@ -178,6 +249,18 @@ export async function actionLeave(
       { $pull: { employeeIds: leave.employeeId } },
     );
   }
+
+  void notifyLeaveActioned(
+    {
+      employeeId: leave.employeeId,
+      leaveType: leave.leaveType,
+      startDate: leave.startDate,
+      endDate: leave.endDate,
+      status: leave.status,
+      managerNotes: leave.managerNotes,
+    },
+    actor,
+  );
 
   return leave.toObject();
 }

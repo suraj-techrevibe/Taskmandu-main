@@ -14,6 +14,7 @@ function mapNotification(doc: NotificationDoc): SystemNotification {
     type: doc.type,
     createdAt: doc.createdAt,
     read: doc.read,
+    link: doc.link ?? null,
   };
 }
 

@@ -98,7 +98,10 @@ export const addTask = catchAsync(async (req: Request, res: Response) => {
 });
 
 export const updateTask = catchAsync(async (req: Request, res: Response) => {
-  const project = await projectService.updateTask(req.params.id, req.params.subId, req.body);
+  const project = await projectService.updateTask(req.params.id, req.params.subId, req.body, {
+    id: req.user!.id,
+    name: req.user!.name,
+  });
   res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Task updated', project));
 });
 

@@ -13,9 +13,26 @@ export async function updatePreferences(
   userId: string,
   data: Partial<Pick<NPref, 'channels' | 'types' | 'soundEnabled'>>,
 ): Promise<Lean<NPref>> {
+  // Dot-notation $set so partial channel/type payloads merge instead of
+  // replacing the whole nested object.
+  const set: Record<string, unknown> = {};
+  if (data.channels) {
+    for (const [key, value] of Object.entries(data.channels)) {
+      if (value !== undefined) set[`channels.${key}`] = value;
+    }
+  }
+  if (data.types) {
+    for (const [key, value] of Object.entries(data.types)) {
+      if (value !== undefined) set[`types.${key}`] = value;
+    }
+  }
+  if (data.soundEnabled !== undefined) {
+    set.soundEnabled = data.soundEnabled;
+  }
+
   const updated = await NotificationPreference.findOneAndUpdate(
     { userId },
-    { $set: data },
+    { $set: set },
     { new: true, upsert: true },
   ).lean();
   return updated;

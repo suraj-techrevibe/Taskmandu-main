@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Employee, LeaveRequest, Role, Roster, Attendance } from '../../types';
+import { Employee, LeaveRequest, Roster, Attendance } from '../../types';
 import {
   Calendar,
   Check,
@@ -25,8 +25,9 @@ import { listLeavePage } from '../../services/leave';
 interface LeaveModuleProps {
   leaveRequests: LeaveRequest[];
   employees: Employee[];
-  currentRole: Role;
+  canApprove: boolean;
   currentEmployeeId?: string | null;
+  currentUserId?: string | null;
   onAddLeaveRequest: (request: Omit<LeaveRequest, 'id' | 'createdAt' | 'status' | 'employeeName'>) => void;
   onActionLeaveRequest: (id: string, status: 'Approved' | 'Rejected', notes: string) => void;
   rosters: Roster[];
@@ -36,8 +37,9 @@ interface LeaveModuleProps {
 export default function LeaveModule({
   leaveRequests,
   employees,
-  currentRole,
+  canApprove,
   currentEmployeeId,
+  currentUserId,
   onAddLeaveRequest,
   onActionLeaveRequest,
   rosters,
@@ -81,9 +83,12 @@ export default function LeaveModule({
 
   // Logged-in employee (linked employeeId from the API)
   const currentUserEmployeeId = currentEmployeeId ?? '';
+  // Own requests: match by linked employee id, or by user id for self-registered accounts
+  const ownRequestIds = new Set([currentUserEmployeeId, currentUserId].filter(Boolean) as string[]);
+  const isOwnRequest = (r: LeaveRequest) => ownRequestIds.has(r.employeeId);
 
   // Derive leave requests based on roles and filters
-  const myRequests = leaveRequests.filter(r => r.employeeId === currentUserEmployeeId);
+  const myRequests = leaveRequests.filter(isOwnRequest);
 
   // Leave policy totals (annual policy entitlements)
   const totalAnnual = 15;
@@ -91,15 +96,15 @@ export default function LeaveModule({
   const totalCasual = 7;
 
   const usedAnnual = leaveRequests
-    .filter(r => r.employeeId === currentUserEmployeeId && r.leaveType === 'Annual Leave' && r.status === 'Approved')
+    .filter(r => isOwnRequest(r) && r.leaveType === 'Annual Leave' && r.status === 'Approved')
     .reduce((acc, r) => acc + getDaysBetween(r.startDate, r.endDate), 0);
 
   const usedSick = leaveRequests
-    .filter(r => r.employeeId === currentUserEmployeeId && r.leaveType === 'Sick Leave' && r.status === 'Approved')
+    .filter(r => isOwnRequest(r) && r.leaveType === 'Sick Leave' && r.status === 'Approved')
     .reduce((acc, r) => acc + getDaysBetween(r.startDate, r.endDate), 0);
 
   const usedCasual = leaveRequests
-    .filter(r => r.employeeId === currentUserEmployeeId && r.leaveType === 'Casual Leave' && r.status === 'Approved')
+    .filter(r => isOwnRequest(r) && r.leaveType === 'Casual Leave' && r.status === 'Approved')
     .reduce((acc, r) => acc + getDaysBetween(r.startDate, r.endDate), 0);
 
   function getDaysBetween(start: string, end: string): number {
@@ -179,9 +184,6 @@ export default function LeaveModule({
     }
   };
 
-  // Check if role is manager/admin
-  const isManagerOrAdmin = currentRole === 'Super Admin' || currentRole === 'HR' || currentRole === 'Manager';
-
   return (
     <div className="space-y-6">
       {/* Overview Intro Banner */}
@@ -204,7 +206,7 @@ export default function LeaveModule({
             >
               My Leaves
             </button>
-            {isManagerOrAdmin && (
+            {canApprove && (
               <button
                 onClick={() => setActiveSubTab('manager-review')}
                 className={`px-4 py-2 rounded-lg text-xs font-semibold border transition cursor-pointer relative ${
@@ -477,15 +479,15 @@ export default function LeaveModule({
 
                   // Check if on leave
                   const approvedLeave = leaveRequests.find(
-                    r => r.employeeId === currentUserEmployeeId && r.status === 'Approved' && dateString >= r.startDate && dateString <= r.endDate
+                    r =>                     isOwnRequest(r) && r.status === 'Approved' && dateString >= r.startDate && dateString <= r.endDate
                   );
                   const pendingLeave = leaveRequests.find(
-                    r => r.employeeId === currentUserEmployeeId && r.status === 'Pending' && dateString >= r.startDate && dateString <= r.endDate
+                    r =>                     isOwnRequest(r) && r.status === 'Pending' && dateString >= r.startDate && dateString <= r.endDate
                   );
 
                   // Check if scheduled
                   const activeSchedule = rosters.find(
-                    r => r.employeeIds.includes(currentUserEmployeeId) && r.date === dateString
+                    r =>                     r.employeeIds.some((id: string) => ownRequestIds.has(id)) && r.date === dateString
                   );
 
                   return (
@@ -702,7 +704,7 @@ export default function LeaveModule({
                             )}
                           </td>
                           <td className="py-3.5 px-2 text-right">
-                            {req.status === 'Pending' ? (
+                            {req.status === 'Pending' && canApprove ? (
                               <div className="flex items-center justify-end gap-1.5">
                                 <button
                                   onClick={() => handleOpenActionModal(req.id, 'Approved')}
@@ -720,7 +722,9 @@ export default function LeaveModule({
                                 </button>
                               </div>
                             ) : (
-                              <span className="text-[10px] text-slate-400 italic">Actioned</span>
+                              <span className="text-[10px] text-slate-400 italic">
+                                {req.status === 'Pending' ? 'Awaiting approval' : 'Actioned'}
+                              </span>
                             )}
                           </td>
                         </tr>
