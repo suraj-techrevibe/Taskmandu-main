@@ -21,6 +21,7 @@ import reportRoutes from '../features/report/report.route';
 import roleRoutes from '../features/role/role.route';
 import departmentRoutes from '../features/department/department.route';
 import invitationRoutes from '../features/invitation/invitation.route';
+import queueBoardRoutes from '../features/admin/queue-board.route';
 
 const router = Router();
 
@@ -55,5 +56,6 @@ router.use('/reports', reportRoutes);
 router.use('/roles', roleRoutes);
 router.use('/departments', departmentRoutes);
 router.use('/invitations', invitationRoutes);
+router.use('/admin/queue-board', queueBoardRoutes);
 
 export default router;

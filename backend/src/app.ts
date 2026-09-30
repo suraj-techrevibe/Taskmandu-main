@@ -46,7 +46,7 @@ export function createApp(): Express {
   });
   app.use('/api/v1', apiRoutes);
 
-  // Queue dashboard (Bull Board) — outside /api/v1, guarded by basic auth
+  // Queue dashboard (Bull Board) — outside /api/v1, guarded by ticket + cookie auth
   mountQueueBoard(app);
 
   // ---------- 404 & error handling ----------

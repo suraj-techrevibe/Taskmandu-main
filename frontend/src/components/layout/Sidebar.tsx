@@ -21,6 +21,7 @@ import {
   UserCog,
   UserRound,
   Users,
+  Workflow,
 } from 'lucide-react';
 
 interface SidebarProps {
@@ -42,9 +43,11 @@ interface SearchItem {
   tab: string;
 }
 
+const QUEUE_BOARD_ROLES = ['Super Admin'];
+
 const NAV_GROUPS: {
   section: string;
-  items: { id: string; label: string; icon: React.ReactNode; permissions: string[] }[];
+  items: { id: string; label: string; icon: React.ReactNode; permissions: string[]; roles?: string[] }[];
 }[] = [
     {
       section: 'Main Menu',
@@ -74,6 +77,7 @@ const NAV_GROUPS: {
         { id: 'team', label: 'User Management', icon: <UserCog className="w-4 h-4" />, permissions: ['users:view'] },
         { id: 'roles', label: 'Roles & Permissions', icon: <ShieldCheck className="w-4 h-4" />, permissions: ['roles:view'] },
         { id: 'permissions', label: 'Permission Catalog', icon: <Shield className="w-4 h-4" />, permissions: ['roles:view'] },
+        { id: 'queues', label: 'Queue Dashboard', icon: <Workflow className="w-4 h-4" />, permissions: [], roles: QUEUE_BOARD_ROLES },
       ],
     },
   ];
@@ -168,6 +172,9 @@ export default function Sidebar({
     { name: 'User Management', type: 'Page', tab: 'team' },
     { name: 'Roles & Permissions', type: 'Page', tab: 'roles' },
     { name: 'Permission Catalog', type: 'Page', tab: 'permissions' },
+    ...(QUEUE_BOARD_ROLES.includes(user.role)
+      ? [{ name: 'Queue Dashboard', type: 'Page', tab: 'queues' }]
+      : []),
     ...employees.map((e) => ({
       name: `${e.firstName} ${e.lastName} (${e.designation})`,
       type: 'Employee',
@@ -331,7 +338,11 @@ export default function Sidebar({
                 </p>
               )}
               {group.items
-                .filter((tab) => tab.permissions.length === 0 || tab.permissions.some((p) => permissions.includes(p)))
+                .filter(
+                  (tab) =>
+                    (!tab.roles || tab.roles.includes(user.role)) &&
+                    (tab.permissions.length === 0 || tab.permissions.some((p) => permissions.includes(p))),
+                )
                 .map((tab) => {
                   const isActive = activeTab === tab.id;
                   return (

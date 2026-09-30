@@ -40,6 +40,7 @@ import { clearSession, getStoredUser, logout as apiLogout, me, updateStoredUser 
 import { getNotificationPreferences } from './services/notification';
 import { AUTH_EXPIRED_EVENT, getAccessToken } from './services/http';
 import { toast } from './services/toast';
+import { openQueueBoard } from './services/queueBoard';
 import { Shield, Sparkles } from 'lucide-react';
 import ProfileModule from './features/profile/ProfileModule';
 import NotificationPreferences from './features/notification/NotificationPreferences';
@@ -96,8 +97,12 @@ export default function App() {
   });
 
   const handleSidebarNav = (tabId: string) => {
-    navigate(routeByTab[tabId]?.path ?? '/dashboard');
     if (window.innerWidth < 1024) setIsSidebarExpanded(false);
+    if (tabId === 'queues') {
+      void openQueueBoard();
+      return;
+    }
+    navigate(routeByTab[tabId]?.path ?? '/dashboard');
   };
 
   const showToast = (message: string, duration = 2500) => {
