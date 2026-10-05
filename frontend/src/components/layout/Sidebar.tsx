@@ -11,6 +11,7 @@ import {
   ChevronRight,
   Clock,
   Key,
+  KeyRound,
   Layers,
   LogOut,
   MessageSquare,
@@ -74,6 +75,7 @@ const NAV_GROUPS: {
         { id: 'team', label: 'User Management', icon: <UserCog className="w-4 h-4" />, permissions: ['users:view'] },
         { id: 'roles', label: 'Roles & Permissions', icon: <ShieldCheck className="w-4 h-4" />, permissions: ['roles:view'] },
         { id: 'permissions', label: 'Permission Catalog', icon: <Shield className="w-4 h-4" />, permissions: ['roles:view'] },
+        { id: 'mcp', label: 'MCP Integrations', icon: <KeyRound className="w-4 h-4" />, permissions: ['mcp:manage'] },
       ],
     },
   ];
@@ -168,6 +170,7 @@ export default function Sidebar({
     { name: 'User Management', type: 'Page', tab: 'team' },
     { name: 'Roles & Permissions', type: 'Page', tab: 'roles' },
     { name: 'Permission Catalog', type: 'Page', tab: 'permissions' },
+    { name: 'MCP Integrations', type: 'Page', tab: 'mcp' },
     ...employees.map((e) => ({
       name: `${e.firstName} ${e.lastName} (${e.designation})`,
       type: 'Employee',

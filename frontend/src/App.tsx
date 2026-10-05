@@ -40,6 +40,7 @@ import { AUTH_EXPIRED_EVENT, getAccessToken } from './services/http';
 import { toast } from './services/toast';
 import { Shield, Sparkles } from 'lucide-react';
 import ProfileModule from './features/profile/ProfileModule';
+import McpIntegrationsModule from './features/mcp/McpIntegrationsModule';
 
 export default function App() {
   // Session / Authentication state variables
@@ -568,6 +569,15 @@ export default function App() {
                 element={
                   <PermissionGate permissions={['roles:view']} effectivePermissions={effectivePermissions}>
                     <PermissionsCatalog />
+                  </PermissionGate>
+                }
+              />
+
+              <Route
+                path="/mcp"
+                element={
+                  <PermissionGate permissions={['mcp:manage']} effectivePermissions={effectivePermissions}>
+                    <McpIntegrationsModule />
                   </PermissionGate>
                 }
               />

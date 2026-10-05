@@ -20,6 +20,7 @@ import reportRoutes from '../features/report/report.route';
 import roleRoutes from '../features/role/role.route';
 import departmentRoutes from '../features/department/department.route';
 import invitationRoutes from '../features/invitation/invitation.route';
+import mcpRoutes from '../features/mcp/mcp.route';
 
 const router = Router();
 
@@ -53,5 +54,6 @@ router.use('/reports', reportRoutes);
 router.use('/roles', roleRoutes);
 router.use('/departments', departmentRoutes);
 router.use('/invitations', invitationRoutes);
+router.use('/mcp', mcpRoutes);
 
 export default router;
