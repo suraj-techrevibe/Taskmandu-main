@@ -7,7 +7,12 @@ import { Employee } from '../employee/employee.model';
 import { ApiError } from '../../utils/ApiError';
 import { parsePagination, type PaginatedResult } from '../../types/pagination';
 import { UPLOAD_ROOT } from '../../middlewares/upload';
-import { sendTaskAssignmentEmail, sendProjectMemberEmail } from '../../services/email.service';
+import { addEmailJob } from '../../services/queue-manager';
+import { dispatchNotification } from '../../services/notification-dispatch.service';
+import {
+  resolveRecipientById,
+  resolveUsersByEmployeeIds,
+} from '../../services/recipient-resolver.service';
 import { env } from '../../config/env';
 import logger from '../../config/logger';
 import type { Lean } from '../../types/lean';
@@ -46,7 +51,8 @@ async function notifyAssignee(
 
       const taskLink = `${env.FRONTEND_URL}/projects/${String(project._id)}/tasks/${String(task._id)}`;
       for (const email of uniqueEmails) {
-        await sendTaskAssignmentEmail({
+        await addEmailJob({
+          kind: 'task-assignment',
           to: email,
           name: `${assignee.firstName} ${assignee.lastName}`,
           taskTitle: task.title || 'Untitled task',
@@ -56,8 +62,71 @@ async function notifyAssignee(
         });
       }
     } catch (err) {
-      logger.warn({ err }, 'Failed to send task assignment email');
+      logger.warn({ err }, 'Failed to enqueue task assignment email');
     }
+  }
+}
+
+function projectTaskLink(projectId: unknown, taskId: unknown): string {
+  return `${env.FRONTEND_URL}/projects/${String(projectId)}/tasks/${String(taskId)}`;
+}
+
+/**
+ * In-app notification for newly assigned project tasks. The assignment email
+ * itself is enqueued separately by notifyAssignee (template email).
+ */
+async function dispatchTaskAssignedInApp(
+  project: { _id: unknown; name: string },
+  task: { _id: unknown; title: string },
+  assigneeIds: unknown,
+  assignedByName?: string,
+): Promise<void> {
+  try {
+    const taskLink = projectTaskLink(project._id, task._id);
+    const recipients = await resolveUsersByEmployeeIds(assigneeIds);
+    for (const recipient of recipients) {
+      await dispatchNotification({
+        title: 'New task assigned',
+        message: `${assignedByName || 'A team member'} assigned you the task "${task.title}" in project "${project.name}".`,
+        type: 'task',
+        recipientId: recipient.userId,
+        link: taskLink,
+        sendEmail: false,
+        emailData: { email: recipient.email, name: recipient.name },
+      });
+    }
+  } catch (err) {
+    logger.warn({ err }, 'Failed to dispatch task assignment notification');
+  }
+}
+
+/**
+ * Notify the project creator (in-app only) when a task's status changes.
+ */
+async function dispatchTaskStatusChange(
+  project: { _id: unknown; createdBy?: unknown },
+  task: { _id: unknown; title: string; status?: string },
+  newStatus: string,
+  actor: { id: string; name: string },
+): Promise<void> {
+  try {
+    const createdBy = project.createdBy ? String(project.createdBy) : '';
+    if (!createdBy || createdBy === actor.id) return;
+
+    const creator = await resolveRecipientById(createdBy);
+    if (!creator || creator.userId === actor.id) return;
+
+    await dispatchNotification({
+      title: 'Task status updated',
+      message: `"${task.title}" moved from ${task.status ?? 'Assigned'} to ${newStatus} by ${actor.name}.`,
+      type: 'task',
+      recipientId: creator.userId,
+      link: projectTaskLink(project._id, task._id),
+      sendEmail: false,
+      emailData: { email: creator.email, name: creator.name },
+    });
+  } catch (err) {
+    logger.warn({ err }, 'Failed to dispatch task status notification');
   }
 }
 
@@ -323,6 +392,7 @@ export async function addTask(id: string, data: Record<string, unknown>): Promis
   }
   const created = project.tasks[project.tasks.length - 1];
   void notifyAssignee(project, created, data.assignedToId, data.assignedByName as string | undefined);
+  void dispatchTaskAssignedInApp(project, created, data.assignedToId, data.assignedByName as string | undefined);
   void ensureAssigneeIsMember(id, data.assignedToId);
   return project;
 }
@@ -331,6 +401,7 @@ export async function updateTask(
   id: string,
   taskId: string,
   data: Record<string, unknown>,
+  actor?: { id: string; name: string },
 ): Promise<Lean<Project>> {
   const project = await Project.findById(id).lean();
   if (!project) {
@@ -354,8 +425,12 @@ export async function updateTask(
     const addedIds = newAssigneeIds.filter((id) => !oldIds.includes(id));
     if (addedIds.length) {
       void notifyAssignee(updated, target, addedIds, data.assignedByName as string | undefined);
+      void dispatchTaskAssignedInApp(updated, target, addedIds, data.assignedByName as string | undefined);
       void ensureAssigneeIsMember(id, addedIds);
     }
+  }
+  if (actor && typeof data.status === 'string' && data.status !== target.status) {
+    void dispatchTaskStatusChange(updated, target, data.status, actor);
   }
   return updated;
 }
@@ -551,7 +626,8 @@ export async function addMember(
     }
     const uniqueEmails = [...new Set(emails.map((e) => e.trim().toLowerCase()))];
     if (uniqueEmails.length) {
-      void sendProjectMemberEmail({
+      void addEmailJob({
+        kind: 'project-member',
         to: uniqueEmails,
         name: (data.name as string) || user.name || 'Member',
         projectName: project.name,
@@ -560,7 +636,7 @@ export async function addMember(
       });
     }
   } catch (err) {
-    logger.warn({ err }, 'Failed to send project member email');
+    logger.warn({ err }, 'Failed to enqueue project member email');
   }
 
   return updated;

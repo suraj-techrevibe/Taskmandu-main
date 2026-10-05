@@ -25,7 +25,10 @@ export const getTask = catchAsync(async (req: Request, res: Response) => {
 });
 
 export const updateTask = catchAsync(async (req: Request, res: Response) => {
-  const task = await taskService.updateTask(req.params.id, req.body);
+  const task = await taskService.updateTask(req.params.id, req.body, {
+    id: req.user!.id,
+    name: req.user!.name,
+  });
   res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Task updated', task));
 });
 
@@ -35,6 +38,7 @@ export const updateTaskStatus = catchAsync(async (req: Request, res: Response) =
     (req.body as { status: TaskStatus }).status,
     {
       id: req.user!.id,
+      name: req.user!.name,
       employeeId: req.user!.employeeId,
       role: req.user!.role,
       permissions: req.user!.permissions,

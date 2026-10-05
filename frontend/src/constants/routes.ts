@@ -36,6 +36,7 @@ export interface RouteTitlePattern {
 
 // Dynamic / public routes that are not part of APP_ROUTES (checked in order)
 export const ROUTE_TITLE_PATTERNS: RouteTitlePattern[] = [
+  { pattern: /^\/notifications\/preferences$/, title: 'Notification Preferences' },
   { pattern: /^\/reset-password\/[a-f0-9]{64}$/, title: 'Reset Password' },
   { pattern: /^\/invite\/[a-f0-9]{64}$/, title: 'Accept Invitation' },
   { pattern: /^\/onboarding\/decision\/[a-f0-9]{64}$/, title: 'Onboarding Decision' },

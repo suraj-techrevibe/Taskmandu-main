@@ -375,3 +375,64 @@ export async function sendProjectMemberEmail(options: {
   });
   logger.info(`📧 Project member email queued for ${uniqueEmails.join(', ')}`);
 }
+
+const NOTIFICATION_EMAIL_HEADLINES: Record<string, string> = {
+  attendance: 'Attendance update',
+  shift: 'Shift update',
+  task: 'Task update',
+  hr: 'HR update',
+  leave: 'Leave update',
+};
+
+export async function sendNotificationEmail(options: {
+  to: string;
+  title: string;
+  message: string;
+  type: string;
+  name?: string;
+  link?: string;
+}): Promise<void> {
+  const { to, title, message, type, name, link } = options;
+  const subject = title;
+  const headline = NOTIFICATION_EMAIL_HEADLINES[type] ?? 'Notification from Taskmandu';
+  const text = [
+    `Hi ${name ?? 'there'},`,
+    '',
+    title,
+    '',
+    message,
+    ...(link ? ['', `Open it here: ${link}`] : []),
+    '',
+    'You can manage your notification preferences from your Taskmandu workspace.',
+  ].join('\n');
+
+  const html = renderLayout({
+    subject,
+    headline,
+    greeting: `Hi ${name ?? 'there'},`,
+    bodyHtml: `
+      <p style="margin:0 0 10px;font-weight:700;color:#0f172a;">${escapeHtml(title)}</p>
+      <p style="margin:0;">${escapeHtml(message)}</p>
+    `,
+    actionLabel: link ? 'Open in Taskmandu' : undefined,
+    actionUrl: link,
+    noteHtml:
+      'You can turn this type of notification on or off from your notification preferences.',
+  });
+
+  const smtp = getTransporter();
+  if (!smtp) {
+    logger.info(`📧 [DEV] Notification email for ${to} — ${title} (${type})`);
+    if (link) logger.info(`🔗 [DEV] Link: ${link}`);
+    return;
+  }
+
+  await smtp.sendMail({
+    from: env.SMTP_FROM,
+    to,
+    subject,
+    text,
+    html,
+  });
+  logger.info(`📧 Notification email queued for ${to} (${type})`);
+}

@@ -127,3 +127,38 @@ export function broadcastDeletedMessage(groupId: string, messageId: string): voi
     sendToUser(userId, event, data);
   }
 }
+
+/**
+ * Push a newly created notification to its recipient in real time.
+ * A null/empty recipientId is a broadcast — it reaches every connected client.
+ */
+export function broadcastNotification(
+  recipientId: string | null | undefined,
+  notification: unknown,
+): void {
+  const event = 'notification:new';
+  const data = { notification };
+
+  if (!recipientId) {
+    for (const userId of clientsByUser.keys()) {
+      sendToUser(userId, event, data);
+    }
+    return;
+  }
+
+  sendToUser(recipientId, event, data);
+}
+
+/**
+ * Notify a single user that one of their notifications was read.
+ */
+export function broadcastNotificationRead(userId: string, notificationId: string): void {
+  sendToUser(userId, 'notification:read', { notificationId });
+}
+
+/**
+ * Notify a single user that their notification list was cleared.
+ */
+export function broadcastNotificationCleared(userId: string): void {
+  sendToUser(userId, 'notification:cleared', {});
+}

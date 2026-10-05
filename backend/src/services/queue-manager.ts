@@ -10,16 +10,46 @@ export interface NotificationJobData {
   message: string;
   type: string;
   email?: string;
+  name?: string;
+  link?: string;
   pushSubscription?: string;
 }
+
+export interface TaskAssignmentEmailJobData {
+  kind: 'task-assignment';
+  to: string;
+  name: string;
+  taskTitle: string;
+  projectName: string;
+  taskLink: string;
+  assignedByName?: string;
+}
+
+export interface ProjectMemberEmailJobData {
+  kind: 'project-member';
+  to: string[];
+  name: string;
+  projectName: string;
+  projectLink: string;
+  addedByName?: string;
+}
+
+export type EmailJobPayload = NotificationJobData | TaskAssignmentEmailJobData | ProjectMemberEmailJobData;
 
 let inAppQueue: Queue | null = null;
 let emailQueue: Queue | null = null;
 let pushQueue: Queue | null = null;
+let warnedMissingRedis = false;
 
 function getQueue(name: string): Queue | null {
   const conn = getRedisConnection();
-  if (!conn) return null;
+  if (!conn) {
+    if (!warnedMissingRedis) {
+      warnedMissingRedis = true;
+      logger.warn('REDIS_URL is not configured — notification jobs are being skipped');
+    }
+    return null;
+  }
   return new Queue(name, { connection: conn });
 }
 
@@ -48,11 +78,12 @@ export async function addInAppJob(data: NotificationJobData): Promise<void> {
   }
 }
 
-export async function addEmailJob(data: NotificationJobData): Promise<void> {
+export async function addEmailJob(data: EmailJobPayload): Promise<void> {
   const queue = getEmailQueue();
   if (!queue) return;
   try {
-    await queue.add('email', data, { removeOnComplete: 100, removeOnFail: 50 });
+    const name = 'kind' in data ? data.kind : 'email';
+    await queue.add(name, data, { removeOnComplete: 100, removeOnFail: 50 });
   } catch (err) {
     logger.error({ err }, 'Failed to add email notification job');
   }

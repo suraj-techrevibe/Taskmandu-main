@@ -278,6 +278,7 @@ export interface SystemNotification {
   type: 'attendance' | 'shift' | 'task' | 'hr' | 'leave';
   createdAt: string; // ISO string
   read: boolean;
+  link?: string | null;
 }
 
 export interface Job {

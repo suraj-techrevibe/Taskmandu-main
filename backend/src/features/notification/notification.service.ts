@@ -68,6 +68,7 @@ export async function createNotification(data: {
   message: string;
   type: string;
   recipientId?: string | null;
+  link?: string | null;
 }): Promise<Lean<SystemNotification>> {
   const notification = await Notification.create(data);
   return notification.toObject();

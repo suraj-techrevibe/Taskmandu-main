@@ -25,6 +25,7 @@ export const createNotificationSchema = {
     message: z.string().trim().min(1, 'Message is required').max(2000),
     type: z.enum(NOTIFICATION_TYPES, { errorMap: () => ({ message: 'Invalid type' }) }),
     recipientId: z.string().trim().optional().nullable(),
+    link: z.string().trim().max(1000).optional().nullable(),
   }),
   query: z.object({}),
   params: z.object({}),

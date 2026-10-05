@@ -31,9 +31,8 @@ import * as chatApi from '../../services/chat';
 import { mapChatMessage } from '../../services/chat';
 import { createChatSocket } from '../../services/chatSocket';
 import type { ChatGroupDoc, ChatMessageDoc } from '../../services/chat';
-import ReactQuill from 'react-quill';
-import 'react-quill/dist/quill.snow.css';
-import Quill, { DeltaStatic } from 'quill';
+import ReactQuill from 'react-quill-new';
+import 'react-quill-new/dist/quill.snow.css';
 
 type ChatGroup = ChatGroupDoc;
 type ChatMessage = ChatMessageDoc;
@@ -203,7 +202,7 @@ export default function ChatModule({ employees, currentRole, currentUserId, curr
     };
 
     setMessages(prev => [...prev, optimistic]);
-    quill?.setContents([] as unknown as DeltaStatic);
+    quill?.setContents([]);
     setNewMessageText('');
     scrollToBottom();
 
