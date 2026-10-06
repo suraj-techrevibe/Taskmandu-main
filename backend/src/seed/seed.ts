@@ -97,6 +97,7 @@ async function seed() {
     'projects:manage',
     'departments:view',
     'departments:manage',
+    'mcp:manage',
   ];
 
   const EMPLOYEE_PERMISSIONS = [

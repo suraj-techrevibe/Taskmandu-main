@@ -20,6 +20,7 @@ const taskBaseSchema = z.object({
   title: z.string().trim().min(1, 'Title is required').max(200),
   description: z.string().trim().max(5000).optional().default(''),
   assignedToId: z.array(z.string().trim()).min(1, 'At least one assignee is required'),
+  parentTaskId: z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid parent task id').nullable().optional(),
   priority: z.enum(TASK_PRIORITIES, { errorMap: () => ({ message: 'Invalid priority' }) }).optional().default('Medium'),
   dueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Due date must be in YYYY-MM-DD format'),
   estimatedHours: z.coerce.number().min(0).max(1000).optional().default(0),

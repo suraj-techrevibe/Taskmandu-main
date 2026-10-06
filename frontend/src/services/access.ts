@@ -80,3 +80,18 @@ export const acceptInvitation = async (token: string, password: string): Promise
 export const rejectInvitation = async (token: string): Promise<void> => {
   await apiPost<void>(`/invitations/${token}/reject`);
 };
+
+export interface McpAccessKey {
+  _id: string;
+  name: string;
+  keyPrefix: string;
+  createdById: string;
+  lastUsedAt?: string | null;
+  revokedAt?: string | null;
+  createdAt: string;
+}
+
+export const listMcpAccessKeys = async (): Promise<McpAccessKey[]> => apiGet<McpAccessKey[]>('/mcp/access-keys');
+export const createMcpAccessKey = async (name: string): Promise<{ key: string; name: string; keyPrefix: string; id: string }> =>
+  apiPost<{ key: string; name: string; keyPrefix: string; id: string }>('/mcp/access-keys', { name });
+export const revokeMcpAccessKey = async (id: string): Promise<void> => apiDelete(`/mcp/access-keys/${id}`);

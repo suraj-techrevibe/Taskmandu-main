@@ -26,6 +26,7 @@ const envSchema = z.object({
   VAPID_PRIVATE_KEY: z.string().optional().default(''),
   VAPID_EMAIL: z.string().optional().default(''),
   QUEUE_BOARD_ENABLED: z.string().optional().default('true'),
+  MCP_CONFIRMATION_SECRET: z.string().min(32).default('change-this-mcp-confirmation-secret-before-production-1234'),
 });
 
 const parsed = envSchema.safeParse(process.env);

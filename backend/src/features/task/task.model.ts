@@ -27,6 +27,7 @@ const taskSchema = new Schema(
     assignedToId: { type: [String], default: [] },
     assignedByName: { type: String, trim: true, default: '' },
     createdById: { type: String, default: null },
+    parentTaskId: { type: String, default: null, index: true },
     priority: { type: String, enum: TASK_PRIORITIES, default: 'Medium', index: true },
     dueDate: { type: String, required: true },
     estimatedHours: { type: Number, min: 0, default: 0 },

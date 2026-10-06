@@ -47,6 +47,7 @@ export const PERMISSION_CATALOG: Permission[] = [
   { id: 'projects:delete', label: 'Delete Projects', module: 'Projects' },
   { id: 'projects:manage', label: 'Manage All Projects (bypass ownership)', module: 'Projects' },
   { id: 'tasks:manage', label: 'Manage All Tasks (bypass ownership)', module: 'Tasks' },
+  { id: 'mcp:manage', label: 'Manage MCP access keys', module: 'MCP Integrations' },
 ];
 
 export const ALL_PERMISSIONS: string[] = PERMISSION_CATALOG.map((p) => p.id);

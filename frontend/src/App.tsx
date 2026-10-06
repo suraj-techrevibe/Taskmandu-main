@@ -45,6 +45,7 @@ import { Shield, Sparkles } from 'lucide-react';
 import ProfileModule from './features/profile/ProfileModule';
 import NotificationPreferences from './features/notification/NotificationPreferences';
 import NotificationComposer from './features/notification/NotificationComposer';
+import McpIntegrationsModule from './features/mcp/McpIntegrationsModule';
 
 export default function App() {
   // Session / Authentication state variables
@@ -619,6 +620,15 @@ export default function App() {
                 element={
                   <PermissionGate permissions={['roles:view']} effectivePermissions={effectivePermissions}>
                     <PermissionsCatalog />
+                  </PermissionGate>
+                }
+              />
+
+              <Route
+                path="/mcp"
+                element={
+                  <PermissionGate permissions={['mcp:manage']} effectivePermissions={effectivePermissions}>
+                    <McpIntegrationsModule />
                   </PermissionGate>
                 }
               />
