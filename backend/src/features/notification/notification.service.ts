@@ -3,6 +3,11 @@ import { Notification, type SystemNotification } from './notification.model';
 import { ApiError } from '../../utils/ApiError';
 import { parsePagination, type PaginatedResult } from '../../types/pagination';
 import type { Lean } from '../../types/lean';
+import { dispatchNotification } from '../../services/notification-dispatch.service';
+import {
+  getAllActiveUsers,
+  resolveUsersByEmployeeIds,
+} from '../../services/recipient-resolver.service';
 
 export interface ListNotificationsOptions {
   page: number;
@@ -125,4 +130,59 @@ export function buildListOptions(
     read: query.read === 'true' ? true : query.read === 'false' ? false : undefined,
     recipientId,
   };
+}
+
+export interface BroadcastInput {
+  title: string;
+  message: string;
+  type: string;
+  audience: 'all' | 'selected';
+  userIds?: string[];
+  channels?: { inApp?: boolean; email?: boolean; push?: boolean };
+  link?: string | null;
+}
+
+export interface BroadcastResult {
+  recipients: number;
+  delivered: number;
+  skipped: number;
+  channels: { inApp: boolean; email: boolean; push: boolean };
+}
+
+/**
+ * Fan a notification out to an audience (everyone, or a selected set of users).
+ * In-app is the base channel; push is on by default and email is opt-in. Each
+ * recipient's own preferences and live push subscriptions still gate delivery.
+ */
+export async function broadcast(input: BroadcastInput): Promise<BroadcastResult> {
+  const recipients =
+    input.audience === 'all'
+      ? await getAllActiveUsers()
+      : await resolveUsersByEmployeeIds(input.userIds ?? []);
+
+  const channels = {
+    inApp: input.channels?.inApp !== false,
+    email: input.channels?.email === true,
+    push: input.channels?.push !== false,
+  };
+
+  let delivered = 0;
+  let skipped = 0;
+
+  for (const recipient of recipients) {
+    const doc = await dispatchNotification({
+      title: input.title,
+      message: input.message,
+      type: input.type,
+      recipientId: recipient.userId,
+      link: input.link ?? null,
+      channels,
+      sendEmail: channels.email,
+      emailData: { email: recipient.email, name: recipient.name },
+    });
+    if (doc) delivered += 1;
+    else skipped += 1;
+  }
+
+  return { recipients: recipients.length, delivered, skipped, channels };
 }

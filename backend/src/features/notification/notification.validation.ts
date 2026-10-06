@@ -73,3 +73,74 @@ export const clearAllSchema = {
   params: z.object({}),
   headers: commonHeadersSchema,
 };
+
+// ---------- Web push subscriptions ----------
+
+const pushSubscriptionBodySchema = z.object({
+  endpoint: z.string().trim().min(1, 'Endpoint is required').max(2000),
+  keys: z.object({
+    p256dh: z.string().trim().min(1, 'p256dh key is required').max(500),
+    auth: z.string().trim().min(1, 'auth key is required').max(500),
+  }),
+});
+
+export const getPushPublicKeySchema = {
+  body: z.object({}),
+  query: z.object({}),
+  params: z.object({}),
+  headers: commonHeadersSchema,
+};
+
+export const subscribePushSchema = {
+  body: pushSubscriptionBodySchema,
+  query: z.object({}),
+  params: z.object({}),
+  headers: commonHeadersSchema,
+};
+
+export const unsubscribePushSchema = {
+  body: z.object({}),
+  query: z.object({
+    endpoint: z.string().trim().min(1, 'Endpoint is required').max(2000),
+  }),
+  params: z.object({}),
+  headers: commonHeadersSchema,
+};
+
+export const getPushStatsSchema = {
+  body: z.object({}),
+  query: z.object({}),
+  params: z.object({}),
+  headers: commonHeadersSchema,
+};
+
+// ---------- Admin broadcast ----------
+
+const broadcastChannelsSchema = z.object({
+  inApp: z.boolean().optional(),
+  email: z.boolean().optional(),
+  push: z.boolean().optional(),
+});
+
+export const broadcastNotificationSchema = {
+  body: z
+    .object({
+      title: z.string().trim().min(1, 'Title is required').max(200),
+      message: z.string().trim().min(1, 'Message is required').max(2000),
+      type: z.enum(NOTIFICATION_TYPES, { errorMap: () => ({ message: 'Invalid type' }) }),
+      audience: z.enum(['all', 'selected']),
+      userIds: z
+        .array(z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid user id'))
+        .max(500, 'Too many recipients selected')
+        .optional(),
+      channels: broadcastChannelsSchema.optional(),
+      link: z.string().trim().max(1000).optional().nullable(),
+    })
+    .refine((data) => data.audience !== 'selected' || (data.userIds?.length ?? 0) > 0, {
+      message: 'Select at least one user',
+      path: ['userIds'],
+    }),
+  query: z.object({}),
+  params: z.object({}),
+  headers: commonHeadersSchema,
+};

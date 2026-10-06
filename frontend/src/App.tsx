@@ -44,6 +44,7 @@ import { openQueueBoard } from './services/queueBoard';
 import { Shield, Sparkles } from 'lucide-react';
 import ProfileModule from './features/profile/ProfileModule';
 import NotificationPreferences from './features/notification/NotificationPreferences';
+import NotificationComposer from './features/notification/NotificationComposer';
 
 export default function App() {
   // Session / Authentication state variables
@@ -312,6 +313,15 @@ export default function App() {
               <Route
                 path="/notifications/preferences"
                 element={<NotificationPreferences />}
+              />
+
+              <Route
+                path="/notifications/send"
+                element={
+                  <PermissionGate permissions={['notifications:manage']} effectivePermissions={effectivePermissions}>
+                    <NotificationComposer />
+                  </PermissionGate>
+                }
               />
 
               <Route

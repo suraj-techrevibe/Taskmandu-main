@@ -60,6 +60,46 @@ export async function getNotificationPreferences(): Promise<NotificationPreferen
   return apiGet<NotificationPreferences>('/notification-preferences');
 }
 
-export async function updateNotificationPreferences(data: Partial<NotificationPreferences>): Promise<NotificationPreferences> {
+export interface NotificationPreferencesUpdate {
+  channels?: Partial<{ inApp: boolean; email: boolean; push: boolean }>;
+  types?: Record<string, boolean>;
+  soundEnabled?: boolean;
+}
+
+export async function updateNotificationPreferences(
+  data: NotificationPreferencesUpdate,
+): Promise<NotificationPreferences> {
   return apiPatch<NotificationPreferences>('/notification-preferences', data);
+}
+
+export interface BroadcastInput {
+  title: string;
+  message: string;
+  type: SystemNotification['type'];
+  audience: 'all' | 'selected';
+  userIds?: string[];
+  channels: { inApp?: boolean; email?: boolean; push?: boolean };
+  link?: string | null;
+}
+
+export interface BroadcastResult {
+  recipients: number;
+  delivered: number;
+  skipped: number;
+  channels: { inApp: boolean; email: boolean; push: boolean };
+}
+
+/** Admin action (requires the `notifications:manage` permission). */
+export async function sendBroadcast(input: BroadcastInput): Promise<BroadcastResult> {
+  return apiPost<BroadcastResult>('/notifications/broadcast', input);
+}
+
+export interface PushStats {
+  subscribers: number;
+  enabled: boolean;
+}
+
+/** Admin-only: how many users currently have a live push subscription. */
+export async function getPushStats(): Promise<PushStats> {
+  return apiGet<PushStats>('/notifications/push/stats');
 }

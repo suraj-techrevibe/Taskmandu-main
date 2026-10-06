@@ -9,6 +9,7 @@ import {
   sendProjectMemberEmail,
 } from './email.service';
 import { sendPushNotification } from './push.service';
+import { listByUserIds, listAll, deleteStale } from '../features/notification/push-subscription.service';
 import { broadcastNotification } from './realtime';
 import logger from '../config/logger';
 
@@ -20,6 +21,11 @@ export interface DispatchNotificationOptions {
   link?: string | null;
   sendEmail?: boolean;
   sendPush?: boolean;
+  /**
+   * Admin-level channel selection for broadcasts. When provided, a channel is
+   * only used if both this flag and the recipient's own preference allow it.
+   */
+  channels?: { inApp?: boolean; email?: boolean; push?: boolean };
   emailData?: Record<string, unknown>;
 }
 
@@ -91,10 +97,18 @@ export async function dispatchNotification(
     });
 
     const doc = notification.toObject();
-    const channels = prefs?.channels ?? { inApp: true, email: true, push: false };
-    const inAppEnabled = channels.inApp !== false;
-    const emailEnabled = channels.email !== false && options.sendEmail !== false;
-    const pushEnabled = Boolean(channels.push) && options.sendPush === true;
+    const userChannels = prefs?.channels ?? null;
+    const requested = options.channels ?? null;
+
+    const inAppEnabled = (userChannels?.inApp ?? true) && requested?.inApp !== false;
+    const emailEnabled =
+      (userChannels?.email ?? true) &&
+      options.sendEmail !== false &&
+      requested?.email !== false;
+    // Push is opt-in: the user must have a live subscription and must not have
+    // explicitly disabled the push channel.
+    const pushRequested = requested?.push === true || options.sendPush === true;
+    const pushEnabled = pushRequested && userChannels?.push !== false;
 
     const jobData: NotificationJobData = {
       notificationId: doc._id.toString(),
@@ -133,16 +147,37 @@ export async function dispatchNotification(
     }
 
     if (pushEnabled) {
-      const subscription = options.emailData?.pushSubscription as string | undefined;
-      if (subscription) {
-        await addPushJob({ ...jobData, pushSubscription: subscription });
-      }
+      await fanOutPush(recipientId, jobData);
     }
 
     return doc;
   } catch (err) {
     logger.error({ err, options }, 'Failed to dispatch notification');
     return null;
+  }
+}
+
+/**
+ * Enqueue one push job per stored subscription. A null recipientId fans out to
+ * every subscription in the system (broadcast).
+ */
+async function fanOutPush(recipientId: string | null, jobData: NotificationJobData): Promise<void> {
+  try {
+    const subscriptions = recipientId ? await listByUserIds([recipientId]) : await listAll();
+    if (subscriptions.length === 0) {
+      logger.debug({ recipientId }, 'No push subscriptions found; skipping push delivery');
+      return;
+    }
+    for (const sub of subscriptions) {
+      await addPushJob({
+        ...jobData,
+        pushSubscription: JSON.stringify({ endpoint: sub.endpoint, keys: sub.keys }),
+        pushUserId: sub.userId,
+        pushEndpoint: sub.endpoint,
+      });
+    }
+  } catch (err) {
+    logger.warn({ err, recipientId }, 'Failed to fan out push notifications');
   }
 }
 
@@ -192,11 +227,15 @@ export async function processEmailJob(data: EmailJobPayload): Promise<void> {
 export async function processPushJob(data: NotificationJobData): Promise<void> {
   if (!data.pushSubscription) return;
   try {
-    await sendPushNotification({
+    const result = await sendPushNotification({
       subscription: JSON.parse(data.pushSubscription),
       title: data.title,
       body: data.message,
+      url: data.link,
     });
+    if (result.gone && data.pushUserId && data.pushEndpoint) {
+      await deleteStale(data.pushUserId, data.pushEndpoint);
+    }
   } catch (err) {
     logger.error({ err, notificationId: data.notificationId }, 'Failed to send push notification');
   }

@@ -23,11 +23,20 @@ export interface PushPayload {
   url?: string;
 }
 
-export async function sendPushNotification(payload: PushPayload): Promise<void> {
+export interface PushSendResult {
+  /** The push service accepted the message. */
+  delivered: boolean;
+  /** The subscription no longer exists (404/410) and should be pruned. */
+  gone: boolean;
+}
+
+export async function sendPushNotification(payload: PushPayload): Promise<PushSendResult> {
   configureVapid();
   if (!vapidConfigured) {
-    logger.debug('Push notifications not configured (missing VAPID keys)');
-    return;
+    logger.warn(
+      'Push notification skipped: VAPID keys are not configured (set VAPID_PUBLIC_KEY/VAPID_PRIVATE_KEY)',
+    );
+    return { delivered: false, gone: false };
   }
 
   try {
@@ -40,13 +49,15 @@ export async function sendPushNotification(payload: PushPayload): Promise<void> 
       }),
     );
     logger.debug({ title: payload.title }, 'Push notification sent');
+    return { delivered: true, gone: false };
   } catch (err: unknown) {
     const error = err as { statusCode?: number };
     if (error.statusCode === 404 || error.statusCode === 410) {
-      logger.warn('Push subscription expired or invalid');
-    } else {
-      logger.error({ err }, 'Failed to send push notification');
+      logger.warn('Push subscription expired or invalid (will be pruned)');
+      return { delivered: false, gone: true };
     }
+    logger.error({ err }, 'Failed to send push notification');
+    return { delivered: false, gone: false };
   }
 }
 

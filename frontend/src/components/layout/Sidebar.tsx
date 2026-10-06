@@ -13,6 +13,7 @@ import {
   Key,
   Layers,
   LogOut,
+  Megaphone,
   MessageSquare,
   Search,
   Shield,
@@ -77,6 +78,7 @@ const NAV_GROUPS: {
         { id: 'team', label: 'User Management', icon: <UserCog className="w-4 h-4" />, permissions: ['users:view'] },
         { id: 'roles', label: 'Roles & Permissions', icon: <ShieldCheck className="w-4 h-4" />, permissions: ['roles:view'] },
         { id: 'permissions', label: 'Permission Catalog', icon: <Shield className="w-4 h-4" />, permissions: ['roles:view'] },
+        { id: 'broadcast', label: 'Send Notification', icon: <Megaphone className="w-4 h-4" />, permissions: ['notifications:manage'] },
         { id: 'queues', label: 'Queue Dashboard', icon: <Workflow className="w-4 h-4" />, permissions: [], roles: QUEUE_BOARD_ROLES },
       ],
     },
@@ -172,6 +174,7 @@ export default function Sidebar({
     { name: 'User Management', type: 'Page', tab: 'team' },
     { name: 'Roles & Permissions', type: 'Page', tab: 'roles' },
     { name: 'Permission Catalog', type: 'Page', tab: 'permissions' },
+    { name: 'Send Notification', type: 'Page', tab: 'broadcast' },
     ...(QUEUE_BOARD_ROLES.includes(user.role)
       ? [{ name: 'Queue Dashboard', type: 'Page', tab: 'queues' }]
       : []),

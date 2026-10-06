@@ -13,6 +13,10 @@ export interface NotificationJobData {
   name?: string;
   link?: string;
   pushSubscription?: string;
+  /** Owner of the subscription — lets the worker prune stale endpoints. */
+  pushUserId?: string;
+  /** Endpoint of the subscription, for stale pruning on 404/410. */
+  pushEndpoint?: string;
 }
 
 export interface TaskAssignmentEmailJobData {
@@ -68,6 +72,11 @@ export function getPushQueue(): Queue | null {
   return pushQueue;
 }
 
+/** True when a Redis connection is available for background notification jobs. */
+export function isQueueAvailable(): boolean {
+  return getRedisConnection() !== null;
+}
+
 export async function addInAppJob(data: NotificationJobData): Promise<void> {
   const queue = getInAppQueue();
   if (!queue) return;
@@ -91,7 +100,15 @@ export async function addEmailJob(data: EmailJobPayload): Promise<void> {
 
 export async function addPushJob(data: NotificationJobData): Promise<void> {
   const queue = getPushQueue();
-  if (!queue) return;
+  if (!queue) {
+    // Loud failure: web push requires Redis (BullMQ). Without it the job is
+    // dropped, so surface it instead of silently swallowing the notification.
+    logger.warn(
+      { notificationId: data.notificationId, recipientId: data.recipientId },
+      'Web push NOT delivered: Redis is not configured (set REDIS_URL to enable push)',
+    );
+    return;
+  }
   try {
     await queue.add('push', data, { removeOnComplete: 100, removeOnFail: 50 });
   } catch (err) {

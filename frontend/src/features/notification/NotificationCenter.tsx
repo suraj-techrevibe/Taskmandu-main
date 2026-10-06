@@ -55,7 +55,7 @@ export default function NotificationCenter({
   };
 
   return (
-    <div className="bg-white border border-gray-150 rounded-2xl shadow-lg p-4 w-80 space-y-4 max-h-[450px] overflow-y-auto animate-fadeIn absolute right-0 mt-2 z-50">
+    <div className="bg-white border border-slate-200 rounded-2xl shadow-lg p-4 w-80 space-y-4 max-h-[450px] overflow-y-auto animate-fadeIn absolute right-0 mt-2 z-50">
       <div className="flex items-center justify-between border-b border-gray-100 pb-2.5">
         <div className="flex items-center gap-1.5">
           <Bell className="w-4 h-4 text-indigo-600" />
