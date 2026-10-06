@@ -50,16 +50,45 @@ export async function createNotification(input: {
 }
 
 export interface NotificationPreferences {
-  channels: { inApp: boolean; email: boolean; push: boolean };
+  channels: { inApp: boolean; email: boolean };
   types: Record<string, boolean>;
   soundEnabled: boolean;
-  pushAvailable?: boolean;
 }
 
 export async function getNotificationPreferences(): Promise<NotificationPreferences> {
   return apiGet<NotificationPreferences>('/notification-preferences');
 }
 
-export async function updateNotificationPreferences(data: Partial<NotificationPreferences>): Promise<NotificationPreferences> {
+export interface NotificationPreferencesUpdate {
+  channels?: Partial<{ inApp: boolean; email: boolean }>;
+  types?: Record<string, boolean>;
+  soundEnabled?: boolean;
+}
+
+export async function updateNotificationPreferences(
+  data: NotificationPreferencesUpdate,
+): Promise<NotificationPreferences> {
   return apiPatch<NotificationPreferences>('/notification-preferences', data);
+}
+
+export interface BroadcastInput {
+  title: string;
+  message: string;
+  type: SystemNotification['type'];
+  audience: 'all' | 'selected';
+  userIds?: string[];
+  channels: { inApp?: boolean; email?: boolean };
+  link?: string | null;
+}
+
+export interface BroadcastResult {
+  recipients: number;
+  delivered: number;
+  skipped: number;
+  channels: { inApp: boolean; email: boolean };
+}
+
+/** Admin action (requires the `notifications:manage` permission). */
+export async function sendBroadcast(input: BroadcastInput): Promise<BroadcastResult> {
+  return apiPost<BroadcastResult>('/notifications/broadcast', input);
 }

@@ -1,7 +1,7 @@
 import { Worker } from 'bullmq';
 import { QUEUE_NAMES } from '../config/queue-names';
 import { createWorker } from './queue-manager';
-import { processInAppJob, processEmailJob, processPushJob } from './notification-dispatch.service';
+import { processInAppJob, processEmailJob } from './notification-dispatch.service';
 import logger from '../config/logger';
 
 let workers: Worker[] = [];
@@ -15,11 +15,7 @@ export function createNotificationWorkers(): void {
     await processEmailJob(job.data);
   });
 
-  const pushWorker = createWorker(QUEUE_NAMES.PUSH, async (job) => {
-    await processPushJob(job.data);
-  });
-
-  workers = [inAppWorker, emailWorker, pushWorker].filter(Boolean) as Worker[];
+  workers = [inAppWorker, emailWorker].filter(Boolean) as Worker[];
 
   if (workers.length > 0) {
     logger.info(`Notification workers started (${workers.length} queues)`);

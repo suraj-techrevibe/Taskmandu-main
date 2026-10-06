@@ -18,5 +18,11 @@ router.patch('/:id/read', validate(notificationValidation.markReadSchema), notif
 router.delete('/:id', validate(notificationValidation.deleteNotificationSchema), notificationController.deleteNotification);
 
 router.post('/', requirePermission('notifications:manage'), validate(notificationValidation.createNotificationSchema), notificationController.createNotification);
+router.post(
+  '/broadcast',
+  requirePermission('notifications:manage'),
+  validate(notificationValidation.broadcastNotificationSchema),
+  notificationController.sendBroadcast,
+);
 
 export default router;

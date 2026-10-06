@@ -2,13 +2,12 @@ import { Notification, type SystemNotification } from '../features/notification/
 import { NotificationPreference } from '../features/notification/notification-preference.model';
 import { User } from '../features/auth/auth.model';
 import type { Lean } from '../types/lean';
-import { addInAppJob, addEmailJob, addPushJob, type NotificationJobData, type EmailJobPayload } from './queue-manager';
+import { addInAppJob, addEmailJob, type NotificationJobData, type EmailJobPayload } from './queue-manager';
 import {
   sendNotificationEmail,
   sendTaskAssignmentEmail,
   sendProjectMemberEmail,
 } from './email.service';
-import { sendPushNotification } from './push.service';
 import { broadcastNotification } from './realtime';
 import logger from '../config/logger';
 
@@ -19,12 +18,16 @@ export interface DispatchNotificationOptions {
   recipientId?: string | null;
   link?: string | null;
   sendEmail?: boolean;
-  sendPush?: boolean;
+  /**
+   * Admin-level channel selection for broadcasts. When provided, a channel is
+   * only used if both this flag and the recipient's own preference allow it.
+   */
+  channels?: { inApp?: boolean; email?: boolean };
   emailData?: Record<string, unknown>;
 }
 
 type PreferenceDoc = {
-  channels?: { inApp?: boolean; email?: boolean; push?: boolean } | null;
+  channels?: { inApp?: boolean; email?: boolean } | null;
   types?: {
     attendance?: boolean;
     shift?: boolean;
@@ -91,10 +94,14 @@ export async function dispatchNotification(
     });
 
     const doc = notification.toObject();
-    const channels = prefs?.channels ?? { inApp: true, email: true, push: false };
-    const inAppEnabled = channels.inApp !== false;
-    const emailEnabled = channels.email !== false && options.sendEmail !== false;
-    const pushEnabled = Boolean(channels.push) && options.sendPush === true;
+    const userChannels = prefs?.channels ?? null;
+    const requested = options.channels ?? null;
+
+    const inAppEnabled = (userChannels?.inApp ?? true) && requested?.inApp !== false;
+    const emailEnabled =
+      (userChannels?.email ?? true) &&
+      options.sendEmail !== false &&
+      requested?.email !== false;
 
     const jobData: NotificationJobData = {
       notificationId: doc._id.toString(),
@@ -129,13 +136,6 @@ export async function dispatchNotification(
           { notificationId: jobData.notificationId, recipientId },
           'Skipping notification email: no recipient email resolved',
         );
-      }
-    }
-
-    if (pushEnabled) {
-      const subscription = options.emailData?.pushSubscription as string | undefined;
-      if (subscription) {
-        await addPushJob({ ...jobData, pushSubscription: subscription });
       }
     }
 
@@ -186,18 +186,5 @@ export async function processEmailJob(data: EmailJobPayload): Promise<void> {
     });
   } catch (err) {
     logger.error({ err }, 'Failed to process email job');
-  }
-}
-
-export async function processPushJob(data: NotificationJobData): Promise<void> {
-  if (!data.pushSubscription) return;
-  try {
-    await sendPushNotification({
-      subscription: JSON.parse(data.pushSubscription),
-      title: data.title,
-      body: data.message,
-    });
-  } catch (err) {
-    logger.error({ err, notificationId: data.notificationId }, 'Failed to send push notification');
   }
 }

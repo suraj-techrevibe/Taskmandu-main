@@ -101,3 +101,24 @@ export async function getUsersByRoles(roles: string[]): Promise<ResolvedRecipien
     return [];
   }
 }
+
+/**
+ * Every active (non-deleted) user — used as the audience for a broadcast.
+ */
+export async function getAllActiveUsers(): Promise<ResolvedRecipient[]> {
+  try {
+    const users = await User.find({
+      isActive: { $ne: false },
+      isDeleted: { $ne: true },
+    })
+      .select('_id email name')
+      .lean();
+
+    return users
+      .map(normalizeUser)
+      .filter((r): r is ResolvedRecipient => r !== null);
+  } catch (err) {
+    logger.warn({ err }, 'Failed to resolve all active users');
+    return [];
+  }
+}

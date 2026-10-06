@@ -22,12 +22,7 @@ const envSchema = z.object({
   SMTP_FROM: z.string().optional().default('Taskmandu <no-reply@taskmandu.com>'),
   ATTENDANCE_ALLOWED_IPS: z.string().optional().default(''),
   REDIS_URL: z.string().optional().default(''),
-  VAPID_PUBLIC_KEY: z.string().optional().default(''),
-  VAPID_PRIVATE_KEY: z.string().optional().default(''),
-  VAPID_EMAIL: z.string().optional().default(''),
   QUEUE_BOARD_ENABLED: z.string().optional().default('true'),
-  QUEUE_BOARD_USER: z.string().optional().default(''),
-  QUEUE_BOARD_PASS: z.string().optional().default(''),
   MCP_CONFIRMATION_SECRET: z.string().min(32).default('change-this-mcp-confirmation-secret-before-production-1234'),
 });
 

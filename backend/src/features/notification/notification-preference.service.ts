@@ -9,9 +9,15 @@ export async function getPreferences(userId: string): Promise<Lean<NPref>> {
   return created.toObject();
 }
 
+export interface PreferencesUpdate {
+  channels?: { inApp?: boolean; email?: boolean };
+  types?: Partial<Record<'attendance' | 'shift' | 'task' | 'hr' | 'leave', boolean>>;
+  soundEnabled?: boolean;
+}
+
 export async function updatePreferences(
   userId: string,
-  data: Partial<Pick<NPref, 'channels' | 'types' | 'soundEnabled'>>,
+  data: PreferencesUpdate,
 ): Promise<Lean<NPref>> {
   // Dot-notation $set so partial channel/type payloads merge instead of
   // replacing the whole nested object.

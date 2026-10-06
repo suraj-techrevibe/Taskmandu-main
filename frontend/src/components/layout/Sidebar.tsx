@@ -14,6 +14,7 @@ import {
   KeyRound,
   Layers,
   LogOut,
+  Megaphone,
   MessageSquare,
   Search,
   Shield,
@@ -22,6 +23,7 @@ import {
   UserCog,
   UserRound,
   Users,
+  Workflow,
 } from 'lucide-react';
 
 interface SidebarProps {
@@ -43,9 +45,11 @@ interface SearchItem {
   tab: string;
 }
 
+const QUEUE_BOARD_ROLES = ['Super Admin'];
+
 const NAV_GROUPS: {
   section: string;
-  items: { id: string; label: string; icon: React.ReactNode; permissions: string[] }[];
+  items: { id: string; label: string; icon: React.ReactNode; permissions: string[]; roles?: string[] }[];
 }[] = [
     {
       section: 'Main Menu',
@@ -76,6 +80,8 @@ const NAV_GROUPS: {
         { id: 'roles', label: 'Roles & Permissions', icon: <ShieldCheck className="w-4 h-4" />, permissions: ['roles:view'] },
         { id: 'permissions', label: 'Permission Catalog', icon: <Shield className="w-4 h-4" />, permissions: ['roles:view'] },
         { id: 'mcp', label: 'MCP Integrations', icon: <KeyRound className="w-4 h-4" />, permissions: ['mcp:manage'] },
+        { id: 'broadcast', label: 'Send Notification', icon: <Megaphone className="w-4 h-4" />, permissions: ['notifications:manage'] },
+        { id: 'queues', label: 'Queue Dashboard', icon: <Workflow className="w-4 h-4" />, permissions: [], roles: QUEUE_BOARD_ROLES },
       ],
     },
   ];
@@ -171,6 +177,10 @@ export default function Sidebar({
     { name: 'Roles & Permissions', type: 'Page', tab: 'roles' },
     { name: 'Permission Catalog', type: 'Page', tab: 'permissions' },
     { name: 'MCP Integrations', type: 'Page', tab: 'mcp' },
+    { name: 'Send Notification', type: 'Page', tab: 'broadcast' },
+    ...(QUEUE_BOARD_ROLES.includes(user.role)
+      ? [{ name: 'Queue Dashboard', type: 'Page', tab: 'queues' }]
+      : []),
     ...employees.map((e) => ({
       name: `${e.firstName} ${e.lastName} (${e.designation})`,
       type: 'Employee',
@@ -334,7 +344,11 @@ export default function Sidebar({
                 </p>
               )}
               {group.items
-                .filter((tab) => tab.permissions.length === 0 || tab.permissions.some((p) => permissions.includes(p)))
+                .filter(
+                  (tab) =>
+                    (!tab.roles || tab.roles.includes(user.role)) &&
+                    (tab.permissions.length === 0 || tab.permissions.some((p) => permissions.includes(p))),
+                )
                 .map((tab) => {
                   const isActive = activeTab === tab.id;
                   return (

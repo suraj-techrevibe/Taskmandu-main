@@ -62,3 +62,13 @@ export const clearAll = catchAsync(async (req: Request, res: Response) => {
   broadcastNotificationCleared(req.user!.id);
   res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Notifications cleared', result));
 });
+
+// ---------- Admin broadcast ----------
+
+export const sendBroadcast = catchAsync(async (req: Request, res: Response) => {
+  const body = req.body as notificationService.BroadcastInput;
+  const result = await notificationService.broadcast(body);
+  res
+    .status(StatusCodes.CREATED)
+    .json(new ApiResponse(StatusCodes.CREATED, 'Notification dispatched', result));
+});

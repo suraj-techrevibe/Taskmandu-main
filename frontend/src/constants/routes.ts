@@ -23,6 +23,7 @@ export const APP_ROUTES: AppRouteInfo[] = [
   { id: 'roles', path: '/roles', label: 'Roles & Permissions', permissions: ['roles:view'] },
   { id: 'permissions', path: '/permissions', label: 'Permission Catalog', permissions: ['roles:view'] },
   { id: 'mcp', path: '/mcp', label: 'MCP Integrations', permissions: ['mcp:manage'] },
+  { id: 'broadcast', path: '/notifications/send', label: 'Send Notification', permissions: ['notifications:manage'] },
 ];
 
 export const routeByTab: Record<string, AppRouteInfo> = Object.fromEntries(
