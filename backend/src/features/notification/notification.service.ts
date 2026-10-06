@@ -138,7 +138,7 @@ export interface BroadcastInput {
   type: string;
   audience: 'all' | 'selected';
   userIds?: string[];
-  channels?: { inApp?: boolean; email?: boolean; push?: boolean };
+  channels?: { inApp?: boolean; email?: boolean };
   link?: string | null;
 }
 
@@ -146,13 +146,13 @@ export interface BroadcastResult {
   recipients: number;
   delivered: number;
   skipped: number;
-  channels: { inApp: boolean; email: boolean; push: boolean };
+  channels: { inApp: boolean; email: boolean };
 }
 
 /**
  * Fan a notification out to an audience (everyone, or a selected set of users).
- * In-app is the base channel; push is on by default and email is opt-in. Each
- * recipient's own preferences and live push subscriptions still gate delivery.
+ * In-app is the base channel and email is opt-in. Each recipient's own
+ * preferences still gate delivery.
  */
 export async function broadcast(input: BroadcastInput): Promise<BroadcastResult> {
   const recipients =
@@ -163,7 +163,6 @@ export async function broadcast(input: BroadcastInput): Promise<BroadcastResult>
   const channels = {
     inApp: input.channels?.inApp !== false,
     email: input.channels?.email === true,
-    push: input.channels?.push !== false,
   };
 
   let delivered = 0;

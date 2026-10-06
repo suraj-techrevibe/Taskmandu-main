@@ -17,7 +17,6 @@ export const broadcastSchema = z
     link: z.string().trim().max(1000, 'Max 1000 characters'),
     audience: z.enum(['all', 'selected']),
     userIds: z.array(z.string()).max(500, 'Too many recipients selected'),
-    push: z.boolean(),
     email: z.boolean(),
   })
   .superRefine((values, ctx) => {

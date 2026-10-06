@@ -12,11 +12,6 @@ export interface NotificationJobData {
   email?: string;
   name?: string;
   link?: string;
-  pushSubscription?: string;
-  /** Owner of the subscription — lets the worker prune stale endpoints. */
-  pushUserId?: string;
-  /** Endpoint of the subscription, for stale pruning on 404/410. */
-  pushEndpoint?: string;
 }
 
 export interface TaskAssignmentEmailJobData {
@@ -42,7 +37,6 @@ export type EmailJobPayload = NotificationJobData | TaskAssignmentEmailJobData |
 
 let inAppQueue: Queue | null = null;
 let emailQueue: Queue | null = null;
-let pushQueue: Queue | null = null;
 let warnedMissingRedis = false;
 
 function getQueue(name: string): Queue | null {
@@ -67,16 +61,6 @@ export function getEmailQueue(): Queue | null {
   return emailQueue;
 }
 
-export function getPushQueue(): Queue | null {
-  if (!pushQueue) pushQueue = getQueue(QUEUE_NAMES.PUSH);
-  return pushQueue;
-}
-
-/** True when a Redis connection is available for background notification jobs. */
-export function isQueueAvailable(): boolean {
-  return getRedisConnection() !== null;
-}
-
 export async function addInAppJob(data: NotificationJobData): Promise<void> {
   const queue = getInAppQueue();
   if (!queue) return;
@@ -95,24 +79,6 @@ export async function addEmailJob(data: EmailJobPayload): Promise<void> {
     await queue.add(name, data, { removeOnComplete: 100, removeOnFail: 50 });
   } catch (err) {
     logger.error({ err }, 'Failed to add email notification job');
-  }
-}
-
-export async function addPushJob(data: NotificationJobData): Promise<void> {
-  const queue = getPushQueue();
-  if (!queue) {
-    // Loud failure: web push requires Redis (BullMQ). Without it the job is
-    // dropped, so surface it instead of silently swallowing the notification.
-    logger.warn(
-      { notificationId: data.notificationId, recipientId: data.recipientId },
-      'Web push NOT delivered: Redis is not configured (set REDIS_URL to enable push)',
-    );
-    return;
-  }
-  try {
-    await queue.add('push', data, { removeOnComplete: 100, removeOnFail: 50 });
-  } catch (err) {
-    logger.error({ err }, 'Failed to add push notification job');
   }
 }
 
@@ -141,11 +107,10 @@ export function createWorker(
 }
 
 export async function closeQueues(): Promise<void> {
-  const queues = [inAppQueue, emailQueue, pushQueue];
+  const queues = [inAppQueue, emailQueue];
   for (const q of queues) {
     if (q) await q.close();
   }
   inAppQueue = null;
   emailQueue = null;
-  pushQueue = null;
 }

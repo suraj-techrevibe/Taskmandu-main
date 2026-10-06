@@ -9,7 +9,6 @@ const commonHeadersSchema = z.object({
 const channelSchema = z.object({
   inApp: z.boolean().optional(),
   email: z.boolean().optional(),
-  push: z.boolean().optional(),
 });
 
 const typeSchema = Object.fromEntries(

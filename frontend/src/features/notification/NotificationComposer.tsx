@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { BellRing, Check, Loader2, Mail, Send, Smartphone } from 'lucide-react';
+import { BellRing, Check, Loader2, Mail, Send } from 'lucide-react';
 import { listUsers } from '../../services/access';
-import { getPushStats, sendBroadcast, type PushStats } from '../../services/notification';
+import { sendBroadcast } from '../../services/notification';
 import { toast } from '../../services/toast';
 import type { ManagedUser } from '../../types';
 import RecipientPicker from './RecipientPicker';
@@ -34,13 +34,11 @@ const DEFAULT_VALUES: BroadcastFormValues = {
   link: '',
   audience: 'all',
   userIds: [],
-  push: true,
   email: false,
 };
 
 export default function NotificationComposer() {
   const [users, setUsers] = useState<ManagedUser[]>([]);
-  const [stats, setStats] = useState<PushStats | null>(null);
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [lastResult, setLastResult] = useState<string | null>(null);
@@ -65,13 +63,9 @@ export default function NotificationComposer() {
     let cancelled = false;
     void (async () => {
       try {
-        const [userList, pushStats] = await Promise.all([
-          listUsers(),
-          getPushStats().catch(() => null),
-        ]);
+        const userList = await listUsers();
         if (cancelled) return;
         setUsers(userList);
-        setStats(pushStats);
       } catch {
         // Global error toast handles messaging
       } finally {
@@ -89,15 +83,10 @@ export default function NotificationComposer() {
   const type = watch('type');
   const audience = watch('audience');
   const userIds = watch('userIds');
-  const push = watch('push');
   const email = watch('email');
 
   const recipientCount = audience === 'all' ? users.length : userIds.length;
-  const channelList = [
-    'In-app',
-    ...(push ? ['Push'] : []),
-    ...(email ? ['Email'] : []),
-  ].join(' · ');
+  const channelList = ['In-app', ...(email ? ['Email'] : [])].join(' · ');
 
   const handleSend = async (values: BroadcastFormValues) => {
     if (sending) return;
@@ -110,7 +99,7 @@ export default function NotificationComposer() {
         type: values.type,
         audience: values.audience,
         userIds: values.audience === 'selected' ? values.userIds : undefined,
-        channels: { inApp: true, push: values.push, email: values.email },
+        channels: { inApp: true, email: values.email },
         link: values.link || null,
       });
 
@@ -121,9 +110,6 @@ export default function NotificationComposer() {
       toast.success('Notification dispatched');
       reset(DEFAULT_VALUES);
       setUserQuery('');
-
-      const refreshed = await getPushStats().catch(() => null);
-      if (refreshed) setStats(refreshed);
     } catch {
       // Global error toast handles messaging
     } finally {
@@ -156,14 +142,8 @@ export default function NotificationComposer() {
         <div className="space-y-1">
           <h2 className="text-xl font-bold tracking-tight text-slate-900">Send Notification</h2>
           <p className="max-w-2xl text-sm text-slate-500">
-            Compose an in-app announcement and deliver it by web push, optionally with email.
+            Compose an in-app announcement and optionally send it by email.
           </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge variant="success">
-            <span className="tabular-nums">Push reachable: {stats?.subscribers ?? 0}</span>
-          </Badge>
-          {stats && !stats.enabled && <Badge variant="warning">Push not configured</Badge>}
         </div>
       </div>
 
@@ -276,7 +256,7 @@ export default function NotificationComposer() {
             <CardHeader>
               <CardTitle>Channels</CardTitle>
               <CardDescription>
-                Every broadcast is saved in-app. Add push and email delivery as needed.
+                Every broadcast is saved in-app. Add email delivery as needed.
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -290,33 +270,6 @@ export default function NotificationComposer() {
                     </p>
                   </div>
                   <Switch checked disabled aria-label="In-app notifications are always on" />
-                </div>
-
-                <div className="flex items-center gap-4 py-4">
-                  <Smartphone className="h-5 w-5 shrink-0 text-amber-600" />
-                  <div className="flex-1 space-y-1">
-                    <Label htmlFor="broadcast-push" className="cursor-pointer">
-                      Web push
-                    </Label>
-                    <p className="text-sm text-slate-500">
-                      Reach subscribed browsers, even when the workspace is closed.
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Badge variant="success">{stats?.subscribers ?? 0} subscribed</Badge>
-                    <Controller
-                      control={control}
-                      name="push"
-                      render={({ field }) => (
-                        <Switch
-                          id="broadcast-push"
-                          checked={field.value}
-                          onCheckedChange={field.onChange}
-                          onBlur={field.onBlur}
-                        />
-                      )}
-                    />
-                  </div>
                 </div>
 
                 <div className="flex items-center gap-4 py-4">
@@ -478,12 +431,6 @@ export default function NotificationComposer() {
                   <dd className="text-right font-medium text-slate-900">{channelList}</dd>
                 </div>
               </dl>
-
-              {!stats?.enabled && (
-                <p className="text-xs text-amber-700">
-                  Push looks unconfigured on the server. In-app and email delivery still work.
-                </p>
-              )}
 
               <Button type="submit" disabled={sending || !isValid} className="w-full">
                 {sending ? (

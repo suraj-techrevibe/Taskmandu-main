@@ -10,7 +10,7 @@ export async function getPreferences(userId: string): Promise<Lean<NPref>> {
 }
 
 export interface PreferencesUpdate {
-  channels?: { inApp?: boolean; email?: boolean; push?: boolean };
+  channels?: { inApp?: boolean; email?: boolean };
   types?: Partial<Record<'attendance' | 'shift' | 'task' | 'hr' | 'leave', boolean>>;
   soundEnabled?: boolean;
 }

@@ -74,52 +74,11 @@ export const clearAllSchema = {
   headers: commonHeadersSchema,
 };
 
-// ---------- Web push subscriptions ----------
-
-const pushSubscriptionBodySchema = z.object({
-  endpoint: z.string().trim().min(1, 'Endpoint is required').max(2000),
-  keys: z.object({
-    p256dh: z.string().trim().min(1, 'p256dh key is required').max(500),
-    auth: z.string().trim().min(1, 'auth key is required').max(500),
-  }),
-});
-
-export const getPushPublicKeySchema = {
-  body: z.object({}),
-  query: z.object({}),
-  params: z.object({}),
-  headers: commonHeadersSchema,
-};
-
-export const subscribePushSchema = {
-  body: pushSubscriptionBodySchema,
-  query: z.object({}),
-  params: z.object({}),
-  headers: commonHeadersSchema,
-};
-
-export const unsubscribePushSchema = {
-  body: z.object({}),
-  query: z.object({
-    endpoint: z.string().trim().min(1, 'Endpoint is required').max(2000),
-  }),
-  params: z.object({}),
-  headers: commonHeadersSchema,
-};
-
-export const getPushStatsSchema = {
-  body: z.object({}),
-  query: z.object({}),
-  params: z.object({}),
-  headers: commonHeadersSchema,
-};
-
 // ---------- Admin broadcast ----------
 
 const broadcastChannelsSchema = z.object({
   inApp: z.boolean().optional(),
   email: z.boolean().optional(),
-  push: z.boolean().optional(),
 });
 
 export const broadcastNotificationSchema = {

@@ -6,7 +6,7 @@ import { ExpressAdapter } from '@bull-board/express';
 import type { SignOptions } from 'jsonwebtoken';
 import { env } from '../config/env';
 import logger from '../config/logger';
-import { getEmailQueue, getInAppQueue, getPushQueue } from './queue-manager';
+import { getEmailQueue, getInAppQueue } from './queue-manager';
 
 const BOARD_BASE_PATH = '/admin/queues';
 const BOARD_COOKIE_NAME = 'qb_ticket';
@@ -95,7 +95,7 @@ export function mountQueueBoard(app: Express): void {
     return;
   }
 
-  const queues = [getInAppQueue(), getEmailQueue(), getPushQueue()].filter(
+  const queues = [getInAppQueue(), getEmailQueue()].filter(
     (q): q is NonNullable<typeof q> => q !== null,
   );
   if (queues.length === 0) {
