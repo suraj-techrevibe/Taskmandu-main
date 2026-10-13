@@ -55,8 +55,8 @@ export default function Topbar({
         >
           <Menu className="w-5 h-5" />
         </button>
-        <span className="text-sm font-black text-slate-900 uppercase tracking-tight">{title}</span>
-        <span className="text-[9px] font-bold text-slate-400 px-2 py-0.5 bg-slate-100 rounded-md uppercase">
+        <span className={`font-black text-slate-900 tracking-tight ${title === 'Production' ? 'text-xl normal-case' : 'text-sm uppercase'}`}>{title}</span>
+        <span className={`px-2.5 py-0.5 text-[9px] font-bold uppercase ${title === 'Production' ? 'rounded-full bg-teal-50 text-teal-700' : 'rounded-md bg-slate-100 text-slate-400'}`}>
           Active
         </span>
       </div>

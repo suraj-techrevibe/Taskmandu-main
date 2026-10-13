@@ -46,6 +46,8 @@ export const PERMISSION_CATALOG: Permission[] = [
   { id: 'projects:update', label: 'Update Projects', module: 'Projects' },
   { id: 'projects:delete', label: 'Delete Projects', module: 'Projects' },
   { id: 'projects:manage', label: 'Manage All Projects (bypass ownership)', module: 'Projects' },
+  { id: 'production:view', label: 'View Production', module: 'Production' },
+  { id: 'production:manage', label: 'Manage Production designs', module: 'Production' },
   { id: 'tasks:manage', label: 'Manage All Tasks (bypass ownership)', module: 'Tasks' },
   { id: 'mcp:manage', label: 'Manage MCP access keys', module: 'MCP Integrations' },
 ];

@@ -16,6 +16,7 @@ import notificationPreferenceRoutes from '../features/notification/notification-
 import noteRoutes from '../features/note/note.route';
 import chatRoutes from '../features/chat/chat.route';
 import projectRoutes from '../features/project/project.route';
+import productionRoutes from '../features/production/production.route';
 import dashboardRoutes from '../features/dashboard/dashboard.route';
 import reportRoutes from '../features/report/report.route';
 import roleRoutes from '../features/role/role.route';
@@ -52,6 +53,7 @@ router.use('/notification-preferences', notificationPreferenceRoutes);
 router.use('/notes', noteRoutes);
 router.use('/chat', chatRoutes);
 router.use('/projects', projectRoutes);
+router.use('/production', productionRoutes);
 router.use('/dashboard', dashboardRoutes);
 router.use('/reports', reportRoutes);
 router.use('/roles', roleRoutes);

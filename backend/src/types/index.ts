@@ -104,3 +104,19 @@ export type ProjectStatus = (typeof PROJECT_STATUSES)[number];
 
 export const VARIABLE_TYPES = ['Environment', 'Server Creds', 'Database', 'Other'] as const;
 export type VariableType = (typeof VARIABLE_TYPES)[number];
+
+export const PRODUCTION_STATUSES = [
+  'Idea',
+  'Content ready',
+  'Designing',
+  'In review',
+  'Changes requested',
+  'Approved',
+  'Final uploaded',
+] as const;
+export type ProductionStatus = (typeof PRODUCTION_STATUSES)[number];
+
+export type ProductionDesigner = string;
+
+export const PRODUCTION_LENSES = ['Boss', 'Writer', 'Designer'] as const;
+export type ProductionLens = (typeof PRODUCTION_LENSES)[number];

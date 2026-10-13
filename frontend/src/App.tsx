@@ -20,6 +20,8 @@ import OnboardingModule from './features/onboarding/OnboardingModule';
 import OnboardingDecisionModule from './features/onboarding/OnboardingDecisionModule';
 import OffboardingModule from './features/offboarding/OffboardingModule';
 import ProjectListPage from './features/project/ProjectListPage';
+import ProductionModule from './features/production/ProductionModule';
+import { ProductionProvider } from './features/production/ProductionContext';
 import ProjectBoardPage from './features/project/ProjectBoardPage';
 import ProjectsModule from './features/project/ProjectsModule';
 import TaskDetailPage from './features/project/TaskDetailPage';
@@ -275,6 +277,7 @@ export default function App() {
   const activeTabLabel = routeByTab[activeTab]?.label ?? 'Dashboard';
 
   return (
+    <ProductionProvider user={currentUserNonNull} canManage={effectivePermissions.includes('production:manage')} enabled={effectivePermissions.includes('production:view')} active={activeTab === 'production'}>
     <div className="min-h-screen bg-[#FDFDFD] flex flex-col font-sans">
       {/* Primary Navigation Shell */}
       <div className="flex-1 flex flex-col lg:flex-row lg:items-stretch">
@@ -462,6 +465,17 @@ export default function App() {
                       currentUserId={currentUserNonNull.id}
                       currentUserName={currentUserNonNull.name}
                       onAddNotification={workspace.addNotification}
+                    />
+                  </PermissionGate>
+                }
+              />
+
+              <Route
+                path="/production"
+                element={
+                  <PermissionGate permissions={['production:view']} effectivePermissions={effectivePermissions}>
+                    <ProductionModule
+                      canManage={effectivePermissions.includes('production:manage')}
                     />
                   </PermissionGate>
                 }
@@ -659,5 +673,6 @@ export default function App() {
       {/* Change Password Modal */}
       {showChangePassword && <ChangePasswordModal onClose={() => setShowChangePassword(false)} />}
     </div>
+    </ProductionProvider>
   );
 }

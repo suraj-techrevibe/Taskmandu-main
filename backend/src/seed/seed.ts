@@ -17,6 +17,8 @@ import { Notification } from '../features/notification/notification.model';
 import { Note } from '../features/note/note.model';
 import { ChatGroup, ChatMessage } from '../features/chat/chat.model';
 import { Project } from '../features/project/project.model';
+import { ProductionBusiness } from '../features/production/production-business.model';
+import { ProductionDesign } from '../features/production/production.model';
 import { Department } from '../features/department/department.model';
 
 const DEMO_PASSWORD = 'Techmandu@123';
@@ -52,6 +54,8 @@ async function seed() {
     ChatGroup.deleteMany({}),
     ChatMessage.deleteMany({}),
     Project.deleteMany({}),
+    ProductionBusiness.deleteMany({}),
+    ProductionDesign.deleteMany({}),
     Department.deleteMany({}),
   ]);
   logger.info('Cleared existing collections');
@@ -95,6 +99,8 @@ async function seed() {
     'projects:update',
     'projects:delete',
     'projects:manage',
+    'production:view',
+    'production:manage',
     'departments:view',
     'departments:manage',
     'mcp:manage',
@@ -1111,6 +1117,36 @@ async function seed() {
     },
   ]);
   logger.info('✅ Seeded 3 projects');
+
+  const seededBusinesses = await ProductionBusiness.insertMany([
+    { name: 'Techmandu' },
+    { name: 'Remit' },
+    { name: 'Adxpress' },
+  ]);
+  const businessIdByName = new Map(seededBusinesses.map((b) => [b.name, b._id] as const));
+  const seededUsers = await User.find({ isDeleted: { $ne: true } }).select('_id').sort({ createdAt: 1 }).limit(2).lean();
+  const designerIdByLegacyName = new Map([
+    ['Designer 1', seededUsers[0]?._id],
+    ['Designer 2', seededUsers[1]?._id ?? seededUsers[0]?._id],
+  ]);
+
+  const seededDesigns = [
+    { businessId: businessIdByName.get('Techmandu'), campaign: 'Weekly posts', brief: 'Post 3 times: office day-in-life, tip, meme.', contentTitle: '', contentBody: '', designer: 'Designer 1', screenshotVersion: 0, status: 'Idea', statusNote: '', feedback: '', feedbackBy: '', feedbackCount: 0, finalPath: '', publishDate: '' },
+    { businessId: businessIdByName.get('Techmandu'), campaign: 'Weekly posts', brief: 'Write a 20-sec reel script.', contentTitle: 'Headline', contentBody: 'Write the caption here.', designer: 'Designer 1', screenshotVersion: 3, status: 'In review', statusNote: 'waiting since 9 Oct', feedback: 'Fix the headline font.', feedbackBy: 'Writer 1', feedbackCount: 3, finalPath: '', publishDate: '10 Oct' },
+    { businessId: businessIdByName.get('Techmandu'), campaign: 'Weekly posts', brief: 'Design the weekend offer poster.', contentTitle: 'Flat 20% off', contentBody: 'Use this week only.', designer: 'Designer 2', screenshotVersion: 1, status: 'Changes requested', statusNote: 'since 9 Oct', feedback: 'Swap the photo, keep the layout.', feedbackBy: 'Writer 1', feedbackCount: 1, finalPath: '', publishDate: '12 Oct' },
+    { businessId: businessIdByName.get('Techmandu'), campaign: 'Festival offer', brief: 'Diwali sale: creative + caption.', contentTitle: '', contentBody: '', designer: 'Designer 1', screenshotVersion: 0, status: 'Idea', statusNote: '', feedback: '', feedbackBy: '', feedbackCount: 0, finalPath: '', publishDate: '' },
+    { businessId: businessIdByName.get('Techmandu'), campaign: 'Festival offer', brief: 'Tease the offer a day early.', contentTitle: 'Tomorrow: big reveal', contentBody: 'Something exciting is dropping tomorrow.', designer: 'Designer 1', screenshotVersion: 0, status: 'Content ready', statusNote: '', feedback: '', feedbackBy: '', feedbackCount: 0, finalPath: '', publishDate: '' },
+    { businessId: businessIdByName.get('Techmandu'), campaign: 'Festival offer', brief: 'Final sale creative.', contentTitle: 'Diwali dhamaka is live', contentBody: 'Shop now, offer ends Sunday.', designer: 'Designer 1', screenshotVersion: 2, status: 'Approved', statusNote: 'by Boss · 9 Oct', feedback: 'Looks good — ship it.', feedbackBy: 'Boss', feedbackCount: 4, finalPath: '', publishDate: '20 Oct' },
+    { businessId: businessIdByName.get('Remit'), campaign: 'Launch push', brief: 'Launch announcement carousel.', contentTitle: '', contentBody: '', designer: 'Designer 1', screenshotVersion: 0, status: 'Idea', statusNote: '', feedback: '', feedbackBy: '', feedbackCount: 0, finalPath: '', publishDate: '' },
+    { businessId: businessIdByName.get('Remit'), campaign: 'Launch push', brief: 'How it works explainer.', contentTitle: 'Send money in 3 taps', contentBody: 'Fast, secure, low fees.', designer: 'Designer 2', screenshotVersion: 1, status: 'Designing', statusNote: '', feedback: '', feedbackBy: '', feedbackCount: 0, finalPath: '', publishDate: '15 Oct' },
+    { businessId: businessIdByName.get('Remit'), campaign: 'Launch push', brief: 'Founder quote card.', contentTitle: 'Built for senders', contentBody: 'Quote + photo layout.', designer: 'Designer 1', screenshotVersion: 1, status: 'Final uploaded', statusNote: 'since 9 Oct', feedback: 'Approved.', feedbackBy: 'Boss', feedbackCount: 2, finalPath: 'remit/launch-push/109', publishDate: '18 Oct' },
+    { businessId: businessIdByName.get('Adxpress'), campaign: 'Spring sale', brief: 'Sale hero banner.\nCreate a clean and modern hero banner for the spring sale campaign.', contentTitle: '', contentBody: '', designer: 'Designer 1', screenshotVersion: 0, status: 'Idea', statusNote: '', feedback: '', feedbackBy: '', feedbackCount: 0, finalPath: '', publishDate: '' },
+  ];
+  await ProductionDesign.insertMany(seededDesigns.map((design) => ({
+    ...design,
+    designer: designerIdByLegacyName.get(design.designer as string) ?? seededUsers[0]?._id,
+  })));
+  logger.info('✅ Seeded 10 production designs');
 
   logger.info('🎉 Seeding complete!');
 }

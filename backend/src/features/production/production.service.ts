@@ -1,0 +1,202 @@
+import { Types, type FilterQuery } from 'mongoose';
+import { ProductionDesign, type ProductionDesign as ProductionDesignDoc } from './production.model';
+import { ApiError } from '../../utils/ApiError';
+import { ProductionBusiness } from './production-business.model';
+import { User } from '../auth/auth.model';
+import { removeProductionFile } from './production-upload';
+import fs from 'fs';
+import path from 'path';
+import { UPLOAD_ROOT } from '../../middlewares/upload';
+import { parsePagination, type PaginatedResult } from '../../types/pagination';
+import type { Lean } from '../../types/lean';
+
+export interface ListProductionOptions {
+  page: number;
+  limit: number;
+  sortBy: string;
+  sortOrder: 1 | -1;
+  search?: string;
+  businessId?: string;
+  campaign?: string;
+  status?: string;
+  designer?: string;
+}
+
+function buildFilter(options: ListProductionOptions): FilterQuery<ProductionDesignDoc> {
+  const filter: FilterQuery<ProductionDesignDoc> = {};
+
+  if (options.search) {
+    filter.$text = { $search: options.search };
+  }
+  if (options.businessId) {
+    filter.businessId = new Types.ObjectId(options.businessId);
+  }
+  if (options.campaign) {
+    filter.campaign = options.campaign;
+  }
+  if (options.status) {
+    filter.status = options.status;
+  }
+  if (options.designer) {
+    filter.designer = options.designer;
+  }
+
+  return filter;
+}
+
+const ALLOWED_SORT_FIELDS = new Set(['createdAt', 'updatedAt', 'campaign', 'status', 'publishDate']);
+
+export async function listDesigners() {
+  const users = await User.find({ isActive: true, isDeleted: { $ne: true } }).select('name email').sort({ name: 1, _id: 1 }).lean();
+  return users.map((user) => ({ id: user._id.toString(), name: user.name, email: user.email }));
+}
+
+async function ensureActiveDesigner(designerId: unknown) {
+  if (typeof designerId !== 'string' || !Types.ObjectId.isValid(designerId)) throw ApiError.badRequest('Select a user from the designer list');
+  const exists = await User.exists({ _id: designerId, isActive: true, isDeleted: { $ne: true } });
+  if (!exists) throw ApiError.badRequest('Selected designer is no longer active');
+}
+
+export async function listDesigns(
+  options: ListProductionOptions,
+): Promise<PaginatedResult<Lean<ProductionDesign>>> {
+  const filter = buildFilter(options);
+  const sortField = ALLOWED_SORT_FIELDS.has(options.sortBy) ? options.sortBy : 'createdAt';
+  const sort: Record<string, 1 | -1> = { [sortField]: options.sortOrder, _id: 1 };
+
+  const [items, totalItems] = await Promise.all([
+    ProductionDesign.find(filter)
+      .sort(sort)
+      .skip((options.page - 1) * options.limit)
+      .limit(options.limit)
+      .lean(),
+    ProductionDesign.countDocuments(filter),
+  ]);
+
+  return {
+    items,
+    totalItems,
+    totalPages: Math.ceil(totalItems / options.limit),
+    currentPage: options.page,
+    limit: options.limit,
+  };
+}
+
+export async function getDesignById(id: string): Promise<Lean<ProductionDesign>> {
+  const design = await ProductionDesign.findById(id).lean();
+  if (!design) {
+    throw ApiError.notFound('Production design not found');
+  }
+  return design;
+}
+
+export async function createDesign(
+  data: Record<string, unknown>,
+  actor: { id: string },
+): Promise<Lean<ProductionDesign>> {
+  const business = await ProductionBusiness.exists({ _id: data.businessId, isActive: true });
+  if (!business) throw ApiError.notFound('Business not found');
+  await ensureActiveDesigner(data.designer);
+  const design = await ProductionDesign.create({
+    businessId: data.businessId,
+    campaign: data.campaign,
+    brief: data.brief ?? '',
+    contentTitle: data.contentTitle ?? '',
+    contentBody: data.contentBody ?? '',
+    designer: data.designer,
+    screenshotVersion: data.screenshotVersion ?? 0,
+    status: data.status ?? 'Idea',
+    statusNote: data.statusNote ?? '',
+    feedback: data.feedback ?? '',
+    feedbackBy: data.feedbackBy ?? '',
+    feedbackCount: data.feedbackCount ?? 0,
+    finalPath: data.finalPath ?? '',
+    publishDate: data.publishDate ?? '',
+    createdBy: actor.id,
+  });
+  return design.toObject();
+}
+
+export async function updateDesign(
+  id: string,
+  data: Record<string, unknown>,
+): Promise<Lean<ProductionDesign>> {
+  const existing = await ProductionDesign.findById(id).lean();
+  if (!existing) throw ApiError.notFound('Production design not found');
+  if (existing.status === 'Final uploaded' && Object.keys(data).some((key) => key !== 'publishDate')) {
+    throw ApiError.conflict('Finalized designs can only change their publish date');
+  }
+  if (data.designer !== undefined) await ensureActiveDesigner(data.designer);
+  const design = await ProductionDesign.findByIdAndUpdate(id, data, {
+    new: true,
+    runValidators: true,
+  }).lean();
+
+  if (!design) {
+    throw ApiError.notFound('Production design not found');
+  }
+  return design;
+}
+
+export async function deleteDesign(id: string): Promise<void> {
+  const result = await ProductionDesign.findByIdAndDelete(id);
+  if (!result) {
+    throw ApiError.notFound('Production design not found');
+  }
+  fs.rm(path.join(UPLOAD_ROOT, 'production', id), { recursive: true, force: true }, () => undefined);
+}
+
+export async function attachScreenshot(id: string, filePath: string): Promise<Lean<ProductionDesign>> {
+  const existing = await ProductionDesign.findById(id).lean();
+  if (!existing) throw ApiError.notFound('Production design not found');
+  if (!existing.contentTitle?.trim() && !existing.contentBody?.trim()) throw ApiError.conflict('Add content before uploading a screenshot');
+  if (existing.status === 'Final uploaded') throw ApiError.conflict('Finalized designs cannot receive new screenshots');
+  if (existing.screenshotVersion >= 99) throw ApiError.conflict('Screenshot version limit reached');
+  const updated = await ProductionDesign.findByIdAndUpdate(id, {
+    $set: { screenshotPath: filePath },
+    $inc: { screenshotVersion: 1 },
+  }, { new: true, runValidators: true }).lean();
+  if (!updated) throw ApiError.notFound('Production design not found');
+  removeProductionFile(existing.screenshotPath);
+  return updated;
+}
+
+export async function attachFinal(id: string, filePath: string, fileName: string): Promise<Lean<ProductionDesign>> {
+  const existing = await ProductionDesign.findById(id).lean();
+  if (!existing) throw ApiError.notFound('Production design not found');
+  if (existing.status !== 'Approved') throw ApiError.conflict('Approve the design before uploading final files');
+  const today = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  const updated = await ProductionDesign.findByIdAndUpdate(id, {
+    $set: { finalPath: filePath, finalName: fileName.slice(0, 200), status: 'Final uploaded', statusNote: `since ${today}` },
+  }, { new: true, runValidators: true }).lean();
+  if (!updated) throw ApiError.notFound('Production design not found');
+  removeProductionFile(existing.finalPath);
+  return updated;
+}
+
+export function buildStatusPatch(
+  status: string,
+  actorName: string,
+): Record<string, unknown> {
+  const today = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  const patch: Record<string, unknown> = { status };
+
+  if (status === 'Approved') patch.statusNote = `by ${actorName} · ${today}`;
+  else if (status === 'In review') patch.statusNote = `waiting since ${today}`;
+  else if (status === 'Changes requested' || status === 'Final uploaded') patch.statusNote = `since ${today}`;
+  else patch.statusNote = '';
+
+  return patch;
+}
+
+export function buildListOptions(query: Record<string, unknown>): ListProductionOptions {
+  const pagination = parsePagination(query as Record<string, string>);
+  return {
+    ...pagination,
+    search: query.search as string | undefined,
+    businessId: query.businessId as string | undefined,
+    campaign: query.campaign as string | undefined,
+    status: query.status as string | undefined,
+    designer: query.designer as string | undefined,
+  };
+}

@@ -1,0 +1,204 @@
+import { API_BASE_URL, apiGet, apiPost, apiPatch, apiDelete, apiList, unwrapItems } from './http';
+
+export type ProductionStatus =
+  | 'Idea'
+  | 'Content ready'
+  | 'Designing'
+  | 'In review'
+  | 'Changes requested'
+  | 'Approved'
+  | 'Final uploaded';
+
+export type ProductionDesigner = string;
+export type ProductionLens = 'Boss' | 'Writer' | 'Designer';
+
+export interface ProductionBusinessDoc {
+  id: string;
+  name: string;
+  designCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ProductionDesignerOption { id: string; name: string; email: string; }
+
+export async function listProductionDesigners(): Promise<ProductionDesignerOption[]> {
+  const data = await apiGet<ProductionDesignerOption[]>('/production/designers');
+  return data;
+}
+
+function mapBusiness(doc: Record<string, any>): ProductionBusinessDoc {
+  return {
+    id: doc._id ?? doc.id,
+    name: doc.name,
+    designCount: doc.designCount ?? 0,
+    createdAt: doc.createdAt,
+    updatedAt: doc.updatedAt,
+  };
+}
+
+export async function listProductionBusinesses(): Promise<ProductionBusinessDoc[]> {
+  const data = await apiGet<Record<string, any>[] | { items: Record<string, any>[] }>('/production/businesses');
+  return unwrapItems<Record<string, any>>(data).map(mapBusiness);
+}
+
+export async function createProductionBusiness(name: string): Promise<ProductionBusinessDoc> {
+  const data = await apiPost<Record<string, any>>('/production/businesses', { name });
+  return mapBusiness(data);
+}
+
+export async function renameProductionBusiness(id: string, name: string): Promise<ProductionBusinessDoc> {
+  const data = await apiPatch<Record<string, any>>(`/production/businesses/${id}`, { name });
+  return mapBusiness(data);
+}
+
+export async function deleteProductionBusiness(id: string): Promise<void> {
+  await apiDelete(`/production/businesses/${id}`);
+}
+
+export interface ProductionDesignDoc {
+  id: string;
+  businessId: string;
+  campaign: string;
+  brief: string;
+  contentTitle: string;
+  contentBody: string;
+  designer: ProductionDesigner;
+  screenshotVersion: number;
+  screenshotPath: string;
+  status: ProductionStatus;
+  statusNote: string;
+  feedback: string;
+  feedbackBy: string;
+  feedbackCount: number;
+  finalPath: string;
+  finalName: string;
+  publishDate: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateProductionDesignInput {
+  businessId: string;
+  campaign: string;
+  brief?: string;
+  contentTitle?: string;
+  contentBody?: string;
+  designer?: ProductionDesigner;
+  screenshotVersion?: number;
+  status?: ProductionStatus;
+  statusNote?: string;
+  feedback?: string;
+  feedbackBy?: string;
+  feedbackCount?: number;
+  finalPath?: string;
+  publishDate?: string;
+}
+
+function mapDesign(doc: Record<string, any>): ProductionDesignDoc {
+  return {
+    id: doc._id ?? doc.id,
+    businessId: doc.businessId,
+    campaign: doc.campaign,
+    brief: doc.brief ?? '',
+    contentTitle: doc.contentTitle ?? '',
+    contentBody: doc.contentBody ?? '',
+    designer: doc.designer ?? 'Designer 1',
+    screenshotVersion: doc.screenshotVersion ?? 0,
+    screenshotPath: doc.screenshotPath ?? '',
+    status: doc.status ?? 'Idea',
+    statusNote: doc.statusNote ?? '',
+    feedback: doc.feedback ?? '',
+    feedbackBy: doc.feedbackBy ?? '',
+    feedbackCount: doc.feedbackCount ?? 0,
+    finalPath: doc.finalPath ?? '',
+    finalName: doc.finalName ?? '',
+    publishDate: doc.publishDate ?? '',
+    createdAt: doc.createdAt,
+    updatedAt: doc.updatedAt,
+  };
+}
+
+export interface ListProductionParams {
+  businessId?: string;
+  campaign?: string;
+  status?: string;
+  designer?: string;
+  search?: string;
+  limit?: number;
+}
+
+export async function listProductionDesigns(params: ListProductionParams = {}): Promise<ProductionDesignDoc[]> {
+  const query = new URLSearchParams();
+  if (params.businessId) query.set('businessId', params.businessId);
+  if (params.campaign) query.set('campaign', params.campaign);
+  if (params.status) query.set('status', params.status);
+  if (params.designer) query.set('designer', params.designer);
+  if (params.search) query.set('search', params.search);
+  const limit = Math.min(Math.max(params.limit ?? 100, 1), 100);
+  query.set('limit', String(limit));
+  const suffix = query.toString() ? `?${query.toString()}` : '';
+  const first = await apiList<Record<string, any>>(`/production${suffix}`);
+  const all = [...first.items];
+  for (let page = 2; page <= first.pagination.totalPages; page += 1) {
+    const next = new URLSearchParams(query);
+    next.set('page', String(page));
+    const result = await apiList<Record<string, any>>(`/production?${next.toString()}`);
+    all.push(...result.items);
+  }
+  return all.map(mapDesign);
+}
+
+export function productionFileUrl(relativePath: string): string {
+  return new URL(`/uploads/${relativePath}`, new URL(API_BASE_URL, window.location.origin)).toString();
+}
+
+export async function uploadProductionScreenshot(id: string, file: File): Promise<ProductionDesignDoc> {
+  const form = new FormData();
+  form.append('file', file, file.name || 'screenshot');
+  const data = await apiPost<Record<string, any>>(`/production/${id}/screenshot`, form);
+  return mapDesign(data);
+}
+
+export async function createProductionDesign(input: CreateProductionDesignInput): Promise<ProductionDesignDoc> {
+  const data = await apiPost<Record<string, any>>('/production', input);
+  return mapDesign(data);
+}
+
+export async function updateProductionDesign(
+  id: string,
+  patch: Partial<CreateProductionDesignInput>,
+): Promise<ProductionDesignDoc> {
+  const data = await apiPatch<Record<string, any>>(`/production/${id}`, patch);
+  return mapDesign(data);
+}
+
+export async function deleteProductionDesign(id: string): Promise<void> {
+  await apiDelete(`/production/${id}`);
+}
+
+export async function transitionProductionDesign(
+  id: string,
+  status: ProductionStatus,
+  extra?: { contentTitle?: string; contentBody?: string },
+): Promise<ProductionDesignDoc> {
+  const data = await apiPost<Record<string, any>>(`/production/${id}/transition`, { status, ...extra });
+  return mapDesign(data);
+}
+
+export async function approveProductionDesign(id: string, feedback?: string): Promise<ProductionDesignDoc> {
+  const data = await apiPost<Record<string, any>>(`/production/${id}/approve`, { feedback: feedback ?? '' });
+  return mapDesign(data);
+}
+
+export async function requestProductionChanges(id: string, feedback: string): Promise<ProductionDesignDoc> {
+  const data = await apiPost<Record<string, any>>(`/production/${id}/request-changes`, { feedback });
+  return mapDesign(data);
+}
+
+export async function uploadProductionFinal(id: string, file: File): Promise<ProductionDesignDoc> {
+  const form = new FormData();
+  form.append('file', file, file.name || 'final-file');
+  const data = await apiPost<Record<string, any>>(`/production/${id}/upload-final`, form);
+  return mapDesign(data);
+}

@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { AuthUser, Employee } from '../../types';
-import { routeByTab } from '../../constants/routes';
 import {
   BarChart3,
   Bookmark,
@@ -8,11 +8,13 @@ import {
   Building2,
   Calendar,
   ChevronLeft,
+  ChevronDown,
   ChevronRight,
   Clock,
   Key,
   KeyRound,
   Layers,
+  Loader2,
   LogOut,
   Megaphone,
   MessageSquare,
@@ -25,6 +27,10 @@ import {
   Users,
   Workflow,
 } from 'lucide-react';
+import BusinessBar from '../../features/production/BusinessBar';
+import BusinessDialog from '../../features/production/BusinessDialog';
+import { confirmBusinessDialog } from '../../features/production/businessActions';
+import { useProductionContext } from '../../features/production/ProductionContext';
 
 interface SidebarProps {
   expanded: boolean;
@@ -57,6 +63,7 @@ const NAV_GROUPS: {
         { id: 'profile', label: 'My Profile', icon: <UserRound className="w-4 h-4" />, permissions: [] },
         { id: 'dashboard', label: 'Dashboard', icon: <BarChart3 className="w-4 h-4" />, permissions: ['dashboard:view'] },
         { id: 'projects', label: 'Projects', icon: <Layers className="w-4 h-4" />, permissions: ['projects:view'] },
+        { id: 'production', label: 'Production', icon: <Layers className="w-4 h-4" />, permissions: ['production:view'] },
         { id: 'notes', label: 'Notes', icon: <Bookmark className="w-4 h-4" />, permissions: ['notes:view'] },
         { id: 'chat', label: 'Group Chat', icon: <MessageSquare className="w-4 h-4" />, permissions: ['chat:manage'] },
       ],
@@ -101,6 +108,12 @@ export default function Sidebar({
   const [searchQuery, setSearchQuery] = useState('');
   const [showSearchDropdown, setShowSearchDropdown] = useState(false);
   const [highlightedIndex, setHighlightedIndex] = useState<number | null>(null);
+  const [productionOpen, setProductionOpen] = useState(activeTab === 'production');
+  const production = useProductionContext();
+
+  useEffect(() => {
+    if (activeTab === 'production') setProductionOpen(true);
+  }, [activeTab]);
 
   const searchInputRef = useRef<HTMLInputElement>(null);
   const searchBoxRef = useRef<HTMLDivElement>(null);
@@ -171,6 +184,7 @@ export default function Sidebar({
     { name: 'Exit / Offboarding', type: 'Page', tab: 'offboarding' },
     { name: 'Recruitment & Job Apps', type: 'Page', tab: 'recruitment' },
     { name: 'Projects', type: 'Page', tab: 'projects' },
+    { name: 'Production', type: 'Page', tab: 'production' },
     { name: 'Notes', type: 'Page', tab: 'notes' },
     { name: 'Group Chat', type: 'Page', tab: 'chat' },
     { name: 'User Management', type: 'Page', tab: 'team' },
@@ -352,13 +366,17 @@ export default function Sidebar({
                 .map((tab) => {
                   const isActive = activeTab === tab.id;
                   return (
+                    <React.Fragment key={tab.id}>
+                    <div className={`flex items-center rounded-lg transition-all duration-150 ${isActive
+                      ? 'bg-teal-800 text-white shadow-md shadow-teal-900/10'
+                      : 'text-slate-500 hover:bg-slate-50 hover:text-slate-900'
+                    }`}>
                     <button
-                      key={tab.id}
-                      onClick={() => onNavigate(tab.id)}
-                      className={`w-full flex items-center transition-all duration-150 py-2 rounded-lg text-xs font-bold cursor-pointer ${expanded ? 'px-3 gap-2.5 text-left' : 'justify-center px-1'
-                        } ${isActive
-                          ? 'bg-teal-800 text-white shadow-md shadow-teal-900/10'
-                          : 'text-slate-500 hover:bg-slate-50 hover:text-slate-900'
+                      onClick={() => {
+                        if (tab.id === 'production') setProductionOpen(true);
+                        onNavigate(tab.id);
+                      }}
+                      className={`min-w-0 flex-1 flex items-center transition-all duration-150 py-2 rounded-lg text-xs font-bold cursor-pointer ${expanded ? 'px-3 gap-2.5 text-left' : 'justify-center px-1'
                         }`}
                       title={!expanded ? tab.label : undefined}
                     >
@@ -367,6 +385,41 @@ export default function Sidebar({
                       </span>
                       {expanded && <span className="truncate">{tab.label}</span>}
                     </button>
+                    {tab.id === 'production' && expanded && (
+                      <button
+                        type="button"
+                        onClick={() => setProductionOpen((open) => !open)}
+                        aria-label={`${productionOpen ? 'Collapse' : 'Expand'} Production businesses`}
+                        aria-expanded={productionOpen}
+                        aria-controls="production-business-list"
+                        className="shrink-0 p-2 mr-1 rounded-md hover:bg-white/15 cursor-pointer"
+                      >
+                        <ChevronDown className={`w-4 h-4 transition-transform ${productionOpen ? '' : '-rotate-90'}`} />
+                      </button>
+                    )}
+                    </div>
+                    {tab.id === 'production' && expanded && productionOpen && (
+                      <div id="production-business-list" className="ml-7 space-y-1">
+                        {production.loadingBusinesses ? (
+                          <div className="flex items-center gap-2 px-2 py-2 text-xs text-slate-400"><Loader2 className="w-3.5 h-3.5 animate-spin" /> Loading businesses…</div>
+                        ) : (
+                          <BusinessBar
+                            businesses={production.businesses}
+                            selected={production.f.business}
+                            onSelect={(name) => {
+                              production.selectBusiness(name);
+                              onNavigate('production');
+                            }}
+                            canManage={permissions.includes('production:manage')}
+                            isBoss={production.isBoss}
+                            onAdd={() => production.setDialog({ mode: 'add' })}
+                            onRename={(business) => production.setDialog({ mode: 'rename', business })}
+                            onDelete={(business) => production.setPendingDelete({ kind: 'business', business })}
+                          />
+                        )}
+                      </div>
+                    )}
+                    </React.Fragment>
                   );
                 })}
             </div>
@@ -424,6 +477,16 @@ export default function Sidebar({
       {/* Mobile backdrop blur when drawer open */}
       {expanded && (
         <div onClick={onToggle} className="lg:hidden fixed inset-0 z-30 bg-slate-900/40 backdrop-blur-sm" />
+      )}
+      {production.dialog && createPortal(
+        <BusinessDialog
+          title={production.dialog.mode === 'add' ? 'Add business' : `Rename "${production.dialog.business.name}"`}
+          initial={production.dialog.mode === 'add' ? '' : production.dialog.business.name}
+          confirmLabel={production.dialog.mode === 'add' ? 'Add business' : 'Rename'}
+          onClose={() => production.setDialog(null)}
+          onConfirm={(name) => confirmBusinessDialog(production, name)}
+        />,
+        document.body,
       )}
     </>
   );
