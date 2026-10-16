@@ -177,6 +177,18 @@ export async function deleteProductionDesign(id: string): Promise<void> {
   await apiDelete(`/production/${id}`);
 }
 
+export async function deleteProductionCampaign(businessId: string, campaign: string): Promise<number> {
+  const query = new URLSearchParams({ businessId, campaign });
+  const data = await apiDelete<{ deletedCount: number }>(`/production/campaign?${query.toString()}`);
+  return data.deletedCount;
+}
+
+export async function renameProductionCampaign(businessId: string, campaign: string, name: string): Promise<number> {
+  const query = new URLSearchParams({ businessId, campaign });
+  const data = await apiPatch<{ updatedCount: number }>(`/production/campaign?${query.toString()}`, { name });
+  return data.updatedCount;
+}
+
 export async function transitionProductionDesign(
   id: string,
   status: ProductionStatus,

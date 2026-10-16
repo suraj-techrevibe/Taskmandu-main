@@ -20,8 +20,10 @@ export function useProductionPage({ user, canManage, enabled, active }: Props) {
   const [adding, setAdding] = useState(false);
   const [showCreateDesign, setShowCreateDesign] = useState(false);
   const [createDesignCampaign, setCreateDesignCampaign] = useState('');
+  const [editingCampaign, setEditingCampaign] = useState<string | null>(null);
+  const [renamingCampaign, setRenamingCampaign] = useState(false);
   const [dialog, setDialog] = useState<null | { mode: 'add' } | { mode: 'rename'; business: ProductionBusinessDoc }>(null);
-  const [pendingDelete, setPendingDelete] = useState<null | { kind: 'business'; business: ProductionBusinessDoc } | { kind: 'design'; design: ProductionDesignDoc }>(null);
+  const [pendingDelete, setPendingDelete] = useState<null | { kind: 'business'; business: ProductionBusinessDoc } | { kind: 'campaign'; businessId: string; campaign: string; count: number } | { kind: 'design'; design: ProductionDesignDoc }>(null);
   const [deleting, setDeleting] = useState(false);
   const deleteInFlight = useRef(false);
   const editQueues = useRef(new Map<string, Promise<void>>());
@@ -67,6 +69,12 @@ export function useProductionPage({ user, canManage, enabled, active }: Props) {
           f.setFCampaign('All'); f.setFStatus('All'); f.setFDesigner('All');
         }
         toast.success('Business deleted');
+      } else if (pendingDelete.kind === 'campaign') {
+        const { businessId, campaign, count } = pendingDelete;
+        await productionApi.deleteProductionCampaign(businessId, campaign);
+        setDesigns((prev) => prev.filter((row) => !(row.businessId === businessId && row.campaign === campaign)));
+        setBusinesses((prev) => prev.map((b) => (b.id === businessId ? { ...b, designCount: Math.max(0, b.designCount - count) } : b)));
+        toast.success('Design row deleted');
       } else {
         const { design } = pendingDelete;
         setSavingId(design.id);
@@ -101,11 +109,26 @@ export function useProductionPage({ user, canManage, enabled, active }: Props) {
     setCreateDesignCampaign(campaign);
     setShowCreateDesign(true);
   };
+  const requestCampaignDelete = (campaign: string, count: number) => {
+    if (!selectedBusinessId) return;
+    setPendingDelete({ kind: 'campaign', businessId: selectedBusinessId, campaign, count });
+  };
+  const renameCampaign = async (name: string): Promise<boolean> => {
+    if (!editingCampaign || !selectedBusinessId || !guard() || !isBoss) return false;
+    setRenamingCampaign(true);
+    try {
+      await productionApi.renameProductionCampaign(selectedBusinessId, editingCampaign, name);
+      setDesigns((prev) => prev.map((row) => row.businessId === selectedBusinessId && row.campaign === editingCampaign ? { ...row, campaign: name } : row));
+      if (f.fCampaign === editingCampaign) f.setFCampaign(name);
+      toast.success('Design row updated');
+      return true;
+    } catch { return false; } finally { setRenamingCampaign(false); }
+  };
   const selectBusiness = (name: string) => {
     f.setBusiness(name);
     f.setFCampaign('All'); f.setFStatus('All'); f.setFDesigner('All');
   };
-  return { f, businesses, setBusinesses, loadingBusinesses, designers, loadingDesigners, businessRows, campaigns, groups, designs, setDesigns, loading, adding, showCreateDesign, setShowCreateDesign, createDesignCampaign, openCreateDesign, dialog, setDialog, pendingDelete, setPendingDelete, deleting, confirmDelete, isBoss, actionFor, handleAdd, selectBusiness };
+  return { f, businesses, setBusinesses, loadingBusinesses, designers, loadingDesigners, businessRows, campaigns, groups, designs, setDesigns, loading, adding, showCreateDesign, setShowCreateDesign, createDesignCampaign, openCreateDesign, editingCampaign, setEditingCampaign, renamingCampaign, renameCampaign, dialog, setDialog, pendingDelete, setPendingDelete, deleting, confirmDelete, isBoss, actionFor, handleAdd, requestCampaignDelete, selectBusiness };
 }
 
 export type ProductionPage = ReturnType<typeof useProductionPage>;

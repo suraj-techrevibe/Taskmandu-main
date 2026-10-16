@@ -59,6 +59,16 @@ export const deleteDesign = catchAsync(async (req: Request, res: Response) => {
   res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Production design deleted'));
 });
 
+export const deleteCampaign = catchAsync(async (req: Request, res: Response) => {
+  const deletedCount = await productionService.deleteCampaign(req.query.businessId as string, req.query.campaign as string);
+  res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Campaign deleted', { deletedCount }));
+});
+
+export const renameCampaign = catchAsync(async (req: Request, res: Response) => {
+  const updatedCount = await productionService.renameCampaign(req.query.businessId as string, req.query.campaign as string, req.body.name);
+  res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Campaign renamed', { updatedCount, name: req.body.name }));
+});
+
 export const transitionDesign = catchAsync(async (req: Request, res: Response) => {
   if (['Approved', 'Changes requested', 'Final uploaded'].includes(req.body.status)) throw ApiError.badRequest('Use the review or final upload action for this status');
   const existing = await productionService.getDesignById(req.params.id);

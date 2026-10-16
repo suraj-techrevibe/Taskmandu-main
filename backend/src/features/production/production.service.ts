@@ -146,6 +146,23 @@ export async function deleteDesign(id: string): Promise<void> {
   fs.rm(path.join(UPLOAD_ROOT, 'production', id), { recursive: true, force: true }, () => undefined);
 }
 
+export async function deleteCampaign(businessId: string, campaign: string): Promise<number> {
+  const designs = await ProductionDesign.find({ businessId, campaign }).select('_id').lean();
+  if (designs.length === 0) throw ApiError.notFound('Campaign not found');
+  await ProductionDesign.deleteMany({ businessId, campaign });
+  designs.forEach((design) => fs.rm(path.join(UPLOAD_ROOT, 'production', String(design._id)), { recursive: true, force: true }, () => undefined));
+  return designs.length;
+}
+
+export async function renameCampaign(businessId: string, campaign: string, name: string): Promise<number> {
+  const existing = await ProductionDesign.countDocuments({ businessId, campaign });
+  if (existing === 0) throw ApiError.notFound('Campaign not found');
+  const duplicate = await ProductionDesign.exists({ businessId, campaign: name });
+  if (duplicate) throw ApiError.conflict('A campaign with that name already exists');
+  await ProductionDesign.updateMany({ businessId, campaign }, { $set: { campaign: name } });
+  return existing;
+}
+
 export async function attachScreenshot(id: string, filePath: string): Promise<Lean<ProductionDesign>> {
   const existing = await ProductionDesign.findById(id).lean();
   if (!existing) throw ApiError.notFound('Production design not found');

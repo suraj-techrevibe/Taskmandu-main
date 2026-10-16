@@ -112,6 +112,26 @@ export const deleteDesignSchema = {
   headers: commonHeadersSchema,
 };
 
+export const deleteCampaignSchema = {
+  body: z.object({}),
+  query: z.object({
+    businessId: z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid business id'),
+    campaign: z.string().trim().min(1).max(200),
+  }),
+  params: z.object({}),
+  headers: commonHeadersSchema,
+};
+
+export const renameCampaignSchema = {
+  body: z.object({ name: z.string().trim().min(1, 'Campaign name is required').max(200) }),
+  query: z.object({
+    businessId: z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid business id'),
+    campaign: z.string().trim().min(1).max(200),
+  }),
+  params: z.object({}),
+  headers: commonHeadersSchema,
+};
+
 export const transitionDesignSchema = {
   body: transitionSchema,
   query: z.object({}),

@@ -15,9 +15,11 @@ export function ProductionProvider({ user, canManage, enabled, active, children 
 }) {
   const page = useProductionPage({ user, canManage, enabled, active });
   const pending = page.pendingDelete;
-  const title = pending?.kind === 'business' ? `Delete ${pending.business.name}?` : 'Delete design?';
+  const title = pending?.kind === 'business' ? `Delete ${pending.business.name}?` : pending?.kind === 'campaign' ? `Delete ${pending.campaign}?` : 'Delete design?';
   const description = pending?.kind === 'business'
     ? 'Only empty businesses can be deleted. This action cannot be undone.'
+    : pending?.kind === 'campaign'
+    ? `This will permanently delete ${pending.count} design${pending.count === 1 ? '' : 's'} in the “${pending.campaign}” row. This action cannot be undone.`
     : `This design${pending?.kind === 'design' && pending.design.brief ? `, “${pending.design.brief.slice(0, 80)}”,` : ''} will be removed from production. This action cannot be undone.`;
 
   return (
