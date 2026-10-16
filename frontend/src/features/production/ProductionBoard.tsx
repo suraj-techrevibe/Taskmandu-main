@@ -57,9 +57,6 @@ export default function ProductionBoard({ loading, business, groups, businessCou
                 <span className="h-1.5 w-24 overflow-hidden rounded-full bg-slate-200 sm:w-28"><span className="block h-full rounded-full bg-teal-600" style={{ width: `${group.all.length ? (group.done / group.all.length) * 100 : 0}%` }} /></span>
                 <span className="text-[11px] font-semibold text-slate-500">{group.parts}</span>
               </button>
-              <button type="button" onClick={() => onAddIdea(group.campaign)} className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-teal-800 px-3 py-2 text-[11px] font-bold text-white shadow-sm transition hover:bg-teal-900">
-                <Plus className="h-3.5 w-3.5" /> Add ideas
-              </button>
               <button type="button" onClick={() => onEditCampaign(group.campaign)} disabled={!canEditCampaign} className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-100 hover:text-slate-800 disabled:cursor-not-allowed disabled:opacity-30" title={`Edit ${group.campaign}`} aria-label={`Edit ${group.campaign}`}>
                 <Pencil className="h-3.5 w-3.5" />
               </button>
