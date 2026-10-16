@@ -27,7 +27,7 @@ export const LENS_HINTS: Record<ProductionLens, string> = {
 };
 
 export const GRID_COLS =
-  'grid grid-cols-[44px_minmax(150px,1.1fr)_minmax(190px,1.5fr)_104px_112px_132px_minmax(170px,1.3fr)_minmax(140px,1.1fr)_84px]';
+  'grid grid-cols-[108px_minmax(150px,1.1fr)_minmax(190px,1.5fr)_104px_112px_132px_minmax(170px,1.3fr)_minmax(140px,1.1fr)_84px]';
 
 export const CELL_INPUT =
   'w-full text-[13px] border border-transparent hover:border-slate-200 focus:border-teal-600 focus:ring-1 focus:ring-teal-600 rounded-md px-1.5 py-1 bg-transparent focus:bg-white outline-none disabled:cursor-default';

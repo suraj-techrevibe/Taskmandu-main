@@ -3,11 +3,12 @@ import ProductionBoard from './ProductionBoard';
 import { useProductionContext } from './ProductionContext';
 import { createPortal } from 'react-dom';
 import CreateDesignDialog from './CreateDesignDialog';
+import CreateProductionTaskDialog from './CreateProductionTaskDialog';
 
 interface Props { canManage: boolean; }
 
 export default function ProductionModule({ canManage }: Props) {
-  const { f, businesses, loadingBusinesses, businessRows, campaigns, groups, loading, adding, isBoss, actionFor, handleAdd, showCreateDesign, setShowCreateDesign, designers } = useProductionContext();
+  const { f, businesses, loadingBusinesses, businessRows, campaigns, groups, loading, adding, isBoss, actionFor, handleAdd, showCreateDesign, setShowCreateDesign, designers, taskTarget, setTaskTarget, addingTask, handleAddTask } = useProductionContext();
 
   return (
     <div className="space-y-4">
@@ -27,6 +28,10 @@ export default function ProductionModule({ canManage }: Props) {
       </div>
       {showCreateDesign && createPortal(
         <CreateDesignDialog campaigns={campaigns} designers={designers} initialCampaign={f.fCampaign !== 'All' ? f.fCampaign : campaigns[0] ?? ''} busy={adding} onClose={() => setShowCreateDesign(false)} onConfirm={handleAdd} />,
+        document.body,
+      )}
+      {taskTarget && createPortal(
+        <CreateProductionTaskDialog design={taskTarget} designers={designers} busy={addingTask} onClose={() => setTaskTarget(null)} onConfirm={handleAddTask} />,
         document.body,
       )}
     </div>

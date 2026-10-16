@@ -55,7 +55,7 @@ export default function ProductionBoard({ loading, business, groups, businessCou
               <div className="overflow-x-auto">
                 <div className="min-w-[1100px]">
                   <div className={`${GRID_COLS} border-y border-slate-100 bg-slate-50/70 text-[10px] font-black uppercase tracking-wide text-slate-600`}>
-                    <div className="px-2.5 py-3">#</div>
+                    <div className="px-2.5 py-3"># / Task</div>
                     <div className="flex items-center gap-1.5 px-2.5 py-3"><CircleDot className="h-3.5 w-3.5 text-slate-500" /> Idea / Brief</div>
                     <div className="flex items-center gap-1.5 px-2.5 py-3"><Layers className="h-3.5 w-3.5 text-slate-500" /> Content</div>
                     <div className="flex items-center gap-1.5 px-2.5 py-3"><UserRound className="h-3.5 w-3.5 text-slate-500" /> Designer</div>

@@ -45,7 +45,7 @@ export default function CreateDesignDialog({ campaigns, designers, initialCampai
         <p className="mt-1 text-xs text-slate-500">Add an idea to a campaign in this business.</p>
         <div className="mt-5 space-y-4">
           <label className="block text-xs font-bold text-slate-700">Campaign
-            <input autoFocus list="production-campaigns" value={campaign} onChange={(event) => setCampaign(event.target.value)} maxLength={200} placeholder="e.g. Spring sale" className="mt-1.5 w-full rounded-lg border border-slate-200 px-3 py-2.5 font-medium outline-none focus:border-teal-600" />
+            <input autoFocus list="production-campaigns" value={campaign} onChange={(event) => setCampaign(event.target.value)} maxLength={200} placeholder="e.g. Spring Sale" className="mt-1.5 w-full rounded-lg border border-slate-200 px-3 py-2.5 font-medium outline-none focus:border-teal-600" />
             <datalist id="production-campaigns">{campaigns.map((name) => <option key={name} value={name} />)}</datalist>
           </label>
           <label className="block text-xs font-bold text-slate-700">Idea / brief

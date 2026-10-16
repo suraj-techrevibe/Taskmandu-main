@@ -1,5 +1,5 @@
 import React from 'react';
-import { X } from 'lucide-react';
+import { ListPlus, Trash2 } from 'lucide-react';
 import * as productionApi from '../../services/production';
 import type { ProductionDesigner, ProductionDesignDoc, ProductionDesignerOption } from '../../services/production';
 import { CELL_INPUT, GRID_COLS } from './productionMeta';
@@ -15,6 +15,8 @@ export interface RowActions {
   onUpdate: (id: string, patch: Partial<productionApi.CreateProductionDesignInput>) => void;
   onMutate: (id: string, fn: () => Promise<ProductionDesignDoc>, message?: string) => void;
   onDelete: (row: ProductionDesignDoc) => void;
+  canCreateTask: boolean;
+  onAddTask: (row: ProductionDesignDoc) => void;
 }
 
 export function BriefCell({ row, a }: { row: ProductionDesignDoc; a: RowActions }) {
@@ -61,9 +63,14 @@ export function IndexCell({ row, index, a }: { row: ProductionDesignDoc; index: 
   return (
     <div className="px-2.5 py-2.5 border-r border-slate-50">
       <div className="font-bold text-slate-700">{index + 1}</div>
-      <button onClick={() => a.onDelete(row)} disabled={!a.canManage || !a.isBoss || a.busy} title="Delete design" className="text-rose-500 bg-rose-50 hover:text-rose-700 hover:bg-rose-100 rounded px-1 mt-1 transition-colors disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer">
-        <X className="w-3.5 h-3.5" />
-      </button>
+      <div className="mt-1 flex items-center gap-1">
+        <button type="button" onClick={() => a.onAddTask(row)} disabled={!a.canCreateTask || a.busy} title="Add task" className="inline-flex items-center gap-1 rounded bg-teal-50 px-1.5 py-1 text-[10px] font-bold text-teal-700 transition-colors hover:bg-teal-100 disabled:cursor-not-allowed disabled:opacity-30">
+          <ListPlus className="h-3.5 w-3.5" /> Task
+        </button>
+        <button type="button" onClick={() => a.onDelete(row)} disabled={!a.canManage || !a.isBoss || a.busy} title="Delete design" className="rounded bg-rose-50 px-1 py-1 text-rose-500 transition-colors hover:bg-rose-100 hover:text-rose-700 disabled:cursor-not-allowed disabled:opacity-30">
+          <Trash2 className="h-3.5 w-3.5" />
+        </button>
+      </div>
     </div>
   );
 }
