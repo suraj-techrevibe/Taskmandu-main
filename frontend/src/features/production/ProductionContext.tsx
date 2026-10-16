@@ -6,15 +6,14 @@ import { useProductionPage, type ProductionPage } from './useProductionPage';
 
 const ProductionContext = createContext<ProductionPage | null>(null);
 
-export function ProductionProvider({ user, canManage, canCreateTasks, enabled, active, children }: {
+export function ProductionProvider({ user, canManage, enabled, active, children }: {
   user: AuthUser;
   canManage: boolean;
-  canCreateTasks: boolean;
   enabled: boolean;
   active: boolean;
   children: ReactNode;
 }) {
-  const page = useProductionPage({ user, canManage, canCreateTasks, enabled, active });
+  const page = useProductionPage({ user, canManage, enabled, active });
   const pending = page.pendingDelete;
   const title = pending?.kind === 'business' ? `Delete ${pending.business.name}?` : 'Delete design?';
   const description = pending?.kind === 'business'

@@ -12,6 +12,9 @@ router.use(authenticate);
 router.post('/', validate(leaveValidation.createLeaveSchema), leaveController.createLeave);
 router.get('/my', validate(leaveValidation.getMyLeavesSchema), leaveController.getMyLeaves);
 
+router.get('/balances/:employeeId', requirePermission('leaves:view'), validate(leaveValidation.getLeaveBalanceSchema), leaveController.getLeaveBalance);
+router.patch('/balances/:employeeId', requirePermission('leaves:approve'), validate(leaveValidation.updateLeaveBalanceSchema), leaveController.updateLeaveBalance);
+
 router.get('/', requirePermission('leaves:view'), validate(leaveValidation.getLeavesSchema), leaveController.getLeaves);
 router.get('/:id', requirePermission('leaves:view'), validate(leaveValidation.getLeaveSchema), leaveController.getLeave);
 router.patch('/:id', requirePermission('leaves:approve'), validate(leaveValidation.updateLeaveSchema), leaveController.updateLeave);

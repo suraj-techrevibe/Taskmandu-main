@@ -1,5 +1,6 @@
 import type { FilterQuery } from 'mongoose';
 import { Leave, type Leave as LeaveDoc } from './leave.model';
+import { LeaveBalance } from './leave-balance.model';
 import { Attendance } from '../attendance/attendance.model';
 import { Roster } from '../roster/roster.model';
 import { Employee } from '../employee/employee.model';
@@ -139,6 +140,27 @@ export async function getLeaveById(id: string): Promise<Lean<Leave>> {
     throw ApiError.notFound('Leave request not found');
   }
   return leave;
+}
+
+export async function getLeaveBalance(employeeId: string) {
+  return LeaveBalance.findOneAndUpdate(
+    { employeeId },
+    { $setOnInsert: { employeeId } },
+    { new: true, upsert: true, setDefaultsOnInsert: true, lean: true },
+  );
+}
+
+export async function updateLeaveBalance(
+  employeeId: string,
+  data: { annualLeave?: number; sickLeave?: number; casualLeave?: number },
+) {
+  const balance = await LeaveBalance.findOneAndUpdate(
+    { employeeId },
+    { $set: data, $setOnInsert: { employeeId } },
+    { new: true, upsert: true, setDefaultsOnInsert: true, runValidators: true, lean: true },
+  );
+  if (!balance) throw ApiError.notFound('Leave balance not found');
+  return balance;
 }
 
 function getDatesInRange(startDate: string, endDate: string): string[] {

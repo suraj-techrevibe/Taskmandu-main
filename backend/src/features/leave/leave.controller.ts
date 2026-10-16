@@ -13,6 +13,23 @@ const canViewAllLeaves = (req: Request): boolean =>
 const callerEmployeeId = (req: Request): string =>
   req.user?.employeeId ?? req.user!.id;
 
+const canManageLeaveBalance = (req: Request): boolean =>
+  req.user?.permissions?.includes('leaves:approve') ?? false;
+
+export const getLeaveBalance = catchAsync(async (req: Request, res: Response) => {
+  const employeeId = req.params.employeeId;
+  if (!canManageLeaveBalance(req) && employeeId !== callerEmployeeId(req)) {
+    throw ApiError.forbidden('You do not have permission to view this leave balance');
+  }
+  const balance = await leaveService.getLeaveBalance(employeeId);
+  res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Leave balance fetched', balance));
+});
+
+export const updateLeaveBalance = catchAsync(async (req: Request, res: Response) => {
+  const balance = await leaveService.updateLeaveBalance(req.params.employeeId, req.body);
+  res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Leave balance updated', balance));
+});
+
 export const createLeave = catchAsync(async (req: Request, res: Response) => {
   const { employeeId, startDate, endDate, leaveType, reason } = req.body as {
     employeeId?: string;

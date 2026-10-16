@@ -277,7 +277,7 @@ export default function App() {
   const activeTabLabel = routeByTab[activeTab]?.label ?? 'Dashboard';
 
   return (
-    <ProductionProvider user={currentUserNonNull} canManage={effectivePermissions.includes('production:manage')} canCreateTasks={effectivePermissions.includes('tasks:create')} enabled={effectivePermissions.includes('production:view')} active={activeTab === 'production'}>
+    <ProductionProvider user={currentUserNonNull} canManage={effectivePermissions.includes('production:manage')} enabled={effectivePermissions.includes('production:view')} active={activeTab === 'production'}>
     <div className="min-h-screen bg-[#FDFDFD] flex flex-col font-sans">
       {/* Primary Navigation Shell */}
       <div className="flex-1 flex flex-col lg:flex-row lg:items-stretch">

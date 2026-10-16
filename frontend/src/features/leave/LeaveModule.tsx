@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Employee, LeaveRequest, Roster, Attendance } from '../../types';
 import {
   Calendar,
@@ -16,11 +16,13 @@ import {
   Briefcase,
   HelpCircle,
   FileCheck,
-  Loader2
+  Loader2,
+  Pencil
 } from 'lucide-react';
 import { useServerList } from '../../hooks/useServerList';
 import Pager from '../../components/list/Pager';
-import { listLeavePage } from '../../services/leave';
+import * as leaveApi from '../../services/leave';
+import type { LeaveBalance } from '../../services/leave';
 
 interface LeaveModuleProps {
   leaveRequests: LeaveRequest[];
@@ -54,7 +56,7 @@ export default function LeaveModule({
   // Manager approvals table — server-driven (status, employee, leave type, pagination)
   const review = useServerList({
     fetcher: ({ page, limit, sortBy, sortOrder, filters }) =>
-      listLeavePage({
+      leaveApi.listLeavePage({
         page,
         limit,
         sortBy,
@@ -76,6 +78,49 @@ export default function LeaveModule({
   const [formError, setFormError] = useState('');
   const [formSuccess, setFormSuccess] = useState('');
 
+  const ownBalanceEmployeeId = currentEmployeeId ?? currentUserId ?? '';
+  const [leaveBalance, setLeaveBalance] = useState<LeaveBalance | null>(null);
+  const [balanceEditorOpen, setBalanceEditorOpen] = useState(false);
+  const [balanceEmployeeId, setBalanceEmployeeId] = useState('');
+  const [editingBalance, setEditingBalance] = useState<Pick<LeaveBalance, 'annualLeave' | 'sickLeave' | 'casualLeave'>>({ annualLeave: 15, sickLeave: 8, casualLeave: 7 });
+  const [balanceSaving, setBalanceSaving] = useState(false);
+
+  useEffect(() => {
+    if (!ownBalanceEmployeeId) return;
+    void leaveApi.getLeaveBalance(ownBalanceEmployeeId).then(setLeaveBalance).catch(() => undefined);
+  }, [ownBalanceEmployeeId]);
+
+  const openBalanceEditor = async () => {
+    const target = ownBalanceEmployeeId || employees[0]?.id;
+    if (!target) return;
+    setBalanceEmployeeId(target);
+    setBalanceEditorOpen(true);
+    try {
+      const balance = await leaveApi.getLeaveBalance(target);
+      setEditingBalance({ annualLeave: balance.annualLeave, sickLeave: balance.sickLeave, casualLeave: balance.casualLeave });
+    } catch { /* error toast is surfaced by the API layer */ }
+  };
+
+  const loadBalanceForEmployee = async (employeeId: string) => {
+    setBalanceEmployeeId(employeeId);
+    try {
+      const balance = await leaveApi.getLeaveBalance(employeeId);
+      setEditingBalance({ annualLeave: balance.annualLeave, sickLeave: balance.sickLeave, casualLeave: balance.casualLeave });
+    } catch { /* error toast is surfaced by the API layer */ }
+  };
+
+  const saveLeaveBalance = async () => {
+    if (!balanceEmployeeId || balanceSaving) return;
+    setBalanceSaving(true);
+    try {
+      const balance = await leaveApi.updateLeaveBalance(balanceEmployeeId, editingBalance);
+      if (balanceEmployeeId === ownBalanceEmployeeId) setLeaveBalance(balance);
+      setBalanceEditorOpen(false);
+    } finally {
+      setBalanceSaving(false);
+    }
+  };
+
   // Manager action state
   const [selectedRequestId, setSelectedRequestId] = useState<string | null>(null);
   const [managerActionType, setManagerActionType] = useState<'Approved' | 'Rejected' | null>(null);
@@ -91,9 +136,9 @@ export default function LeaveModule({
   const myRequests = leaveRequests.filter(isOwnRequest);
 
   // Leave policy totals (annual policy entitlements)
-  const totalAnnual = 15;
-  const totalSick = 8;
-  const totalCasual = 7;
+  const totalAnnual = leaveBalance?.annualLeave ?? 15;
+  const totalSick = leaveBalance?.sickLeave ?? 8;
+  const totalCasual = leaveBalance?.casualLeave ?? 7;
 
   const usedAnnual = leaveRequests
     .filter(r => isOwnRequest(r) && r.leaveType === 'Annual Leave' && r.status === 'Approved')
@@ -231,7 +276,14 @@ export default function LeaveModule({
           <div className="space-y-6">
             {/* Balance Card */}
             <div className="bg-white border border-slate-200 rounded-xl p-6 shadow-xs space-y-4">
-              <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider">Leave Balances</h3>
+              <div className="flex items-center justify-between gap-3">
+                <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider">Leave Balances</h3>
+                {canApprove && (
+                  <button type="button" onClick={() => void openBalanceEditor()} className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-2 py-1.5 text-[10px] font-bold text-indigo-700 transition hover:bg-indigo-100">
+                    <Pencil className="h-3 w-3" /> Manage balances
+                  </button>
+                )}
+              </div>
               
               <div className="space-y-3">
                 {/* Annual */}
@@ -736,6 +788,40 @@ export default function LeaveModule({
             )}
 
             <Pager pagination={review.pagination} page={review.page} onPageChange={review.setPage} />
+          </div>
+        </div>
+      )}
+
+      {balanceEditorOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+          <div role="dialog" aria-modal="true" aria-labelledby="leave-balance-title" className="w-full max-w-md space-y-5 rounded-xl border border-slate-200 bg-white p-6 shadow-xl">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <h4 id="leave-balance-title" className="text-sm font-bold text-slate-900">Manage leave balances</h4>
+                <p className="mt-1 text-[11px] text-slate-500">Only authorized leave approvers can edit these entitlements.</p>
+              </div>
+              <button type="button" onClick={() => setBalanceEditorOpen(false)} className="rounded p-1 text-slate-400 hover:bg-slate-100"><X className="h-4 w-4" /></button>
+            </div>
+            <label className="block text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Employee
+              <select value={balanceEmployeeId} onChange={(event) => void loadBalanceForEmployee(event.target.value)} className="mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-xs font-semibold text-slate-700 outline-none focus:border-indigo-500">
+                {employees.map((employee) => <option key={employee.id} value={employee.id}>{employee.firstName} {employee.lastName}</option>)}
+              </select>
+            </label>
+            <div className="grid grid-cols-3 gap-3">
+              {([
+                ['annualLeave', 'Annual'],
+                ['sickLeave', 'Sick'],
+                ['casualLeave', 'Casual'],
+              ] as const).map(([field, label]) => (
+                <label key={field} className="block text-[10px] font-extrabold uppercase tracking-wider text-slate-400">{label} days
+                  <input type="number" min="0" max="365" step="1" value={editingBalance[field]} onChange={(event) => setEditingBalance((current) => ({ ...current, [field]: Math.max(0, Math.min(365, Number(event.target.value) || 0)) }))} className="mt-1.5 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm font-bold text-slate-800 outline-none focus:border-indigo-500" />
+                </label>
+              ))}
+            </div>
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => setBalanceEditorOpen(false)} disabled={balanceSaving} className="rounded-lg border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50">Cancel</button>
+              <button type="button" onClick={() => void saveLeaveBalance()} disabled={balanceSaving || !balanceEmployeeId} className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-xs font-bold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50">{balanceSaving && <Loader2 className="h-3.5 w-3.5 animate-spin" />} Save balances</button>
+            </div>
           </div>
         </div>
       )}
