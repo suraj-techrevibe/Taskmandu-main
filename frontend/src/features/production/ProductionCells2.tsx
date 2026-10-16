@@ -1,5 +1,5 @@
 import React from 'react';
-import { ImagePlus, Images } from 'lucide-react';
+import { Eye, ImagePlus, Images, RefreshCw, Upload } from 'lucide-react';
 import * as productionApi from '../../services/production';
 import type { ProductionDesignDoc } from '../../services/production';
 import { CELL_INPUT } from './productionMeta';
@@ -42,13 +42,19 @@ export function ShotCell({ row, a }: { row: ProductionDesignDoc; a: RowActions }
     <div className="px-2.5 py-2.5 border-r border-slate-50">
       <input ref={fileRef} type="file" accept="image/*" disabled={disabled} className="sr-only" onChange={(e) => { chooseFile(e.target.files?.[0]); e.target.value = ''; }} />
       {hasShot ? (
-        <button onClick={() => fileRef.current?.click()} disabled={disabled} title="Upload a new screenshot version" className="relative w-[92px] h-16 overflow-hidden border border-teal-200 hover:border-teal-500 rounded-md bg-teal-50 hover:bg-teal-100 flex items-center justify-center text-teal-700 transition-colors cursor-pointer disabled:opacity-50">
-          {row.screenshotPath ? <img src={productionApi.productionFileUrl(row.screenshotPath)} alt="Design screenshot" className="h-full w-full object-cover" /> : <Images className="w-5 h-5" />}
-          <b className="absolute right-1 bottom-1 bg-slate-900 text-white text-[10px] px-1.5 py-0.5 rounded">v{row.screenshotVersion}</b>
-        </button>
+        <div className="w-[92px] space-y-1.5">
+          <div className="relative h-16 overflow-hidden rounded-md border border-teal-200 bg-teal-50 text-teal-700">
+            {row.screenshotPath ? <img src={productionApi.productionFileUrl(row.screenshotPath)} alt="Design screenshot" className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center"><Images className="h-5 w-5" /></div>}
+            {row.screenshotPath && <a href={productionApi.productionFileUrl(row.screenshotPath)} target="_blank" rel="noreferrer" title="View screenshot" aria-label="View screenshot" className="absolute right-1 top-1 rounded-md bg-slate-900/80 p-1 text-white transition hover:bg-slate-900"><Eye className="h-3.5 w-3.5" /></a>}
+            <b className="absolute bottom-1 left-1 rounded bg-slate-900 px-1.5 py-0.5 text-[10px] text-white">v{row.screenshotVersion}</b>
+          </div>
+          <button type="button" onClick={() => fileRef.current?.click()} disabled={disabled} title="Upload a new screenshot version" className="flex w-full items-center justify-center gap-1 rounded-md border border-teal-200 bg-teal-50 px-1.5 py-1 text-[10px] font-bold text-teal-700 transition-colors hover:bg-teal-100 disabled:cursor-not-allowed disabled:opacity-50">
+            <RefreshCw className="h-3 w-3" /> Update
+          </button>
+        </div>
       ) : hasContent ? (
         <button onClick={() => fileRef.current?.click()} disabled={disabled} className="w-[92px] min-h-16 p-2 border-[1.5px] border-dashed border-orange-700 hover:border-orange-800 rounded-md text-orange-700 bg-orange-50 hover:bg-orange-100 text-xs text-center transition-colors disabled:opacity-50 cursor-pointer flex items-center justify-center gap-1">
-          <ImagePlus className="w-4 h-4" /> Add screenshot
+          <Upload className="w-4 h-4" /> Upload image
         </button>
       ) : (
         <div className="text-xs text-slate-400">Waiting for content</div>
