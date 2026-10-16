@@ -227,6 +227,7 @@ export async function getProjectById(
   userId?: string,
   _userRole?: string,
   permissions?: string[],
+  assignedToId?: string,
 ): Promise<Lean<Project>> {
   const project = await Project.findById(id).lean();
   if (!project) {
@@ -241,7 +242,15 @@ export async function getProjectById(
       throw ApiError.forbidden('You do not have access to this project');
     }
   }
-  return project;
+  if (!assignedToId) return project;
+  const assigneeIds = assignedToId.split(',').map((id) => id.trim()).filter(Boolean);
+  return {
+    ...project,
+    tasks: project.tasks.filter((task: any) => {
+      const taskAssignees = Array.isArray(task.assignedToId) ? task.assignedToId : [task.assignedToId];
+      return taskAssignees.some((id: unknown) => assigneeIds.includes(String(id)));
+    }),
+  } as unknown as Lean<Project>;
 }
 
 export async function createProject(data: Record<string, unknown>): Promise<Lean<Project>> {

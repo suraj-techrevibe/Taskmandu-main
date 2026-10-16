@@ -31,7 +31,7 @@ export const getProjects = catchAsync(async (req: Request, res: Response) => {
 });
 
 export const getProject = catchAsync(async (req: Request, res: Response) => {
-  const project = await projectService.getProjectById(req.params.id, req.user!.id, req.user!.role, req.user!.permissions);
+  const project = await projectService.getProjectById(req.params.id, req.user!.id, req.user!.role, req.user!.permissions, req.query.assignedToId as string | undefined);
   res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Project fetched', project));
 });
 

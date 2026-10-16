@@ -10,6 +10,7 @@ import {
   Loader2,
   MessageSquare,
   Plus,
+  UserRound,
   Tag,
   Trash2,
   X,
@@ -36,6 +37,7 @@ interface ProjectBoardPageProps {
   employees: Employee[];
   currentRole: Role;
   currentUserId: string;
+  currentEmployeeId?: string | null;
   currentUserName: string;
   onAddNotification: (title: string, message: string, type: 'attendance' | 'shift' | 'task' | 'hr' | 'leave') => void;
 }
@@ -86,6 +88,7 @@ export default function ProjectBoardPage({
   employees,
   currentRole,
   currentUserId,
+  currentEmployeeId,
   currentUserName,
   onAddNotification,
 }: ProjectBoardPageProps) {
@@ -96,6 +99,7 @@ export default function ProjectBoardPage({
   const [loading, setLoading] = useState(true);
   const [dragTaskId, setDragTaskId] = useState<string | null>(null);
   const [dragOverCol, setDragOverCol] = useState<string | null>(null);
+  const [myTasksOnly, setMyTasksOnly] = useState(false);
 
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [prefillStatus, setPrefillStatus] = useState<Task['status']>('Assigned');
@@ -112,12 +116,13 @@ export default function ProjectBoardPage({
   const load = useCallback(() => {
     if (!projectId) return;
     setLoading(true);
+    const selfIds = [currentEmployeeId, currentUserId].filter(Boolean).join(',');
     projectApi
-      .getProject(projectId)
+      .getProject(projectId, myTasksOnly ? selfIds : undefined)
       .then(setProject)
       .catch(() => setLoading(false))
       .finally(() => setLoading(false));
-  }, [projectId]);
+  }, [projectId, currentEmployeeId, currentUserId, myTasksOnly]);
 
   useEffect(() => {
     load();
@@ -137,7 +142,15 @@ export default function ProjectBoardPage({
     );
   }
 
-  const replaceProject = (server: ProjectDoc) => setProject(server);
+  const filterProjectForView = (server: ProjectDoc): ProjectDoc => {
+    if (!myTasksOnly) return server;
+    const selfIds = new Set([currentEmployeeId, currentUserId].filter(Boolean));
+    return { ...server, tasks: server.tasks.filter((task) => (task.assignedToId || []).some((id) => selfIds.has(id))) };
+  };
+
+  const replaceProject = (server: ProjectDoc) => setProject(filterProjectForView(server));
+
+  const toggleMyTasks = () => setMyTasksOnly((current) => !current);
 
   const handleUpdateStatus = (taskId: string, status: Task['status']) => {
     if (!project) return;
@@ -271,6 +284,17 @@ export default function ProjectBoardPage({
                 {progress.done} done
               </span>
             </div>
+
+            <button
+              type="button"
+              onClick={toggleMyTasks}
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-black transition ${myTasksOnly ? 'border-teal-700 bg-teal-50 text-teal-800' : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'}`}
+              aria-pressed={myTasksOnly}
+              title="Show only tasks assigned to me"
+            >
+              <UserRound className="h-3.5 w-3.5" />
+              My tasks only
+            </button>
 
             <button
               onClick={() => openCreateFor('Assigned')}

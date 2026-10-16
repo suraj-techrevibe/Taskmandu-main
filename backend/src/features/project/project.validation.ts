@@ -101,7 +101,7 @@ export const getProjectsSchema = {
 
 export const getProjectSchema = {
   body: z.object({}),
-  query: z.object({}),
+  query: z.object({ assignedToId: z.string().trim().max(400).optional() }),
   params: idParamsSchema,
   headers: commonHeadersSchema,
 };

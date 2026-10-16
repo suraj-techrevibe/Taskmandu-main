@@ -154,8 +154,9 @@ export async function listProjectPage(
   return { items: res.items.map(mapProject), pagination: res.pagination };
 }
 
-export async function getProject(id: string): Promise<ProjectDoc> {
-  const data = await apiGet<Record<string, any>>(`/projects/${id}`);
+export async function getProject(id: string, assignedToId?: string): Promise<ProjectDoc> {
+  const query = assignedToId ? `?assignedToId=${encodeURIComponent(assignedToId)}` : '';
+  const data = await apiGet<Record<string, any>>(`/projects/${id}${query}`);
   return mapProject(data);
 }
 
