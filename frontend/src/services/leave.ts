@@ -5,6 +5,13 @@ import type { LeaveRequest } from '../types';
 export type LeaveStatus = LeaveRequest['status'];
 export type LeaveType = LeaveRequest['leaveType'];
 
+export interface LeaveBalance {
+  employeeId: string;
+  annualLeave: number;
+  sickLeave: number;
+  casualLeave: number;
+}
+
 export interface CreateLeaveInput {
   employeeId?: string;
   startDate: string;
@@ -77,6 +84,14 @@ export async function actionLeave(
 ): Promise<LeaveRequest> {
   const res = await apiPatch<LeaveDoc>(`/leaves/${id}/action`, { status, notes });
   return mapLeave(res);
+}
+
+export async function getLeaveBalance(employeeId: string): Promise<LeaveBalance> {
+  return apiGet<LeaveBalance>(`/leaves/balances/${employeeId}`);
+}
+
+export async function updateLeaveBalance(employeeId: string, patch: Partial<Omit<LeaveBalance, 'employeeId'>>): Promise<LeaveBalance> {
+  return apiPatch<LeaveBalance>(`/leaves/balances/${employeeId}`, patch);
 }
 
 export interface ListLeavePageParams {
