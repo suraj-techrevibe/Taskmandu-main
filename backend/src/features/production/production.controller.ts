@@ -54,6 +54,11 @@ export const updateDesign = catchAsync(async (req: Request, res: Response) => {
   res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Production design updated', design));
 });
 
+export const moveDesign = catchAsync(async (req: Request, res: Response) => {
+  const design = await productionService.moveDesign(req.params.id, req.body.businessId);
+  res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Production design moved', design));
+});
+
 export const deleteDesign = catchAsync(async (req: Request, res: Response) => {
   await productionService.deleteDesign(req.params.id);
   res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Production design deleted'));
@@ -131,6 +136,17 @@ export const uploadFinal = catchAsync(async (req: Request, res: Response) => {
   try {
     const design = await productionService.attachFinal(req.params.id, productionFilePath(req.params.id, 'finals', req.file.filename), req.file.originalname);
     res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Final file uploaded', design));
+  } catch (error) {
+    fs.rm(req.file.path, { force: true }, () => undefined);
+    throw error;
+  }
+});
+
+export const uploadFeedbackImage = catchAsync(async (req: Request, res: Response) => {
+  if (!req.file) throw ApiError.badRequest('Select an image to upload');
+  try {
+    const design = await productionService.attachFeedbackImage(req.params.id, productionFilePath(req.params.id, 'feedback', req.file.filename));
+    res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Feedback image uploaded', design));
   } catch (error) {
     fs.rm(req.file.path, { force: true }, () => undefined);
     throw error;

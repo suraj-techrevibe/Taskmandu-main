@@ -1,5 +1,5 @@
 import React from 'react';
-import { Trash2 } from 'lucide-react';
+import { ArrowRightLeft, Pencil, Trash2 } from 'lucide-react';
 import * as productionApi from '../../services/production';
 import type { ProductionDesigner, ProductionDesignDoc, ProductionDesignerOption } from '../../services/production';
 import { CELL_INPUT, GRID_COLS } from './productionMeta';
@@ -15,6 +15,8 @@ export interface RowActions {
   onUpdate: (id: string, patch: Partial<productionApi.CreateProductionDesignInput>) => void;
   onMutate: (id: string, fn: () => Promise<ProductionDesignDoc>, message?: string) => void;
   onDelete: (row: ProductionDesignDoc) => void;
+  onEdit: (row: ProductionDesignDoc) => void;
+  onMove: (row: ProductionDesignDoc) => void;
 }
 
 export function BriefCell({ row, a }: { row: ProductionDesignDoc; a: RowActions }) {
@@ -61,9 +63,11 @@ export function IndexCell({ row, index, a }: { row: ProductionDesignDoc; index: 
   return (
     <div className="px-2.5 py-2.5 border-r border-slate-50">
       <div className="font-bold text-slate-700">{index + 1}</div>
-      <button type="button" onClick={() => a.onDelete(row)} disabled={!a.canManage || !a.isBoss || a.busy} title="Delete design" className="mt-1 rounded bg-rose-50 px-1 py-1 text-rose-500 transition-colors hover:bg-rose-100 hover:text-rose-700 disabled:cursor-not-allowed disabled:opacity-30">
-        <Trash2 className="h-3.5 w-3.5" />
-      </button>
+      <div className="mt-1 flex gap-1">
+        <button type="button" onClick={() => a.onEdit(row)} disabled={!a.canManage || !a.isBoss || a.busy} title="Edit design" className="rounded bg-teal-50 px-1 py-1 text-teal-700 transition-colors hover:bg-teal-100 disabled:cursor-not-allowed disabled:opacity-30"><Pencil className="h-3.5 w-3.5" /></button>
+        <button type="button" onClick={() => a.onMove(row)} disabled={!a.canManage || !a.isBoss || a.busy} title="Move to another business" className="rounded bg-amber-50 px-1 py-1 text-amber-700 transition-colors hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-30"><ArrowRightLeft className="h-3.5 w-3.5" /></button>
+        <button type="button" onClick={() => a.onDelete(row)} disabled={!a.canManage || !a.isBoss || a.busy} title="Delete design" className="rounded bg-rose-50 px-1 py-1 text-rose-500 transition-colors hover:bg-rose-100 hover:text-rose-700 disabled:cursor-not-allowed disabled:opacity-30"><Trash2 className="h-3.5 w-3.5" /></button>
+      </div>
     </div>
   );
 }

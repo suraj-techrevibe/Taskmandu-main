@@ -21,6 +21,10 @@ export function useProductionPage({ user, canManage, enabled, active }: Props) {
   const [showCreateDesign, setShowCreateDesign] = useState(false);
   const [createDesignCampaign, setCreateDesignCampaign] = useState('');
   const [editingCampaign, setEditingCampaign] = useState<string | null>(null);
+  const [editingDesign, setEditingDesign] = useState<ProductionDesignDoc | null>(null);
+  const [movingDesign, setMovingDesign] = useState<ProductionDesignDoc | null>(null);
+  const [editingDesignBusy, setEditingDesignBusy] = useState(false);
+  const [movingDesignBusy, setMovingDesignBusy] = useState(false);
   const [renamingCampaign, setRenamingCampaign] = useState(false);
   const [dialog, setDialog] = useState<null | { mode: 'add' } | { mode: 'rename'; business: ProductionBusinessDoc }>(null);
   const [pendingDelete, setPendingDelete] = useState<null | { kind: 'business'; business: ProductionBusinessDoc } | { kind: 'campaign'; businessId: string; campaign: string; count: number } | { kind: 'design'; design: ProductionDesignDoc }>(null);
@@ -104,7 +108,33 @@ export function useProductionPage({ user, canManage, enabled, active }: Props) {
   const actionFor = (rowId: string): RowActions => ({
     busy: savingId === rowId, canManage, isBoss, writerOk, designOk, who, onUpdate, onMutate,
     onDelete: (design) => setPendingDelete({ kind: 'design', design }),
+    onEdit: (design) => setEditingDesign(design),
+    onMove: (design) => setMovingDesign(design),
   });
+  const saveDesign = async (id: string, patch: Partial<productionApi.CreateProductionDesignInput>): Promise<boolean> => {
+    if (!guard()) return false;
+    setEditingDesignBusy(true);
+    try {
+      const updated = await productionApi.updateProductionDesign(id, patch);
+      setDesigns((prev) => prev.map((row) => row.id === id ? updated : row));
+      toast.success('Design updated');
+      return true;
+    } catch { return false; } finally { setEditingDesignBusy(false); }
+  };
+  const moveDesign = async (design: ProductionDesignDoc, businessId: string): Promise<boolean> => {
+    if (!guard() || !isBoss || design.businessId === businessId) return false;
+    setMovingDesignBusy(true);
+    try {
+      const moved = await productionApi.moveProductionDesign(design.id, businessId);
+      setDesigns((prev) => prev.filter((row) => row.id !== design.id));
+      setBusinesses((prev) => prev.map((business) => business.id === design.businessId
+        ? { ...business, designCount: Math.max(0, business.designCount - 1) }
+        : business.id === businessId ? { ...business, designCount: business.designCount + 1 } : business));
+      setMovingDesign(null);
+      toast.success(`Moved to ${businesses.find((business) => business.id === moved.businessId)?.name ?? 'business'}`);
+      return true;
+    } catch { return false; } finally { setMovingDesignBusy(false); }
+  };
   const openCreateDesign = (campaign = '') => {
     setCreateDesignCampaign(campaign);
     setShowCreateDesign(true);
@@ -128,7 +158,7 @@ export function useProductionPage({ user, canManage, enabled, active }: Props) {
     f.setBusiness(name);
     f.setFCampaign('All'); f.setFStatus('All'); f.setFDesigner('All');
   };
-  return { f, businesses, setBusinesses, loadingBusinesses, designers, loadingDesigners, businessRows, campaigns, groups, designs, setDesigns, loading, adding, showCreateDesign, setShowCreateDesign, createDesignCampaign, openCreateDesign, editingCampaign, setEditingCampaign, renamingCampaign, renameCampaign, dialog, setDialog, pendingDelete, setPendingDelete, deleting, confirmDelete, isBoss, actionFor, handleAdd, requestCampaignDelete, selectBusiness };
+  return { f, businesses, setBusinesses, loadingBusinesses, designers, loadingDesigners, businessRows, campaigns, groups, designs, setDesigns, loading, adding, showCreateDesign, setShowCreateDesign, createDesignCampaign, openCreateDesign, editingCampaign, setEditingCampaign, renamingCampaign, renameCampaign, editingDesign, setEditingDesign, editingDesignBusy, saveDesign, movingDesign, setMovingDesign, movingDesignBusy, moveDesign, dialog, setDialog, pendingDelete, setPendingDelete, deleting, confirmDelete, isBoss, actionFor, handleAdd, requestCampaignDelete, selectBusiness };
 }
 
 export type ProductionPage = ReturnType<typeof useProductionPage>;

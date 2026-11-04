@@ -22,8 +22,8 @@ const finalTypes = new Map([
   ['application/x-zip-compressed', '.zip'],
 ]);
 
-function uploader(kind: 'screenshots' | 'finals') {
-  const allowed = kind === 'screenshots' ? imageTypes : finalTypes;
+function uploader(kind: 'screenshots' | 'finals' | 'feedback') {
+  const allowed = kind === 'finals' ? finalTypes : imageTypes;
   return multer({
     storage: multer.diskStorage({
       destination(req: Request, _file, cb) {
@@ -38,15 +38,16 @@ function uploader(kind: 'screenshots' | 'finals') {
     limits: { fileSize: 20 * 1024 * 1024 },
     fileFilter(_req, file, cb) {
       if (allowed.has(file.mimetype)) cb(null, true);
-      else cb(ApiError.badRequest(kind === 'screenshots' ? 'Upload a PNG, JPEG, WEBP, GIF, HEIC, HEIF, or AVIF image' : 'Upload an image, PDF, or ZIP file'));
+      else cb(ApiError.badRequest(kind === 'finals' ? 'Upload an image, PDF, or ZIP file' : 'Upload a PNG, JPEG, WEBP, GIF, HEIC, HEIF, or AVIF image'));
     },
   });
 }
 
 export const screenshotUpload = uploader('screenshots');
 export const finalUpload = uploader('finals');
+export const feedbackUpload = uploader('feedback');
 
-export function productionFilePath(id: string, kind: 'screenshots' | 'finals', filename: string) {
+export function productionFilePath(id: string, kind: 'screenshots' | 'finals' | 'feedback', filename: string) {
   return `production/${id}/${kind}/${filename}`;
 }
 

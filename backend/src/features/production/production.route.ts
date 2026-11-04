@@ -4,7 +4,7 @@ import { requirePermission } from '../../middlewares/requirePermission';
 import { validate } from '../../middlewares/validate';
 import * as productionController from './production.controller';
 import * as productionValidation from './production.validation';
-import { finalUpload, screenshotUpload } from './production-upload';
+import { feedbackUpload, finalUpload, screenshotUpload } from './production-upload';
 
 const router = Router();
 
@@ -21,6 +21,7 @@ router.get('/:id', requirePermission('production:view'), validate(productionVali
 router.post('/', requirePermission('production:manage'), validate(productionValidation.createDesignSchema), productionController.createDesign);
 router.patch('/campaign', requirePermission('production:manage'), validate(productionValidation.renameCampaignSchema), productionController.renameCampaign);
 router.patch('/:id', requirePermission('production:manage'), validate(productionValidation.updateDesignSchema), productionController.updateDesign);
+router.patch('/:id/move', requirePermission('production:manage'), validate(productionValidation.moveDesignSchema), productionController.moveDesign);
 router.delete('/campaign', requirePermission('production:manage'), validate(productionValidation.deleteCampaignSchema), productionController.deleteCampaign);
 router.delete('/:id', requirePermission('production:manage'), validate(productionValidation.deleteDesignSchema), productionController.deleteDesign);
 
@@ -29,5 +30,6 @@ router.post('/:id/approve', requirePermission('production:manage'), validate(pro
 router.post('/:id/request-changes', requirePermission('production:manage'), validate(productionValidation.requestChangesSchema), productionController.requestChanges);
 router.post('/:id/screenshot', requirePermission('production:manage'), screenshotUpload.single('file'), validate(productionValidation.getDesignSchema), productionController.uploadScreenshot);
 router.post('/:id/upload-final', requirePermission('production:manage'), finalUpload.single('file'), validate(productionValidation.getDesignSchema), productionController.uploadFinal);
+router.post('/:id/feedback-image', requirePermission('production:manage'), feedbackUpload.single('file'), validate(productionValidation.getDesignSchema), productionController.uploadFeedbackImage);
 
 export default router;

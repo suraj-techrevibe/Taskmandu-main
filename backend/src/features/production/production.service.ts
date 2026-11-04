@@ -138,6 +138,29 @@ export async function updateDesign(
   return design;
 }
 
+export async function moveDesign(id: string, businessId: string): Promise<Lean<ProductionDesign>> {
+  const [existing, business] = await Promise.all([
+    ProductionDesign.findById(id).lean(),
+    ProductionBusiness.exists({ _id: businessId, isActive: true }),
+  ]);
+  if (!existing) throw ApiError.notFound('Production design not found');
+  if (!business) throw ApiError.notFound('Business not found');
+  if (String(existing.businessId) === businessId) return existing;
+  const design = await ProductionDesign.findByIdAndUpdate(id, { $set: { businessId } }, { new: true, runValidators: true }).lean();
+  if (!design) throw ApiError.notFound('Production design not found');
+  return design;
+}
+
+export async function attachFeedbackImage(id: string, filePath: string): Promise<Lean<ProductionDesign>> {
+  const existing = await ProductionDesign.findById(id).lean();
+  if (!existing) throw ApiError.notFound('Production design not found');
+  if (existing.status === 'Final uploaded') throw ApiError.conflict('Finalized designs cannot receive feedback');
+  const updated = await ProductionDesign.findByIdAndUpdate(id, { $set: { feedbackImagePath: filePath } }, { new: true, runValidators: true }).lean();
+  if (!updated) throw ApiError.notFound('Production design not found');
+  removeProductionFile(existing.feedbackImagePath);
+  return updated;
+}
+
 export async function deleteDesign(id: string): Promise<void> {
   const result = await ProductionDesign.findByIdAndDelete(id);
   if (!result) {

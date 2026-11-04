@@ -71,6 +71,7 @@ export interface ProductionDesignDoc {
   feedback: string;
   feedbackBy: string;
   feedbackCount: number;
+  feedbackImagePath: string;
   finalPath: string;
   finalName: string;
   publishDate: string;
@@ -111,6 +112,7 @@ function mapDesign(doc: Record<string, any>): ProductionDesignDoc {
     feedback: doc.feedback ?? '',
     feedbackBy: doc.feedbackBy ?? '',
     feedbackCount: doc.feedbackCount ?? 0,
+    feedbackImagePath: doc.feedbackImagePath ?? '',
     finalPath: doc.finalPath ?? '',
     finalName: doc.finalName ?? '',
     publishDate: doc.publishDate ?? '',
@@ -170,6 +172,18 @@ export async function updateProductionDesign(
   patch: Partial<CreateProductionDesignInput>,
 ): Promise<ProductionDesignDoc> {
   const data = await apiPatch<Record<string, any>>(`/production/${id}`, patch);
+  return mapDesign(data);
+}
+
+export async function moveProductionDesign(id: string, businessId: string): Promise<ProductionDesignDoc> {
+  const data = await apiPatch<Record<string, any>>(`/production/${id}/move`, { businessId });
+  return mapDesign(data);
+}
+
+export async function uploadProductionFeedbackImage(id: string, file: File): Promise<ProductionDesignDoc> {
+  const form = new FormData();
+  form.append('file', file, file.name || 'feedback-image');
+  const data = await apiPost<Record<string, any>>(`/production/${id}/feedback-image`, form);
   return mapDesign(data);
 }
 

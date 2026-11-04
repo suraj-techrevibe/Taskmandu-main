@@ -105,6 +105,13 @@ export const updateDesignSchema = {
   headers: commonHeadersSchema,
 };
 
+export const moveDesignSchema = {
+  body: z.object({ businessId: z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid business id format') }),
+  query: z.object({}),
+  params: idParamsSchema,
+  headers: commonHeadersSchema,
+};
+
 export const deleteDesignSchema = {
   body: z.object({}),
   query: z.object({}),

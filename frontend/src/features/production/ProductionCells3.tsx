@@ -1,5 +1,5 @@
 import React from 'react';
-import { Check, UploadCloud } from 'lucide-react';
+import { Check, ImagePlus, UploadCloud } from 'lucide-react';
 import * as productionApi from '../../services/production';
 import type { ProductionDesignDoc, ProductionStatus } from '../../services/production';
 import { CELL_INPUT, STATUSES, STATUS_PILL } from './productionMeta';
@@ -19,9 +19,16 @@ export function StatusCell({ row, a }: { row: ProductionDesignDoc; a: RowActions
 export function FeedbackCell({ row, a }: { row: ProductionDesignDoc; a: RowActions }) {
   const [draft, setDraft] = React.useState(row.feedback);
   React.useEffect(() => setDraft(row.feedback), [row.feedback]);
+  const imageRef = React.useRef<HTMLInputElement>(null);
+  const imageDisabled = !a.canManage || !a.writerOk || a.busy || row.status === 'Final uploaded';
   return (
     <div className="px-2.5 py-2.5 border-r border-slate-50">
       <input value={draft} placeholder="No feedback yet" disabled={!a.canManage || !a.writerOk || a.busy || row.status === 'Final uploaded'} maxLength={2000} onChange={(event) => setDraft(event.target.value)} onBlur={() => { if (draft !== row.feedback) a.onUpdate(row.id, { feedback: draft, feedbackBy: a.who }); }} className={CELL_INPUT} />
+      <input ref={imageRef} type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/heic,image/heif,image/avif" disabled={imageDisabled} className="sr-only" onChange={(event) => { const file = event.target.files?.[0]; if (file) a.onMutate(row.id, () => productionApi.uploadProductionFeedbackImage(row.id, file), 'Feedback image uploaded'); event.target.value = ''; }} />
+      <div className="mt-1 flex items-center gap-2">
+        <button type="button" onClick={() => imageRef.current?.click()} disabled={imageDisabled} className="inline-flex items-center gap-1 rounded-md border border-slate-200 px-2 py-1 text-[10px] font-bold text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"><ImagePlus className="h-3 w-3" /> {row.feedbackImagePath ? 'Replace image' : 'Add image'}</button>
+        {row.feedbackImagePath && <a href={productionApi.productionFileUrl(row.feedbackImagePath)} target="_blank" rel="noreferrer" className="text-[10px] font-bold text-teal-700 hover:underline">View image ↗</a>}
+      </div>
       {row.feedback && row.feedbackBy && (
         <div className="text-xs text-slate-400 px-1.5">{row.feedbackBy}{row.feedbackCount > 0 ? ` · ${row.feedbackCount} comments` : ''}</div>
       )}

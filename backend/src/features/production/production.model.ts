@@ -16,6 +16,7 @@ const productionDesignSchema = new Schema(
     feedback: { type: String, trim: true, maxlength: 2000, default: '' },
     feedbackBy: { type: String, trim: true, maxlength: 100, default: '' },
     feedbackCount: { type: Number, min: 0, default: 0 },
+    feedbackImagePath: { type: String, trim: true, maxlength: 300, default: '' },
     finalPath: { type: String, trim: true, maxlength: 300, default: '' },
     finalName: { type: String, trim: true, maxlength: 200, default: '' },
     publishDate: { type: String, trim: true, maxlength: 50, default: '' },

@@ -4,11 +4,13 @@ import { useProductionContext } from './ProductionContext';
 import { createPortal } from 'react-dom';
 import CreateDesignDialog from './CreateDesignDialog';
 import EditCampaignDialog from './EditCampaignDialog';
+import EditDesignDialog from './EditDesignDialog';
+import MoveDesignDialog from './MoveDesignDialog';
 
 interface Props { canManage: boolean; }
 
 export default function ProductionModule({ canManage }: Props) {
-  const { f, businesses, loadingBusinesses, businessRows, campaigns, groups, loading, adding, isBoss, actionFor, handleAdd, showCreateDesign, setShowCreateDesign, createDesignCampaign, openCreateDesign, designers, requestCampaignDelete, editingCampaign, setEditingCampaign, renamingCampaign, renameCampaign } = useProductionContext();
+  const { f, businesses, loadingBusinesses, businessRows, campaigns, groups, loading, adding, isBoss, actionFor, handleAdd, showCreateDesign, setShowCreateDesign, createDesignCampaign, openCreateDesign, designers, requestCampaignDelete, editingCampaign, setEditingCampaign, renamingCampaign, renameCampaign, editingDesign, setEditingDesign, editingDesignBusy, saveDesign, movingDesign, setMovingDesign, movingDesignBusy, moveDesign } = useProductionContext();
 
   return (
     <div className="space-y-4">
@@ -32,6 +34,14 @@ export default function ProductionModule({ canManage }: Props) {
       )}
       {editingCampaign && createPortal(
         <EditCampaignDialog campaign={editingCampaign} busy={renamingCampaign} onClose={() => setEditingCampaign(null)} onConfirm={renameCampaign} />,
+        document.body,
+      )}
+      {editingDesign && createPortal(
+        <EditDesignDialog design={editingDesign} designers={designers} busy={editingDesignBusy} onClose={() => setEditingDesign(null)} onConfirm={(patch) => saveDesign(editingDesign.id, patch)} />,
+        document.body,
+      )}
+      {movingDesign && createPortal(
+        <MoveDesignDialog design={movingDesign} businesses={businesses} busy={movingDesignBusy} onClose={() => setMovingDesign(null)} onConfirm={(businessId) => moveDesign(movingDesign, businessId)} />,
         document.body,
       )}
     </div>
