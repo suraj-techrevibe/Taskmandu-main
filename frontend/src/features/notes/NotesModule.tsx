@@ -76,6 +76,7 @@ export default function NotesModule({ currentRole, currentUserName, currentUserI
   const [noteCategory, setNoteCategory] = useState('Personal Reminders');
   const [noteColor, setNoteColor] = useState(NOTE_COLORS[0].class);
   const [noteIsPinned, setNoteIsPinned] = useState(false);
+  const [expandedNotes, setExpandedNotes] = useState<Record<string, boolean>>({});
 
   const handleOpenNewForm = () => {
     setEditingNote(null);
@@ -137,6 +138,11 @@ export default function NotesModule({ currentRole, currentUserName, currentUserI
     noteApi.updateNote(id, { isPinned: !target.isPinned })
       .then(() => notesData.refresh())
       .catch(() => {});
+  };
+
+  const handleToggleNoteContent = (id: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    setExpandedNotes((current) => ({ ...current, [id]: !current[id] }));
   };
 
   // Server already sorts pinned notes first, then by date desc.
@@ -238,9 +244,12 @@ export default function NotesModule({ currentRole, currentUserName, currentUserI
                   <h4 className="font-extrabold text-sm text-slate-900 group-hover:text-teal-950 transition leading-snug">
                     {note.title}
                   </h4>
-                  <p className="text-xs text-slate-700/90 font-medium leading-relaxed line-clamp-4 whitespace-pre-line">
+                  <p className={`text-xs text-slate-700/90 font-medium leading-relaxed whitespace-pre-line ${expandedNotes[note.id] ? '' : 'line-clamp-4'}`}>
                     {note.content}
                   </p>
+                  {note.content.length > 220 && <button type="button" onClick={(e) => handleToggleNoteContent(note.id, e)} className="text-[10px] font-extrabold text-teal-800 underline decoration-teal-300 underline-offset-2 hover:text-teal-950">
+                    {expandedNotes[note.id] ? 'View less' : 'View more'}
+                  </button>}
                 </div>
               </div>
 
