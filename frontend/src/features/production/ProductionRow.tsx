@@ -59,6 +59,13 @@ export function PublishCell({ row, a }: { row: ProductionDesignDoc; a: RowAction
   );
 }
 
+export function DateCell({ row }: { row: ProductionDesignDoc }) {
+  const date = row.productionDate || (row.createdAt
+    ? new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kathmandu', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(row.createdAt))
+    : '');
+  return <div className="border-r border-slate-50 px-2.5 py-2.5 text-xs font-semibold text-slate-700">{date || '—'}</div>;
+}
+
 export function IndexCell({ row, index, a }: { row: ProductionDesignDoc; index: number; a: RowActions }) {
   return (
     <div className="px-2.5 py-2.5 border-r border-slate-50">

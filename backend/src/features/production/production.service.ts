@@ -20,6 +20,7 @@ export interface ListProductionOptions {
   campaign?: string;
   status?: string;
   designer?: string;
+  productionDate?: string;
 }
 
 function buildFilter(options: ListProductionOptions): FilterQuery<ProductionDesignDoc> {
@@ -40,11 +41,26 @@ function buildFilter(options: ListProductionOptions): FilterQuery<ProductionDesi
   if (options.designer) {
     filter.designer = options.designer;
   }
+  if (options.productionDate) {
+    const startOfNepalDay = new Date(`${options.productionDate}T00:00:00+05:45`);
+    const endOfNepalDay = new Date(startOfNepalDay.getTime() + 24 * 60 * 60 * 1000);
+    // Keep date filtering useful for designs created before productionDate was
+    // introduced. New rows use the explicit field; legacy rows fall back to
+    // their creation timestamp for the selected Nepal calendar day.
+    filter.$or = [
+      { productionDate: options.productionDate },
+      { productionDate: { $exists: false }, createdAt: { $gte: startOfNepalDay, $lt: endOfNepalDay } },
+    ];
+  }
 
   return filter;
 }
 
-const ALLOWED_SORT_FIELDS = new Set(['createdAt', 'updatedAt', 'campaign', 'status', 'publishDate']);
+const ALLOWED_SORT_FIELDS = new Set(['createdAt', 'updatedAt', 'campaign', 'status', 'publishDate', 'productionDate']);
+
+function currentNepalDate() {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kathmandu', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+}
 
 export async function listDesigners() {
   const users = await User.find({ isActive: true, isDeleted: { $ne: true } }).select('name email').sort({ name: 1, _id: 1 }).lean();
@@ -99,6 +115,7 @@ export async function createDesign(
   await ensureActiveDesigner(data.designer);
   const design = await ProductionDesign.create({
     businessId: data.businessId,
+    productionDate: currentNepalDate(),
     campaign: data.campaign,
     brief: data.brief ?? '',
     contentTitle: data.contentTitle ?? '',
@@ -238,5 +255,6 @@ export function buildListOptions(query: Record<string, unknown>): ListProduction
     campaign: query.campaign as string | undefined,
     status: query.status as string | undefined,
     designer: query.designer as string | undefined,
+    productionDate: query.productionDate as string | undefined,
   };
 }

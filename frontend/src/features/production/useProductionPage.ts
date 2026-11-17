@@ -17,7 +17,7 @@ export function useProductionPage({ user, canManage, enabled, active }: Props) {
   const f = useProductionFilters(user, businesses.map((b) => b.name));
   const selectedBusiness = businesses.find((b) => b.name === f.business) ?? null;
   const selectedBusinessId = selectedBusiness?.id ?? null;
-  const { designs, setDesigns, loading, savingId, setSavingId, mutate: baseMutate } = useProductionDesigns(enabled && active ? selectedBusinessId : null);
+  const { designs, setDesigns, loading, savingId, setSavingId, mutate: baseMutate } = useProductionDesigns(enabled && active ? selectedBusinessId : null, f.productionDate);
   const { businessRows, campaigns, groups } = useProductionGroups(designs, f, selectedBusinessId);
   const [adding, setAdding] = useState(false);
   const [showCreateDesign, setShowCreateDesign] = useState(false);

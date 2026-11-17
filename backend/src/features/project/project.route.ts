@@ -28,6 +28,8 @@ router.delete('/:id/variables/:subId', requirePermission('projects:update'), val
 
 router.post('/:id/tasks', requirePermission('projects:update'), validate(projectValidation.addTaskSchema), projectController.addTask);
 router.patch('/:id/tasks/:subId', requirePermission('projects:update'), validate(projectValidation.updateTaskSchema), projectController.updateTask);
+router.post('/:id/tasks/:subId/submit-review', requirePermission('projects:view'), validate(projectValidation.submitTaskReviewSchema), projectController.submitTaskReview);
+router.patch('/:id/tasks/:subId/review', requirePermission('projects:view'), validate(projectValidation.reviewTaskSchema), projectController.reviewTask);
 router.post('/:id/tasks/:subId/comments', requirePermission('projects:update'), validate(projectValidation.addCommentSchema), projectController.addComment);
 router.delete('/:id/tasks/:subId', requirePermission('projects:update'), validate(projectValidation.deleteTaskSchema), projectController.deleteTask);
 

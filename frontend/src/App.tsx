@@ -507,6 +507,7 @@ export default function App() {
                       employees={workspace.employees}
                       currentRole={currentRole}
                       currentUserId={currentUserNonNull.id}
+                      currentEmployeeId={currentUserNonNull.employeeId}
                       currentUserName={currentUserNonNull.name}
                       onAddNotification={workspace.addNotification}
                     />
@@ -538,6 +539,7 @@ export default function App() {
                       employees={workspace.employees}
                       currentRole={currentRole}
                       currentUserId={currentUserNonNull.id}
+                      currentEmployeeId={currentUserNonNull.employeeId}
                       currentUserName={currentUserNonNull.name}
                       onAddNotification={workspace.addNotification}
                     />

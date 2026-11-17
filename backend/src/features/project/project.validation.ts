@@ -176,6 +176,23 @@ export const updateTaskSchema = {
   headers: commonHeadersSchema,
 };
 
+export const submitTaskReviewSchema = {
+  body: z.object({}),
+  query: z.object({}),
+  params: subIdParamsSchema,
+  headers: commonHeadersSchema,
+};
+
+export const reviewTaskSchema = {
+  body: z.object({
+    decision: z.enum(['APPROVED', 'CHANGES_REQUESTED']),
+    feedback: z.string().trim().max(2000).optional().default(''),
+  }),
+  query: z.object({}),
+  params: subIdParamsSchema,
+  headers: commonHeadersSchema,
+};
+
 export const deleteTaskSchema = {
   body: z.object({}),
   query: z.object({}),

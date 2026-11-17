@@ -224,6 +224,12 @@ export interface Task {
   dueDate: string; // YYYY-MM-DD
   estimatedHours: number;
   status: 'Assigned' | 'Pending' | 'In Progress' | 'Blocked' | 'Completed' | 'Cancelled';
+  reviewStatus?: 'NONE' | 'PENDING' | 'APPROVED' | 'CHANGES_REQUESTED';
+  completionSubmittedAt?: string | null;
+  completionSubmittedBy?: string;
+  reviewFeedback?: string;
+  reviewedAt?: string | null;
+  reviewedBy?: string;
   attachments: { name: string; size: string; url: string }[];
   tags: string[];
   createdAt?: string; // ISO string

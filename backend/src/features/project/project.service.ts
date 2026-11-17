@@ -444,6 +444,96 @@ export async function updateTask(
   return updated;
 }
 
+interface TaskReviewActor {
+  id: string;
+  name: string;
+  employeeId?: string | null;
+  role: string;
+  permissions: string[];
+}
+
+const TASK_REVIEWER_ROLES = new Set(['Super Admin', 'HR', 'Manager', 'Team Lead']);
+
+function canReviewTask(actor: Pick<TaskReviewActor, 'role' | 'permissions'>): boolean {
+  return TASK_REVIEWER_ROLES.has(actor.role) || actor.permissions.includes('projects:manage');
+}
+
+export async function submitTaskForReview(
+  id: string,
+  taskId: string,
+  actor: Pick<TaskReviewActor, 'id' | 'employeeId'>,
+): Promise<Lean<Project>> {
+  const project = await Project.findById(id).lean();
+  if (!project) throw ApiError.notFound('Project not found');
+
+  const target = project.tasks.find((task) => task._id.toString() === taskId);
+  if (!target) throw ApiError.notFound('Task not found');
+
+  const actorIds = new Set([actor.id, actor.employeeId].filter(Boolean).map(String));
+  const assignees = Array.isArray(target.assignedToId) ? target.assignedToId.map(String) : [];
+  if (!assignees.some((assigneeId) => actorIds.has(assigneeId))) {
+    throw ApiError.forbidden('Only an assigned team member can submit this task for review');
+  }
+  if (target.status === 'Completed' || target.status === 'Cancelled') {
+    throw ApiError.conflict('This task is already closed');
+  }
+  if (target.reviewStatus === 'PENDING') {
+    throw ApiError.conflict('This task is already awaiting review');
+  }
+
+  const updated = await Project.findOneAndUpdate(
+    { _id: id, 'tasks._id': taskId },
+    {
+      $set: {
+        'tasks.$.reviewStatus': 'PENDING',
+        'tasks.$.completionSubmittedAt': new Date(),
+        'tasks.$.completionSubmittedBy': actor.employeeId || actor.id,
+        'tasks.$.reviewFeedback': '',
+      },
+    },
+    { new: true, runValidators: true },
+  ).lean();
+  if (!updated) throw ApiError.notFound('Project or task not found');
+  return updated;
+}
+
+export async function reviewTask(
+  id: string,
+  taskId: string,
+  decision: 'APPROVED' | 'CHANGES_REQUESTED',
+  feedback: string,
+  actor: TaskReviewActor,
+): Promise<Lean<Project>> {
+  if (!canReviewTask(actor)) {
+    throw ApiError.forbidden('Only an authorized project reviewer can review tasks');
+  }
+
+  const project = await Project.findById(id).lean();
+  if (!project) throw ApiError.notFound('Project not found');
+  const target = project.tasks.find((task) => task._id.toString() === taskId);
+  if (!target) throw ApiError.notFound('Task not found');
+  if (target.reviewStatus !== 'PENDING') {
+    throw ApiError.conflict('This task has no pending review');
+  }
+
+  const approved = decision === 'APPROVED';
+  const updated = await Project.findOneAndUpdate(
+    { _id: id, 'tasks._id': taskId },
+    {
+      $set: {
+        'tasks.$.reviewStatus': approved ? 'APPROVED' : 'CHANGES_REQUESTED',
+        'tasks.$.status': approved ? 'Completed' : 'In Progress',
+        'tasks.$.reviewFeedback': feedback.trim(),
+        'tasks.$.reviewedAt': new Date(),
+        'tasks.$.reviewedBy': actor.id,
+      },
+    },
+    { new: true, runValidators: true },
+  ).lean();
+  if (!updated) throw ApiError.notFound('Project or task not found');
+  return updated;
+}
+
 export async function deleteTask(id: string, taskId: string): Promise<Lean<Project>> {
   const project = await Project.findByIdAndUpdate(
     id,
