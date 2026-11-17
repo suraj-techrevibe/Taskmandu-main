@@ -10,6 +10,7 @@ const attendanceSchema = new Schema(
     date: { type: String, required: true, index: true },
     status: { type: String, enum: ATTENDANCE_STATUSES, default: 'Present', index: true },
     workingHours: { type: Number, default: 0 },
+    leaveRequestId: { type: String, default: null, index: true },
   },
   {
     timestamps: true,

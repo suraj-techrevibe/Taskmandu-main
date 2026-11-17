@@ -15,7 +15,7 @@ export async function confirmBusinessDialog(p: ProductionPage, name: string) {
     const before = dialog.business.name;
     const updated = await productionApi.renameProductionBusiness(dialog.business.id, name);
     p.setBusinesses((prev) => prev.map((business) => business.id === updated.id ? { ...business, name: updated.name } : business).sort((a, b) => a.name.localeCompare(b.name)));
-    if (f.business === before) f.setBusiness(updated.name);
+    if (f.business === before) p.selectBusiness(updated.name);
     setDialog(null);
     toast.success('Business renamed');
   }

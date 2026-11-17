@@ -450,6 +450,8 @@ export default function App() {
                       currentUserId={currentUserNonNull.id}
                       onAddLeaveRequest={workspace.handleAddLeaveRequest}
                       onActionLeaveRequest={workspace.handleActionLeaveRequest}
+                      onRequestLeaveCorrection={workspace.handleRequestLeaveCorrection}
+                      onActionLeaveCorrection={workspace.handleActionLeaveCorrection}
                     />
                   </PermissionGate>
                 }
@@ -466,7 +468,7 @@ export default function App() {
                 path="/admin/company-calendar"
                 element={
                   <PermissionGate permissions={['leaves:approve']} effectivePermissions={effectivePermissions}>
-                    <CalendarAdminModule />
+                    <CalendarAdminModule employees={workspace.employees} />
                   </PermissionGate>
                 }
               />

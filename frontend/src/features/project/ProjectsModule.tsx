@@ -31,7 +31,8 @@ import {
   Paperclip,
   Upload,
   UserCheck,
-  X
+  X,
+  Loader2
 } from 'lucide-react';
 import { Employee, Role, Task, SubTask, ProjectMember } from '../../types';
 import RichTextEditor from '../../components/RichTextEditor';
@@ -223,6 +224,7 @@ export default function ProjectsModule({
   const [newTaskDue, setNewTaskDue] = useState(todayStr);
   const [newTaskEst, setNewTaskEst] = useState(4);
   const [newTaskTagString, setNewTaskTagString] = useState('Feature, Code');
+  const [creatingTask, setCreatingTask] = useState(false);
 
   // Form Fields: Edit Scoped Task
   const [isEditTaskOpen, setIsEditTaskOpen] = useState(false);
@@ -595,9 +597,9 @@ export default function ProjectsModule({
   };
 
   // Task Handlers
-  const handleAddScopedTask = (e: React.FormEvent) => {
+  const handleAddScopedTask = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newTaskTitle.trim() || !newTaskDesc.trim() || !activeProject) return;
+    if (!newTaskTitle.trim() || !newTaskDesc.trim() || !activeProject || creatingTask) return;
 
     const tags = newTaskTagString.split(',').map(t => t.trim()).filter(Boolean);
 
@@ -616,39 +618,38 @@ export default function ProjectsModule({
       subTasks: []
     };
 
-    setProjects(prev => prev.map(p => {
-      if (p.id === activeProject.id) {
-        return {
-          ...p,
-          tasks: [...p.tasks, newTask]
-        };
-      }
-      return p;
-    }));
-
-    setNewTaskTitle('');
-    setNewTaskDesc('');
-    setNewTaskTagString('Feature, Code');
-    setIsAddTaskOpen(false);
-
-    projectApi.addProjectTask(activeProject.id, {
-      title: newTask.title,
-      description: newTask.description,
-      assignedToId: newTask.assignedToId,
-      assignedByName: newTaskAssigneeIds.length > 0
-        ? newTaskAssigneeIds.map(id => {
-            const emp = employees.find(e => e.id === id);
-            return emp ? `${emp.firstName} ${emp.lastName}` : '';
-          }).filter(Boolean).join(', ')
-        : '',
-      priority: newTask.priority,
-      dueDate: newTask.dueDate,
-      estimatedHours: newTask.estimatedHours,
-      tags: newTask.tags,
-    }).then(replaceProject).catch(() => {});
+    setCreatingTask(true);
+    try {
+      const server = await projectApi.addProjectTask(activeProject.id, {
+        title: newTask.title,
+        description: newTask.description,
+        assignedToId: newTask.assignedToId,
+        assignedByName: newTaskAssigneeIds.length > 0
+          ? newTaskAssigneeIds.map(id => {
+              const emp = employees.find(e => e.id === id);
+              return emp ? `${emp.firstName} ${emp.lastName}` : '';
+            }).filter(Boolean).join(', ')
+          : '',
+        priority: newTask.priority,
+        dueDate: newTask.dueDate,
+        estimatedHours: newTask.estimatedHours,
+        tags: newTask.tags,
+      });
+      replaceProject(server);
+      setNewTaskTitle('');
+      setNewTaskDesc('');
+      setNewTaskTagString('Feature, Code');
+      setNewTaskAssigneeIds([]);
+      setIsAddTaskOpen(false);
+    } catch {
+      // The API layer displays the error and the form remains open for retry.
+      return;
+    } finally {
+      setCreatingTask(false);
+    }
 
     // Notification trigger
-    const assigneeNames = newTaskAssigneeIds.map(id => {
+    const assigneeNames = newTask.assignedToId.map(id => {
       const emp = employees.find(e => e.id === id);
       return emp ? `${emp.firstName} ${emp.lastName}` : '';
     }).filter(Boolean);
@@ -2553,9 +2554,11 @@ export default function ProjectsModule({
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2.5 bg-teal-800 hover:bg-teal-700 text-white rounded-xl text-xs font-bold transition shadow-sm cursor-pointer"
+                  disabled={creatingTask}
+                  className="inline-flex min-w-28 items-center justify-center gap-2 px-4 py-2.5 bg-teal-800 hover:bg-teal-700 text-white rounded-xl text-xs font-bold transition shadow-sm cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  Create Task
+                  {creatingTask && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                  {creatingTask ? 'Creating…' : 'Create Task'}
                 </button>
               </div>
 

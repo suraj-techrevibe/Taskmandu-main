@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import type { AuthUser } from '../../types';
 import * as productionApi from '../../services/production';
 import type { ProductionBusinessDoc, ProductionDesignDoc } from '../../services/production';
@@ -10,6 +11,7 @@ import type { NewDesignInput } from './CreateDesignDialog';
 interface Props { user: AuthUser; canManage: boolean; enabled: boolean; active: boolean; }
 
 export function useProductionPage({ user, canManage, enabled, active }: Props) {
+  const navigate = useNavigate();
   const { businesses, setBusinesses, loadingBusinesses } = useProductionBusinesses(enabled);
   const { designers, loadingDesigners } = useProductionDesigners(enabled);
   const f = useProductionFilters(user, businesses.map((b) => b.name));
@@ -99,7 +101,9 @@ export function useProductionPage({ user, canManage, enabled, active }: Props) {
     setAdding(true);
     try {
       const created = await productionApi.createProductionDesign({ businessId: selectedBusiness.id, ...input });
-      setDesigns((prev) => [...prev, created]);
+      // Keep the optimistic list in the same order as the API, which sorts
+      // production designs by newest `createdAt` first.
+      setDesigns((prev) => [created, ...prev]);
       setBusinesses((prev) => prev.map((b) => (b.id === selectedBusiness.id ? { ...b, designCount: b.designCount + 1 } : b)));
       toast.success('Design idea added');
       return true;
@@ -157,6 +161,7 @@ export function useProductionPage({ user, canManage, enabled, active }: Props) {
   const selectBusiness = (name: string) => {
     f.setBusiness(name);
     f.setFCampaign('All'); f.setFStatus('All'); f.setFDesigner('All');
+    navigate(`/production?tab=${encodeURIComponent(name)}`);
   };
   return { f, businesses, setBusinesses, loadingBusinesses, designers, loadingDesigners, businessRows, campaigns, groups, designs, setDesigns, loading, adding, showCreateDesign, setShowCreateDesign, createDesignCampaign, openCreateDesign, editingCampaign, setEditingCampaign, renamingCampaign, renameCampaign, editingDesign, setEditingDesign, editingDesignBusy, saveDesign, movingDesign, setMovingDesign, movingDesignBusy, moveDesign, dialog, setDialog, pendingDelete, setPendingDelete, deleting, confirmDelete, isBoss, actionFor, handleAdd, requestCampaignDelete, selectBusiness };
 }

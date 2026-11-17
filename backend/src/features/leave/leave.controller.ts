@@ -14,6 +14,33 @@ const canViewAllLeaves = (req: Request): boolean =>
 const callerEmployeeId = (req: Request): string =>
   req.user?.employeeId ?? req.user!.id;
 
+const canManageLeaveBalance = (req: Request): boolean =>
+  req.user?.permissions?.includes('leaves:approve') ?? false;
+
+export const getLeaveBalance = catchAsync(async (req: Request, res: Response) => {
+  const employeeId = req.params.employeeId;
+  if (!canManageLeaveBalance(req) && employeeId !== callerEmployeeId(req)) {
+    throw ApiError.forbidden('You do not have permission to view this leave balance');
+  }
+  const balance = await leaveService.getLeaveBalance(employeeId);
+  res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Leave balance fetched', balance));
+});
+
+export const updateLeaveBalance = catchAsync(async (req: Request, res: Response) => {
+  const balance = await leaveService.updateLeaveBalance(req.params.employeeId, req.body);
+  res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Leave balance updated', balance));
+});
+
+export const getLeavePolicy = catchAsync(async (_req: Request, res: Response) => {
+  const policy = await leaveService.getLeavePolicy();
+  res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Leave policy fetched', policy));
+});
+
+export const updateLeavePolicy = catchAsync(async (req: Request, res: Response) => {
+  const policy = await leaveService.updateLeavePolicy(req.body, req.user!.id);
+  res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Leave policy updated', policy));
+});
+
 export const createLeave = catchAsync(async (req: Request, res: Response) => {
   const { employeeId, startDate, endDate, leaveType, reason } = req.body as {
     employeeId?: string;
@@ -71,6 +98,25 @@ export const actionLeave = catchAsync(async (req: Request, res: Response) => {
     name: req.user!.name,
   });
   res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, `Leave request ${status.toLowerCase()}`, leave));
+});
+
+export const requestLeaveCorrection = catchAsync(async (req: Request, res: Response) => {
+  const leave = await leaveService.requestLeaveCorrection(
+    req.params.id,
+    callerEmployeeId(req),
+    req.body.reason,
+  );
+  res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Leave correction requested', leave));
+});
+
+export const actionLeaveCorrection = catchAsync(async (req: Request, res: Response) => {
+  const leave = await leaveService.actionLeaveCorrection(
+    req.params.id,
+    req.body.decision,
+    req.body.notes ?? '',
+    req.user!.id,
+  );
+  res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, `Leave correction ${req.body.decision.toLowerCase()}`, leave));
 });
 
 export const deleteLeave = catchAsync(async (req: Request, res: Response) => {

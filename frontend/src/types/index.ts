@@ -254,10 +254,16 @@ export interface LeaveRequest {
   endDate: string; // YYYY-MM-DD
   leaveType: 'Sick Leave' | 'Casual Leave' | 'Annual Leave' | 'Maternity/Paternity Leave' | 'Unpaid Leave';
   reason: string;
-  status: 'Pending' | 'Approved' | 'Rejected';
+  status: 'Pending' | 'Approved' | 'Rejected' | 'Cancelled';
   createdAt: string; // ISO String
   actionedAt?: string; // ISO String
   managerNotes?: string;
+  requestedDays?: number;
+  netDeductibleDays?: number;
+  correctionStatus?: 'NONE' | 'PENDING' | 'APPROVED' | 'REJECTED';
+  correctionReason?: string;
+  correctionRequestedAt?: string;
+  correctionNotes?: string;
 }
 
 export interface Department {

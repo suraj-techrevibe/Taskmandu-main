@@ -110,6 +110,7 @@ export default function ProjectBoardPage({
   const [newDue, setNewDue] = useState(new Date().toISOString().slice(0, 10));
   const [newEst, setNewEst] = useState(4);
   const [newTags, setNewTags] = useState('');
+  const [creatingTask, setCreatingTask] = useState(false);
   const [confirmDeleteProject, setConfirmDeleteProject] = useState(false);
   const [deletingProject, setDeletingProject] = useState(false);
 
@@ -191,9 +192,9 @@ export default function ProjectBoardPage({
       .finally(() => setDeletingProject(false));
   };
 
-  const handleCreateTask = (e: React.FormEvent) => {
+  const handleCreateTask = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!project || !newTitle.trim() || !newDesc.trim()) return;
+    if (!project || !newTitle.trim() || !newDesc.trim() || creatingTask) return;
 
     const tags = newTags.split(',').map((t) => t.trim()).filter(Boolean);
     const assigneeNames = newAssigneeIds.map(id => {
@@ -201,8 +202,9 @@ export default function ProjectBoardPage({
       return emp ? `${emp.firstName} ${emp.lastName}` : '';
     }).filter(Boolean);
 
-    projectApi
-      .addProjectTask(project._id, {
+    setCreatingTask(true);
+    try {
+      const server = await projectApi.addProjectTask(project._id, {
         title: newTitle.trim(),
         description: newDesc.trim(),
         assignedToId: newAssigneeIds,
@@ -211,22 +213,24 @@ export default function ProjectBoardPage({
         dueDate: newDue,
         estimatedHours: newEst,
         tags,
-      })
-      .then((server) => {
-        replaceProject(server);
-        setIsCreateOpen(false);
-        setNewTitle('');
-        setNewDesc('');
-        setNewTags('');
-        setNewAssigneeIds([]);
-        toast.success('Task created.');
-        onAddNotification(
-          'New Scoped Task',
-          `Task "${newTitle.trim()}" was added to ${project.name} (${prefillStatus}).`,
-          'task',
-        );
-      })
-      .catch(() => {});
+      });
+      replaceProject(server);
+      setIsCreateOpen(false);
+      setNewTitle('');
+      setNewDesc('');
+      setNewTags('');
+      setNewAssigneeIds([]);
+      toast.success('Task created.');
+      onAddNotification(
+        'New Scoped Task',
+        `Task "${newTitle.trim()}" was added to ${project.name} (${prefillStatus}).`,
+        'task',
+      );
+    } catch {
+      // The API layer displays the error and the form remains open for retry.
+    } finally {
+      setCreatingTask(false);
+    }
   };
 
   const openCreateFor = (status: Task['status']) => {
@@ -572,9 +576,11 @@ export default function ProjectBoardPage({
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2.5 bg-teal-800 hover:bg-teal-700 text-white rounded-xl text-xs font-bold transition shadow-sm cursor-pointer"
+                  disabled={creatingTask}
+                  className="inline-flex min-w-28 items-center justify-center gap-2 px-4 py-2.5 bg-teal-800 hover:bg-teal-700 text-white rounded-xl text-xs font-bold transition shadow-sm cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  Create Task
+                  {creatingTask && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                  {creatingTask ? 'Creating…' : 'Create Task'}
                 </button>
               </div>
             </form>

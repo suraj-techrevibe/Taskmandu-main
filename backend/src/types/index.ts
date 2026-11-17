@@ -48,7 +48,7 @@ export const LEAVE_TYPES = [
 ] as const;
 export type LeaveType = (typeof LEAVE_TYPES)[number];
 
-export const LEAVE_STATUSES = ['Pending', 'Approved', 'Rejected'] as const;
+export const LEAVE_STATUSES = ['Pending', 'Approved', 'Rejected', 'Cancelled'] as const;
 export type LeaveStatus = (typeof LEAVE_STATUSES)[number];
 
 export const HOLIDAY_CATEGORIES = ['NATIONAL', 'REGIONAL', 'RELIGIOUS', 'GENDER_SPECIFIC', 'OPTIONAL'] as const;

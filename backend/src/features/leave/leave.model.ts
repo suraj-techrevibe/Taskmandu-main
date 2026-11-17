@@ -20,6 +20,13 @@ const leaveSchema = new Schema(
       default: [],
     },
     calculationVersion: { type: Number, default: 1 },
+    affectedRosterIds: { type: [String], default: [] },
+    correctionStatus: { type: String, enum: ['NONE', 'PENDING', 'APPROVED', 'REJECTED'], default: 'NONE', index: true },
+    correctionReason: { type: String, trim: true, maxlength: 2000, default: '' },
+    correctionRequestedAt: { type: Date, default: null },
+    correctionActionedAt: { type: Date, default: null },
+    correctionActionedById: { type: String, default: null },
+    correctionNotes: { type: String, trim: true, maxlength: 2000, default: '' },
   },
   {
     timestamps: true,

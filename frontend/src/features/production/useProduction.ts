@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import type { AuthUser } from '../../types';
 import * as productionApi from '../../services/production';
 import type { ProductionBusinessDoc, ProductionDesignDoc, ProductionLens, ProductionDesignerOption } from '../../services/production';
@@ -88,17 +89,23 @@ export interface ProductionFilters {
 }
 
 export function useProductionFilters(user: AuthUser, businessNames: string[]) {
+  const location = useLocation();
   const [business, setBusiness] = useState('');
   const [lens, setLens] = useState<ProductionLens>('Boss');
   const [fCampaign, setFCampaign] = useState('All');
   const [fStatus, setFStatus] = useState('All');
   const [fDesigner, setFDesigner] = useState('All');
   const [search, setSearch] = useState('');
+  const queryBusiness = location.pathname === '/production'
+    ? new URLSearchParams(location.search).get('tab')
+    : null;
+
   useEffect(() => {
     if (businessNames.length === 0 && business) setBusiness('');
-    if (!business && businessNames.length > 0) setBusiness(businessNames[0]);
-    if (business && businessNames.length > 0 && !businessNames.includes(business)) setBusiness(businessNames[0]);
-  }, [business, businessNames]);
+    if (businessNames.length === 0) return;
+    const restoredBusiness = queryBusiness && businessNames.includes(queryBusiness) ? queryBusiness : businessNames[0];
+    if (business !== restoredBusiness) setBusiness(restoredBusiness);
+  }, [business, businessNames, queryBusiness]);
   return { business, setBusiness, lens, setLens, fCampaign, setFCampaign, fStatus, setFStatus, fDesigner, setFDesigner, search, setSearch, user };
 }
 
