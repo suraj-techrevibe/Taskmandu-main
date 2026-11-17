@@ -5,13 +5,19 @@ import { ApiError } from '../../utils/ApiError';
 import { adToBs, bsToAd, getBsMonthInfo } from '../../lib/nepali-date';
 import * as holidayService from './holiday.service';
 import { catchAsync } from '../../utils/catchAsync';
+import { isValidObjectId } from 'mongoose';
+import { Employee } from '../employee/employee.model';
 
-const callerEmployeeId = (req: Request): string => req.user?.employeeId ?? req.user!.id;
+const callerEmployeeId = (req: Request): string | undefined => req.user?.employeeId ?? undefined;
 
 export const listHolidays = catchAsync(async (req: Request, res: Response) => {
-  const employeeId = typeof req.query.employeeId === 'string' && req.user?.permissions?.includes('leaves:approve')
+  const requestedEmployeeId = typeof req.query.employeeId === 'string' && req.user?.permissions?.includes('leaves:approve')
     ? req.query.employeeId
     : callerEmployeeId(req);
+  const employee = requestedEmployeeId && isValidObjectId(requestedEmployeeId)
+    ? await Employee.findById(requestedEmployeeId).lean()
+    : null;
+  const employeeId = employee ? requestedEmployeeId : undefined;
   let from = String(req.query.from ?? '');
   let to = String(req.query.to ?? '');
   if (!from || !to) {

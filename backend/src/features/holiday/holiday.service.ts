@@ -40,9 +40,9 @@ export async function getEmployeeProfile(employeeId: string): Promise<EmployeeHo
 export async function listApplicableHolidays(
   from: string,
   to: string,
-  employeeId: string,
+  employeeId?: string,
 ) {
-  const profile = await getEmployeeProfile(employeeId);
+  const profile = employeeId ? await getEmployeeProfile(employeeId) : {};
   const holidays = await Holiday.find({
     isActive: true,
     adDate: { $lte: to },

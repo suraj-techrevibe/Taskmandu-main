@@ -5,12 +5,18 @@ import { catchAsync } from '../../utils/catchAsync';
 import { listCalendarEvents } from './calendar.service';
 import { adToBs, getBsMonthInfo } from '../../lib/nepali-date';
 import { Employee } from '../employee/employee.model';
+import { isValidObjectId } from 'mongoose';
 
-const callerEmployeeId = (req: Request): string => req.user?.employeeId ?? req.user!.id;
+const callerEmployeeId = (req: Request): string | undefined => req.user?.employeeId ?? undefined;
 
 export const listEvents = catchAsync(async (req: Request, res: Response) => {
-  const employeeId = callerEmployeeId(req);
-  const employee = await Employee.findById(employeeId).lean();
+  const linkedEmployeeId = callerEmployeeId(req);
+  const employee = linkedEmployeeId && isValidObjectId(linkedEmployeeId)
+    ? await Employee.findById(linkedEmployeeId).lean()
+    : null;
+  // Super Admins and other non-employee accounts may carry a stale or
+  // non-Employee employeeId. Treat those users as company-calendar viewers.
+  const employeeId = employee ? linkedEmployeeId : undefined;
   const events = await listCalendarEvents({
     from: String(req.query.from),
     to: String(req.query.to),

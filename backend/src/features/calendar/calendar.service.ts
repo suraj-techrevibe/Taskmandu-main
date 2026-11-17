@@ -1,15 +1,16 @@
 import { CalendarEvent } from './calendar-event.model';
 import { Leave } from '../leave/leave.model';
+import { Attendance } from '../attendance/attendance.model';
 import { getDatesInRange, adToBs } from '../../lib/nepali-date';
 import { listApplicableHolidays } from '../holiday/holiday.service';
 
 export async function listCalendarEvents(options: {
   from: string;
   to: string;
-  employeeId: string;
+  employeeId?: string;
   department?: string;
 }) {
-  const [holidays, companyEvents, leaves] = await Promise.all([
+  const [holidays, companyEvents, leaves, attendance] = await Promise.all([
     listApplicableHolidays(options.from, options.to, options.employeeId),
     CalendarEvent.find({
       isActive: true,
@@ -17,20 +18,28 @@ export async function listCalendarEvents(options: {
       endDateAd: { $gte: options.from },
       $or: [
         { visibility: 'COMPANY' },
-        { visibility: 'EMPLOYEE', applicableEmployees: options.employeeId },
+        ...(options.employeeId ? [{ visibility: 'EMPLOYEE', applicableEmployees: options.employeeId }] : []),
         ...(options.department ? [{ visibility: 'DEPARTMENT', applicableDepartments: options.department }] : []),
       ],
     }).sort({ startDateAd: 1 }).lean(),
-    Leave.find({
-      employeeId: options.employeeId,
-      status: { $in: ['Pending', 'Approved'] },
-      startDate: { $lte: options.to },
-      endDate: { $gte: options.from },
-    }).sort({ startDate: 1 }).lean(),
+    options.employeeId
+      ? Leave.find({
+          employeeId: options.employeeId,
+          status: { $in: ['Pending', 'Approved'] },
+          startDate: { $lte: options.to },
+          endDate: { $gte: options.from },
+        }).sort({ startDate: 1 }).lean()
+      : Promise.resolve([]),
+    options.employeeId
+      ? Attendance.find({
+          employeeId: options.employeeId,
+          date: { $gte: options.from, $lte: options.to },
+        }).sort({ date: 1, checkInTime: 1 }).lean()
+      : Promise.resolve([]),
   ]);
 
   const events = [
-    ...holidays.filter((holiday) => holiday.isApplicable).map((holiday) => ({
+    ...(options.employeeId ? holidays.filter((holiday) => holiday.isApplicable) : holidays).map((holiday) => ({
       id: `holiday-${holiday._id}`,
       title: holiday.titleEn,
       titleNp: holiday.titleNp,
@@ -73,6 +82,26 @@ export async function listCalendarEvents(options: {
         color: leave.status === 'Pending' ? '#f59e0b' : '#10b981',
         source: 'LEAVE',
         status: leave.status,
+      };
+    }),
+    ...attendance.map((record) => {
+      const checkIn = record.checkInTime ? new Date(record.checkInTime).toISOString().slice(11, 16) : null;
+      const checkOut = record.checkOutTime ? new Date(record.checkOutTime).toISOString().slice(11, 16) : null;
+      const bs = adToBs(record.date);
+      return {
+        id: `attendance-${record._id}`,
+        title: checkIn && checkOut ? `Attendance · ${checkIn}–${checkOut}` : checkIn ? `Checked in · ${checkIn}` : 'Attendance',
+        category: 'ATTENDANCE',
+        startDateAd: record.date,
+        endDateAd: record.date,
+        startDateBs: bs.bsDate,
+        endDateBs: bs.bsDate,
+        startTime: checkIn,
+        endTime: checkOut,
+        isAllDay: false,
+        color: '#0f766e',
+        source: 'ATTENDANCE',
+        status: record.status,
       };
     }),
   ];

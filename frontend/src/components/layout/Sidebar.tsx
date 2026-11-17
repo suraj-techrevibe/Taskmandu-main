@@ -75,7 +75,7 @@ const NAV_GROUPS: {
         { id: 'attendance', label: 'Attendance Check-In', icon: <Clock className="w-4 h-4" />, permissions: ['attendance:view'] },
         { id: 'departments', label: 'Departments', icon: <Building2 className="w-4 h-4" />, permissions: ['departments:view'] },
         { id: 'leave', label: 'Leave Management', icon: <Umbrella className="w-4 h-4" />, permissions: ['leaves:view'] },
-        { id: 'calendar', label: 'Company Calendar', icon: <Calendar className="w-4 h-4" />, permissions: ['leaves:view'] },
+        { id: 'calendar', label: 'Company Calendar', icon: <Calendar className="w-4 h-4" />, permissions: [] },
         { id: 'onboarding', label: 'Employee Onboarding', icon: <Users className="w-4 h-4" />, permissions: ['onboarding:manage'] },
         { id: 'offboarding', label: 'Exit / Offboarding', icon: <LogOut className="w-4 h-4" />, permissions: ['offboarding:view'] },
         { id: 'recruitment', label: 'Recruitment & Job Apps', icon: <Briefcase className="w-4 h-4" />, permissions: ['recruitment:view'] },

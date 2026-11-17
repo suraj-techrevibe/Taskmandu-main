@@ -10,13 +10,7 @@ const idParamsSchema = z.object({
   id: z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid leave id format'),
 });
 
-const employeeBalanceParamsSchema = z.object({
-  employeeId: z.string().trim().min(1).max(100),
-});
-
 const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must be in YYYY-MM-DD format');
-
-const balanceValue = z.coerce.number().int().min(0).max(365);
 
 const leaveBaseSchema = z.object({
   employeeId: z.string().trim().optional(),
@@ -95,23 +89,5 @@ export const deleteLeaveSchema = {
   body: z.object({}),
   query: z.object({}),
   params: idParamsSchema,
-  headers: commonHeadersSchema,
-};
-
-export const getLeaveBalanceSchema = {
-  body: z.object({}),
-  query: z.object({}),
-  params: employeeBalanceParamsSchema,
-  headers: commonHeadersSchema,
-};
-
-export const updateLeaveBalanceSchema = {
-  body: z.object({
-    annualLeave: balanceValue.optional(),
-    sickLeave: balanceValue.optional(),
-    casualLeave: balanceValue.optional(),
-  }).refine((data) => Object.keys(data).length > 0, 'At least one balance is required'),
-  query: z.object({}),
-  params: employeeBalanceParamsSchema,
   headers: commonHeadersSchema,
 };

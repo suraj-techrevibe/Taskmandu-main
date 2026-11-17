@@ -450,8 +450,6 @@ export default function App() {
                       currentUserId={currentUserNonNull.id}
                       onAddLeaveRequest={workspace.handleAddLeaveRequest}
                       onActionLeaveRequest={workspace.handleActionLeaveRequest}
-                      rosters={workspace.rosters}
-                      attendances={workspace.attendances}
                     />
                   </PermissionGate>
                 }
@@ -460,9 +458,7 @@ export default function App() {
               <Route
                 path="/calendar"
                 element={
-                  <PermissionGate permissions={['leaves:view']} effectivePermissions={effectivePermissions}>
-                    <CalendarModule onRequestLeave={(startDate, endDate) => navigate(`/leave?startDate=${startDate}&endDate=${endDate}`)} />
-                  </PermissionGate>
+                  <CalendarModule enableLeaveSelection={false} />
                 }
               />
 

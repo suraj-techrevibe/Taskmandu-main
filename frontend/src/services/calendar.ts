@@ -11,6 +11,8 @@ export interface CalendarEvent {
   startDateBs: string;
   endDateBs: string;
   isAllDay: boolean;
+  startTime?: string | null;
+  endTime?: string | null;
   color: string;
   source: string;
   status?: string;

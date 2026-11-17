@@ -29,7 +29,6 @@ export const PERMISSION_CATALOG: Permission[] = [
   { id: 'leaves:request', label: 'Request Leave', module: 'Leaves' },
   { id: 'leaves:cancel', label: 'Cancel Leave Requests', module: 'Leaves' },
   { id: 'leaves:configure', label: 'Configure Leave Policies', module: 'Leaves' },
-  { id: 'leaves:balance:manage', label: 'Manage Leave Balances', module: 'Leaves' },
   { id: 'calendar:view', label: 'View Calendar', module: 'Calendar' },
   { id: 'calendar:create', label: 'Create Calendar Events', module: 'Calendar' },
   { id: 'calendar:update', label: 'Update Calendar Events', module: 'Calendar' },
