@@ -14,6 +14,7 @@ import {
   getUsersByRoles,
   resolveUsersByEmployeeIds,
 } from '../../services/recipient-resolver.service';
+import { calculateLeaveDays } from './leave-calendar.service';
 
 const LEAVE_LINK = `${env.FRONTEND_URL}/leave`;
 
@@ -163,18 +164,6 @@ export async function updateLeaveBalance(
   return balance;
 }
 
-function getDatesInRange(startDate: string, endDate: string): string[] {
-  const dates: string[] = [];
-  const current = new Date(`${startDate}T00:00:00Z`);
-  const end = new Date(`${endDate}T00:00:00Z`);
-
-  while (current <= end) {
-    dates.push(current.toISOString().slice(0, 10));
-    current.setUTCDate(current.getUTCDate() + 1);
-  }
-  return dates;
-}
-
 export async function createLeave(
   data: {
     employeeId?: string;
@@ -196,6 +185,8 @@ export async function createLeave(
     employeeName = `${employee.firstName} ${employee.lastName}`;
   }
 
+  const calculation = await calculateLeaveDays(data.startDate, data.endDate, employeeId);
+
   const overlapping = await Leave.findOne({
     employeeId,
     status: { $ne: 'Rejected' },
@@ -216,6 +207,14 @@ export async function createLeave(
     leaveType: data.leaveType,
     reason: data.reason ?? '',
     status: 'Pending',
+    requestedDays: calculation.totalSelectedDays,
+    netDeductibleDays: calculation.netDeductibleDays,
+    excludedDays: calculation.days.filter((day) => day.reason).map((day) => ({
+      adDate: day.adDate,
+      reason: day.reason as 'WEEKLY_OFF' | 'HOLIDAY',
+      holidayId: day.holiday?.id,
+    })),
+    calculationVersion: 1,
   });
 
   const doc = leave.toObject();
@@ -244,10 +243,11 @@ export async function actionLeave(
   await leave.save();
 
   if (status === 'Approved') {
-    const dateRange = getDatesInRange(leave.startDate, leave.endDate);
+    const calculation = await calculateLeaveDays(leave.startDate, leave.endDate, leave.employeeId);
+    const deductibleDates = calculation.days.filter((day) => day.deducted).map((day) => day.adDate);
 
     // 1. Mark attendance as Leave for the affected dates
-    for (const date of dateRange) {
+    for (const date of deductibleDates) {
       const existing = await Attendance.findOne({ employeeId: leave.employeeId, date });
       if (existing) {
         if (existing.status !== 'Leave') {
@@ -267,9 +267,24 @@ export async function actionLeave(
 
     // 2. Remove employee from rosters during those dates
     await Roster.updateMany(
-      { date: { $in: dateRange }, employeeIds: leave.employeeId },
+      { date: { $in: deductibleDates }, employeeIds: leave.employeeId },
       { $pull: { employeeIds: leave.employeeId } },
     );
+
+    const balanceField = leave.leaveType === 'Annual Leave'
+      ? 'annualLeave'
+      : leave.leaveType === 'Sick Leave'
+        ? 'sickLeave'
+        : leave.leaveType === 'Casual Leave'
+          ? 'casualLeave'
+          : null;
+    if (balanceField && calculation.netDeductibleDays > 0) {
+      await LeaveBalance.findOneAndUpdate(
+        { employeeId: leave.employeeId },
+        { $inc: { [balanceField]: -calculation.netDeductibleDays } },
+        { new: true, upsert: true, setDefaultsOnInsert: true },
+      );
+    }
   }
 
   void notifyLeaveActioned(

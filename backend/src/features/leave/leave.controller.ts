@@ -4,6 +4,7 @@ import { ApiResponse } from '../../utils/ApiResponse';
 import { ApiError } from '../../utils/ApiError';
 import { catchAsync } from '../../utils/catchAsync';
 import * as leaveService from './leave.service';
+import { calculateLeaveDays } from './leave-calendar.service';
 
 // Viewers with `leaves:approve` (HR / Super Admin) see every request;
 // everyone else only sees and manages their own.
@@ -92,4 +93,12 @@ export const actionLeave = catchAsync(async (req: Request, res: Response) => {
 export const deleteLeave = catchAsync(async (req: Request, res: Response) => {
   await leaveService.deleteLeave(req.params.id);
   res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Leave request deleted'));
+});
+
+export const calculateDays = catchAsync(async (req: Request, res: Response) => {
+  const employeeId = req.user?.permissions?.includes('leaves:approve') && req.body.employeeId
+    ? req.body.employeeId
+    : callerEmployeeId(req);
+  const result = await calculateLeaveDays(req.body.startDate, req.body.endDate, employeeId);
+  res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Leave days calculated', result));
 });

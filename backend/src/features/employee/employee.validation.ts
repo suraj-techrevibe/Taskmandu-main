@@ -24,6 +24,8 @@ const employeeBaseSchema = z.object({
   emergencyContact: emergencyContactSchema.optional(),
   employeeId: z.string().trim().min(1, 'Employee ID is required').max(50),
   department: z.string().trim().min(1, 'Department is required').max(100),
+  branchLocation: z.string().trim().max(150).optional().default(''),
+  religion: z.string().trim().max(100).optional().default(''),
   designation: z.string().trim().min(1, 'Designation is required').max(100),
   employmentType: z.enum(EMPLOYMENT_TYPES, { errorMap: () => ({ message: 'Invalid employment type' }) }),
   joiningDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Joining date must be in YYYY-MM-DD format'),

@@ -51,6 +51,21 @@ export type LeaveType = (typeof LEAVE_TYPES)[number];
 export const LEAVE_STATUSES = ['Pending', 'Approved', 'Rejected'] as const;
 export type LeaveStatus = (typeof LEAVE_STATUSES)[number];
 
+export const HOLIDAY_CATEGORIES = ['NATIONAL', 'REGIONAL', 'RELIGIOUS', 'GENDER_SPECIFIC', 'OPTIONAL'] as const;
+export type HolidayCategory = (typeof HOLIDAY_CATEGORIES)[number];
+
+export const CALENDAR_EVENT_CATEGORIES = [
+  'PUBLIC_HOLIDAY',
+  'NATIONAL_FESTIVAL',
+  'COMPANY_EVENT',
+  'TEAM_MEETING',
+  'OFFICE_CLOSURE',
+] as const;
+export type CalendarEventCategory = (typeof CALENDAR_EVENT_CATEGORIES)[number];
+
+export const CALENDAR_EVENT_VISIBILITIES = ['COMPANY', 'DEPARTMENT', 'EMPLOYEE', 'ADMIN_ONLY'] as const;
+export type CalendarEventVisibility = (typeof CALENDAR_EVENT_VISIBILITIES)[number];
+
 export const NOTIFICATION_TYPES = ['attendance', 'shift', 'task', 'hr', 'leave'] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 

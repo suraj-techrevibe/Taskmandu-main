@@ -9,6 +9,8 @@ const router = Router();
 
 router.use(authenticate);
 
+router.post('/calculate-days', leaveController.calculateDays);
+
 router.post('/', validate(leaveValidation.createLeaveSchema), leaveController.createLeave);
 router.get('/my', validate(leaveValidation.getMyLeavesSchema), leaveController.getMyLeaves);
 

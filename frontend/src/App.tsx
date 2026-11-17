@@ -29,6 +29,8 @@ import DashboardModule from './features/dashboard/DashboardModule';
 import RecruitmentModule from './features/recruitment/RecruitmentModule';
 import ReportsModule from './features/report/ReportsModule';
 import LeaveModule from './features/leave/LeaveModule';
+import CalendarModule from './features/leave/CalendarModule';
+import CalendarAdminModule from './features/leave/CalendarAdminModule';
 import NotesModule from './features/notes/NotesModule';
 import ChatModule from './features/chat/ChatModule';
 import ToastHost from './components/ToastHost';
@@ -451,6 +453,24 @@ export default function App() {
                       rosters={workspace.rosters}
                       attendances={workspace.attendances}
                     />
+                  </PermissionGate>
+                }
+              />
+
+              <Route
+                path="/calendar"
+                element={
+                  <PermissionGate permissions={['leaves:view']} effectivePermissions={effectivePermissions}>
+                    <CalendarModule onRequestLeave={(startDate, endDate) => navigate(`/leave?startDate=${startDate}&endDate=${endDate}`)} />
+                  </PermissionGate>
+                }
+              />
+
+              <Route
+                path="/admin/company-calendar"
+                element={
+                  <PermissionGate permissions={['leaves:approve']} effectivePermissions={effectivePermissions}>
+                    <CalendarAdminModule />
                   </PermissionGate>
                 }
               />

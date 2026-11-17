@@ -24,6 +24,8 @@ const employeeSchema = new Schema(
     },
     employeeId: { type: String, required: true, unique: true, trim: true },
     department: { type: String, required: true, trim: true, index: true },
+    branchLocation: { type: String, trim: true, default: '', index: true },
+    religion: { type: String, trim: true, default: '' },
     designation: { type: String, required: true, trim: true },
     employmentType: { type: String, enum: EMPLOYMENT_TYPES, required: true },
     joiningDate: { type: String, required: true },

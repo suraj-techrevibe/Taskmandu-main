@@ -13,6 +13,13 @@ const leaveSchema = new Schema(
     actionedAt: { type: Date, default: null },
     actionedById: { type: String, default: null },
     managerNotes: { type: String, trim: true, maxlength: 2000, default: '' },
+    requestedDays: { type: Number, default: 0, min: 0 },
+    netDeductibleDays: { type: Number, default: 0, min: 0 },
+    excludedDays: {
+      type: [{ adDate: String, reason: { type: String, enum: ['WEEKLY_OFF', 'HOLIDAY'] }, holidayId: String }],
+      default: [],
+    },
+    calculationVersion: { type: Number, default: 1 },
   },
   {
     timestamps: true,
