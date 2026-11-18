@@ -1,11 +1,13 @@
 import React, { useState } from 'react';
 import type { SystemNotification } from '../../types';
 import NotificationCenter from '../../features/notification/NotificationCenter';
-import { Bell, Menu, MessageSquare, Share2, UserRoundPlus } from 'lucide-react';
+import { Bell, ChevronRight, Menu, MessageSquare, Share2, UserRoundPlus } from 'lucide-react';
+import { Button } from '@/src/components/ui/button';
+import { Popover, PopoverTrigger } from '@/src/components/ui/popover';
+import { useSidebar } from '@/src/components/ui/sidebar';
 
 interface TopbarProps {
   title: string;
-  onToggleSidebar: () => void;
   notifications: SystemNotification[];
   onMarkAllRead: () => void;
   onClearAll: () => void;
@@ -18,9 +20,11 @@ interface TopbarProps {
   onToast: (message: string, duration?: number) => void;
 }
 
+const ACTION_BUTTON_CLASS =
+  'h-9 w-9 rounded-[10px] border-slate-200 bg-white text-slate-500 shadow-xs hover:border-slate-300 hover:bg-slate-50 hover:text-teal-800 focus-visible:ring-teal-700 focus-visible:ring-offset-2';
+
 export default function Topbar({
   title,
-  onToggleSidebar,
   notifications,
   onMarkAllRead,
   onClearAll,
@@ -33,6 +37,7 @@ export default function Topbar({
   onToast,
 }: TopbarProps) {
   const [showNotifications, setShowNotifications] = useState(false);
+  const { toggleSidebar } = useSidebar();
 
   const unreadCount = notifications.filter((n) => !n.read).length;
 
@@ -46,83 +51,111 @@ export default function Topbar({
   };
 
   return (
-    <div className="bg-white border border-slate-100 rounded-none lg:rounded-2xl px-5 lg:px-6 py-4 flex items-center justify-between shadow-xs">
-      <div className="flex items-center gap-2">
-        <button
-          onClick={onToggleSidebar}
-          className="lg:hidden p-2 -ml-1 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition cursor-pointer"
+    <div className="flex h-14 items-center justify-between gap-4 border-b border-slate-200/70 px-4 lg:px-0">
+      {/* Breadcrumb */}
+      <div className="flex min-w-0 items-center gap-2">
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          onClick={toggleSidebar}
+          className="-ml-1 h-9 w-9 shrink-0 rounded-[10px] text-slate-500 hover:bg-slate-100 hover:text-slate-900 lg:hidden"
           title="Toggle Menu"
+          aria-label="Toggle menu"
         >
-          <Menu className="w-5 h-5" />
-        </button>
-        <span className={`font-black text-slate-900 tracking-tight ${title === 'Production' ? 'text-xl normal-case' : 'text-sm uppercase'}`}>{title}</span>
-        <span className={`px-2.5 py-0.5 text-[9px] font-bold uppercase ${title === 'Production' ? 'rounded-full bg-teal-50 text-teal-700' : 'rounded-md bg-slate-100 text-slate-400'}`}>
-          Active
+          <Menu />
+        </Button>
+        <span className="hidden shrink-0 text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-400 sm:inline">
+          Workspace
+        </span>
+        <ChevronRight className="hidden h-3 w-3 shrink-0 text-slate-300 sm:block" aria-hidden="true" />
+        <span
+          className="truncate text-[13px] font-semibold tracking-tight text-slate-900"
+          title={title}
+          aria-current="page"
+        >
+          {title}
         </span>
       </div>
 
-      {/* Overlapping team avatars and interaction buttons */}
-      <div className="flex items-center gap-4">
-        {/* Teammate avatar circles */}
-        <div className="hidden md:flex items-center">
-          {canInvite && (
-            <button
-              onClick={onInvite}
-              className="h-6 w-6 rounded-full bg-slate-100 border border-slate-200 flex items-center justify-center text-teal-800 hover:bg-teal-50 hover:text-teal-900 transition cursor-pointer"
-              title="Invite Team Member"
-            >
-              <UserRoundPlus className="w-3.5 h-3.5" />
-            </button>
-          )}
-        </div>
-
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => {
-              onNavigateChat();
-              onToast('Opened Group Chat workspace');
-            }}
-            className="hidden md:flex p-2 text-slate-400 hover:text-teal-800 hover:bg-teal-50 hover:border-teal-150 rounded-xl border border-slate-100 transition cursor-pointer"
-            title="Workspace Group Chat"
+      {/* Workspace actions */}
+      <div className="flex shrink-0 items-center gap-2">
+        {canInvite && (
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            onClick={onInvite}
+            className={`hidden md:inline-flex ${ACTION_BUTTON_CLASS}`}
+            title="Invite Team Member"
+            aria-label="Invite team member"
           >
-            <MessageSquare className="w-4 h-4" />
-          </button>
+            <UserRoundPlus className="h-4 w-4" />
+          </Button>
+        )}
 
-          {/* Notification icon & panel popup */}
-          <div className="relative">
-            <button
+        {canInvite && <span className="hidden h-5 w-px bg-slate-200 md:block" aria-hidden="true" />}
+
+        <Button
+          type="button"
+          variant="outline"
+          size="icon"
+          onClick={() => {
+            onNavigateChat();
+            onToast('Opened Group Chat workspace');
+          }}
+          className={`hidden md:inline-flex ${ACTION_BUTTON_CLASS}`}
+          title="Workspace Group Chat"
+          aria-label="Open workspace group chat"
+        >
+          <MessageSquare className="h-4 w-4" />
+        </Button>
+
+        {/* Notification icon & panel popup */}
+        <Popover open={showNotifications} onOpenChange={setShowNotifications}>
+          <PopoverTrigger asChild>
+            <Button
               id="not-toggle-btn"
-              onClick={() => setShowNotifications(!showNotifications)}
-              className="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-50 rounded-xl border border-slate-100 transition cursor-pointer relative"
+              type="button"
+              variant="outline"
+              size="icon"
+              className={`${ACTION_BUTTON_CLASS} relative`}
+              title="Notifications"
+              aria-label={
+                unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'
+              }
             >
-              <Bell className="w-4 h-4" />
+              <Bell className="h-4 w-4" />
               {unreadCount > 0 && (
-                <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-red-500 animate-pulse"></span>
+                <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-teal-700 px-1 text-[9px] font-bold leading-none text-white ring-2 ring-white">
+                  {unreadCount > 9 ? '9+' : unreadCount}
+                </span>
               )}
-            </button>
+            </Button>
+          </PopoverTrigger>
 
-            {showNotifications && (
-              <NotificationCenter
-                notifications={notifications}
-                onMarkAllRead={onMarkAllRead}
-                onClearAll={onClearAll}
-                onMarkRead={onMarkNotRead}
-                onDelete={onDeleteNotification}
-                onOpenPreferences={onOpenNotificationPrefs}
-              />
-            )}
-          </div>
+          <NotificationCenter
+            notifications={notifications}
+            onMarkAllRead={onMarkAllRead}
+            onClearAll={onClearAll}
+            onMarkRead={onMarkNotRead}
+            onDelete={onDeleteNotification}
+            onOpenPreferences={onOpenNotificationPrefs}
+            onClose={() => setShowNotifications(false)}
+          />
+        </Popover>
 
-          {/* Share Button with clipboard capability */}
-          <button
-            onClick={handleShare}
-            className="hidden md:flex px-3.5 py-2 text-xs font-black text-slate-700 bg-white hover:bg-slate-50 rounded-xl border border-slate-200 shadow-xs flex items-center gap-1.5 transition cursor-pointer"
-            title="Copy Application Link"
-          >
-            <Share2 className="w-3.5 h-3.5 text-slate-500" />
-            <span>Share</span>
-          </button>
-        </div>
+        {/* Share Button with clipboard capability */}
+        <Button
+          type="button"
+          variant="outline"
+          onClick={handleShare}
+          className="hidden h-9 gap-1.5 rounded-[10px] border-slate-200 px-3.5 text-[12px] font-semibold text-slate-700 shadow-xs hover:border-slate-300 hover:bg-slate-50 focus-visible:ring-teal-700 focus-visible:ring-offset-2 md:inline-flex"
+          title="Copy Application Link"
+        >
+          <Share2 className="h-3.5 w-3.5 text-slate-500" />
+          <span>Share</span>
+        </Button>
       </div>
     </div>
   );

@@ -28,6 +28,7 @@ import {
 } from 'lucide-react';
 import { Employee, Role } from '../../types';
 import * as chatApi from '../../services/chat';
+import { confirmDialog } from '../../services/confirm';
 import { mapChatMessage } from '../../services/chat';
 import { createChatSocket } from '../../services/chatSocket';
 import type { ChatGroupDoc, ChatMessageDoc } from '../../services/chat';
@@ -231,8 +232,15 @@ export default function ChatModule({ employees, currentRole, currentUserId, curr
     handleCancelEdit();
   };
 
-  const handleDeleteMessage = (msgId: string) => {
-    if (!window.confirm('Delete this message?')) return;
+  const handleDeleteMessage = async (msgId: string) => {
+    const confirmed = await confirmDialog({
+      title: 'Delete this message?',
+      description: 'The message will be removed from this group. This action cannot be undone.',
+      confirmLabel: 'Delete message',
+      tone: 'danger',
+    });
+    if (!confirmed) return;
+
     setMessages(prev => prev.filter(m => m.id !== msgId));
     chatApi.deleteMessage(msgId).catch(() => {});
   };

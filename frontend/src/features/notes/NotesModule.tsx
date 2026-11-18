@@ -1,27 +1,55 @@
-import React, { useState } from 'react';
-import { 
-  Search, 
-  Plus, 
-  Pin, 
-  Trash2, 
-  Folder, 
-  Calendar, 
-  User, 
-  Check, 
-  Edit3, 
-  Tag, 
+import React, { useEffect, useState } from 'react';
+import {
+  Check,
+  Edit3,
   FileText,
-  AlertCircle,
-  Loader2
+  Pin,
+  Plus,
+  Search,
+  SearchX,
+  X,
 } from 'lucide-react';
 import { Role } from '../../types';
 import * as noteApi from '../../services/note';
 import { listNotePage } from '../../services/note';
 import { useServerList } from '../../hooks/useServerList';
 import Pager from '../../components/list/Pager';
+import { toast } from '../../services/toast';
+import { confirmDialog } from '../../services/confirm';
 import type { NoteDoc } from '../../services/note';
+import { Badge } from '@/src/components/ui/badge';
+import { Button } from '@/src/components/ui/button';
+import { Input } from '@/src/components/ui/input';
+import { Label } from '@/src/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/src/components/ui/select';
+import { Textarea } from '@/src/components/ui/textarea';
+import { cn } from '@/src/lib/utils';
+import NoteCard from './NoteCard';
+import NoteDetailModal from './NoteDetailModal';
+import { NOTE_TONES, categoryTone, resolveNoteTone } from './noteTone';
 
 type Note = NoteDoc;
+
+const NOTE_CATEGORIES = [
+  'Shift Handover',
+  'Company Policies',
+  'Personal Reminders',
+  'Technical Docs',
+] as const;
+
+const CATEGORY_FILTERS: readonly string[] = ['All', ...NOTE_CATEGORIES];
+
+const GRID_CLASS =
+  'grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4';
+
+const FIELD_LABEL_CLASS =
+  'text-[10px] font-bold uppercase tracking-wider text-slate-400';
 
 interface NotesModuleProps {
   currentRole: Role;
@@ -29,26 +57,43 @@ interface NotesModuleProps {
   currentUserId?: string;
 }
 
-const NOTE_COLORS = [
-  { name: 'Teal', class: 'bg-teal-50 hover:bg-teal-100/70 border-teal-200 text-teal-900' },
-  { name: 'Indigo', class: 'bg-indigo-50 hover:bg-indigo-100/70 border-indigo-200 text-indigo-900' },
-  { name: 'Violet', class: 'bg-violet-50 hover:bg-violet-100/70 border-violet-200 text-violet-900' },
-  { name: 'Amber', class: 'bg-amber-50 hover:bg-amber-100/70 border-amber-200 text-amber-900' },
-  { name: 'Rose', class: 'bg-rose-50 hover:bg-rose-100/70 border-rose-200 text-rose-900' },
-  { name: 'Sky', class: 'bg-sky-50 hover:bg-sky-100/70 border-sky-200 text-sky-900' }
-];
+function SectionPill({
+  label,
+  count,
+  icon,
+}: {
+  label: string;
+  count?: number;
+  icon?: React.ReactNode;
+}) {
+  return (
+    <div className="flex justify-center">
+      <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200/80 bg-white/80 px-4 py-1.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-500">
+        {icon}
+        {label}
+        {typeof count === 'number' && <span className="text-slate-400">({count})</span>}
+      </span>
+    </div>
+  );
+}
 
-const CATEGORIES = [
-  'All',
-  'Shift Handover',
-  'Company Policies',
-  'Personal Reminders',
-  'Technical Docs'
-];
+function NoteSkeletonGrid() {
+  return (
+    <div className={GRID_CLASS}>
+      {Array.from({ length: 8 }).map((_, index) => (
+        <div
+          key={index}
+          className="h-[272px] animate-pulse rounded-[16px] border border-slate-100 bg-slate-100/70"
+        />
+      ))}
+    </div>
+  );
+}
 
-export default function NotesModule({ currentRole, currentUserName, currentUserId }: NotesModuleProps) {
+export default function NotesModule({ currentRole, currentUserId }: NotesModuleProps) {
   const canManageNote = (note: Note) =>
     ['Super Admin', 'HR', 'Manager', 'Team Lead'].includes(currentRole) || note.authorId === currentUserId;
+
   // Server-driven note grid (search, category, pinned, pagination)
   const notesData = useServerList({
     fetcher: ({ page, limit, sortBy, sortOrder, filters }) =>
@@ -71,18 +116,28 @@ export default function NotesModule({ currentRole, currentUserName, currentUserI
   // Note Form States
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingNote, setEditingNote] = useState<Note | null>(null);
+  const [viewingNote, setViewingNote] = useState<Note | null>(null);
   const [noteTitle, setNoteTitle] = useState('');
   const [noteContent, setNoteContent] = useState('');
-  const [noteCategory, setNoteCategory] = useState('Personal Reminders');
-  const [noteColor, setNoteColor] = useState(NOTE_COLORS[0].class);
+  const [noteCategory, setNoteCategory] = useState<string>('Personal Reminders');
+  const [noteToneValue, setNoteToneValue] = useState<string>(NOTE_TONES[0].value);
   const [noteIsPinned, setNoteIsPinned] = useState(false);
+  const [searchTerm, setSearchTerm] = useState('');
+
+  // Debounce the search box so the list only refetches once the user pauses.
+  useEffect(() => {
+    const applied = notesData.filters.search ?? '';
+    if (searchTerm.trim() === applied) return;
+    const timer = setTimeout(() => notesData.setFilter('search', searchTerm.trim()), 300);
+    return () => clearTimeout(timer);
+  }, [searchTerm, notesData.filters.search, notesData.setFilter]);
 
   const handleOpenNewForm = () => {
     setEditingNote(null);
     setNoteTitle('');
     setNoteContent('');
     setNoteCategory('Personal Reminders');
-    setNoteColor(NOTE_COLORS[0].class);
+    setNoteToneValue(NOTE_TONES[0].value);
     setNoteIsPinned(false);
     setIsFormOpen(true);
   };
@@ -92,317 +147,471 @@ export default function NotesModule({ currentRole, currentUserName, currentUserI
     setNoteTitle(note.title);
     setNoteContent(note.content);
     setNoteCategory(note.category);
-    setNoteColor(note.color);
+    setNoteToneValue(resolveNoteTone(note.color).value);
     setNoteIsPinned(note.isPinned);
+    setViewingNote(null);
     setIsFormOpen(true);
   };
 
-  const handleSaveNote = (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSaveNote = (event: React.FormEvent) => {
+    event.preventDefault();
     if (!noteTitle.trim() || !noteContent.trim()) return;
 
     const payload = {
       title: noteTitle,
       content: noteContent,
       category: noteCategory,
-      color: noteColor,
-      isPinned: noteIsPinned
+      color: noteToneValue,
+      isPinned: noteIsPinned,
     };
 
-    if (editingNote) {
-      noteApi.updateNote(editingNote.id, payload)
-        .then(() => notesData.refresh())
-        .catch(() => {});
-    } else {
-      noteApi.createNote(payload)
-        .then(() => notesData.refresh())
-        .catch(() => {});
-    }
+    const request = editingNote
+      ? noteApi.updateNote(editingNote.id, payload)
+      : noteApi.createNote(payload);
+
+    request
+      .then(() => {
+        notesData.refresh();
+        toast.success(editingNote ? 'Note updated' : 'Note created');
+      })
+      .catch(() => {});
+
     setIsFormOpen(false);
   };
 
-  const handleDeleteNote = (id: string, e: React.MouseEvent) => {
-    e.stopPropagation();
-    if (confirm('Are you sure you want to delete this note?')) {
-      noteApi.deleteNote(id)
-        .then(() => notesData.refresh())
-        .catch(() => {});
-    }
-  };
-
-  const handleTogglePin = (id: string, e: React.MouseEvent) => {
-    e.stopPropagation();
-    const target = notes.find(n => n.id === id);
-    if (!target) return;
-    noteApi.updateNote(id, { isPinned: !target.isPinned })
-      .then(() => notesData.refresh())
+  const togglePin = (note: Note) => {
+    const nextPinned = !note.isPinned;
+    noteApi
+      .updateNote(note.id, { isPinned: nextPinned })
+      .then(() => {
+        notesData.refresh();
+        setViewingNote((prev) =>
+          prev && prev.id === note.id ? { ...prev, isPinned: nextPinned } : prev,
+        );
+        toast.success(nextPinned ? 'Note pinned' : 'Note unpinned');
+      })
       .catch(() => {});
   };
 
-  // Server already sorts pinned notes first, then by date desc.
+  const handleTogglePin = (note: Note, event: React.MouseEvent) => {
+    event.stopPropagation();
+    togglePin(note);
+  };
+
+  const handleDeleteNote = async (note: Note, event?: React.MouseEvent): Promise<void> => {
+    event?.stopPropagation();
+
+    const confirmed = await confirmDialog({
+      title: 'Delete this note?',
+      description: `"${note.title}" will be permanently deleted. This action cannot be undone.`,
+      confirmLabel: 'Delete note',
+      tone: 'danger',
+    });
+    if (!confirmed) return;
+
+    await noteApi
+      .deleteNote(note.id)
+      .then(() => {
+        notesData.refresh();
+        setViewingNote((prev) => (prev && prev.id === note.id ? null : prev));
+        toast.success('Note deleted');
+      })
+      .catch(() => {});
+  };
+
+  const hasActiveFilters = Boolean(
+    searchTerm.trim() || notesData.filters.category || notesData.filters.pinned === 'true',
+  );
+
+  const pinnedNotes = notes.filter((note) => note.isPinned);
+  const otherNotes = notes.filter((note) => !note.isPinned);
+  const showPinnedSection = notesData.filters.pinned !== 'true' && pinnedNotes.length > 0;
+  const showOtherSection = showPinnedSection && otherNotes.length > 0;
+
+  const renderNote = (note: Note) => (
+    <NoteCard
+      key={note.id}
+      note={note}
+      canManage={canManageNote(note)}
+      onOpen={(target) => setViewingNote(target)}
+      onEdit={handleOpenEditForm}
+      onTogglePin={handleTogglePin}
+      onDelete={(target, event) => {
+        void handleDeleteNote(target, event);
+      }}
+    />
+  );
 
   return (
-    <div className="space-y-6 text-slate-800 animate-fadeIn">
-      
-      {/* Search and Action Bar */}
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-        
-        {/* Filters */}
-        <div className="flex flex-wrap items-center gap-2">
-          {CATEGORIES.map(cat => (
-            <button
-              key={cat}
-              onClick={() => notesData.setFilter('category', cat === 'All' ? '' : cat)}
-              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
-                (cat === 'All' && !notesData.filters.category) || notesData.filters.category === cat
-                  ? 'bg-teal-800 text-white shadow-md shadow-teal-900/10' 
-                  : 'bg-white text-slate-600 hover:text-slate-900 border border-slate-100 hover:border-slate-200'
-              }`}
-            >
-              {cat}
-            </button>
-          ))}
+    <div className="animate-fadeIn space-y-5 text-slate-800">
+      {/* Page header */}
+      <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+        <div>
+          <h2 className="flex items-center gap-2 text-xl font-black tracking-tight text-slate-900">
+            Notes
+            <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+              {notesData.pagination.totalItems} total
+            </span>
+          </h2>
+          <p className="mt-0.5 text-xs font-semibold text-slate-400">
+            Document shift processes, policies and technical docs.
+          </p>
         </div>
 
-        {/* Search bar & Add Button */}
-        <div className="flex items-center gap-3 self-end md:self-auto w-full md:w-auto">
-          <div className="relative flex-1 md:w-64">
-            <Search className="absolute left-3.5 top-3 w-4 h-4 text-slate-400" />
-            <input
-              type="text"
-              placeholder="Search notes content..."
-              value={notesData.filters.search ?? ''}
-              onChange={(e) => notesData.setFilter('search', e.target.value)}
-              className="w-full bg-white border border-slate-150 pl-10 pr-4 py-2.5 rounded-xl text-xs font-medium text-slate-700 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-teal-700 focus:border-teal-700"
-            />
-          </div>
-
-          <button
-            onClick={handleOpenNewForm}
-            className="bg-teal-800 hover:bg-teal-700 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-md shadow-teal-900/10 flex items-center gap-1.5 transition cursor-pointer shrink-0"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Create Note</span>
-          </button>
-        </div>
-
+        <Button
+          type="button"
+          onClick={handleOpenNewForm}
+          className="h-10 shrink-0 gap-1.5 rounded-[12px] bg-teal-800 px-4 text-[12px] font-semibold text-white shadow-md shadow-teal-900/10 hover:bg-teal-700 focus-visible:ring-teal-700"
+        >
+          <Plus className="h-4 w-4" />
+          <span>New note</span>
+        </Button>
       </div>
 
-      {/* Main Grid View of Notes */}
-      {notesData.loading ? (
-        <div className="py-16 text-center text-slate-400 flex flex-col items-center gap-2">
-          <Loader2 className="w-6 h-6 animate-spin opacity-60" />
-          <p className="text-xs font-semibold">Loading notes…</p>
-        </div>
-      ) : notes.length > 0 ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          {notes.map(note => (
-            <div
-              key={note.id}
-              onClick={canManageNote(note) ? () => handleOpenEditForm(note) : undefined}
-              className={`border rounded-2xl p-5 shadow-xs transition flex flex-col justify-between group ${note.color} ${canManageNote(note) ? 'cursor-pointer' : ''}`}
+      {/* Toolbar: search, sort, pinned toggle, category chips */}
+      <div className="space-y-3 rounded-[16px] border border-slate-100 bg-white p-3.5 shadow-xs">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+          <div className="relative min-w-0 flex-1">
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <Input
+              type="text"
+              placeholder="Search notes…"
+              value={searchTerm}
+              onChange={(event) => setSearchTerm(event.target.value)}
+              aria-label="Search notes"
+              className="h-10 rounded-[12px] border-slate-200 bg-slate-50/60 pl-10 pr-9 text-[13px] font-medium text-slate-700 focus-visible:border-teal-700 focus-visible:ring-teal-700"
+            />
+            {searchTerm && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchTerm('');
+                  notesData.setFilter('search', '');
+                }}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-lg p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600"
+                aria-label="Clear search"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
+
+          <div className="flex shrink-0 items-center gap-2">
+            <Select
+              value={`${notesData.sortBy}:${notesData.sortOrder}`}
+              onValueChange={(value) => {
+                const [sortBy, sortOrder] = value.split(':');
+                notesData.setSort(sortBy, sortOrder as 'asc' | 'desc');
+              }}
             >
-              <div className="space-y-3">
-                {/* Note Header (Category & Pins) */}
-                <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-black uppercase tracking-wider bg-white/70 backdrop-blur-xs px-2.5 py-1 rounded-md border border-black/5">
-                    {note.category}
-                  </span>
-                  
-                  <div className="flex items-center gap-1">
-                    {canManageNote(note) && (
-                      <>
-                        <button
-                          onClick={(e) => handleTogglePin(note.id, e)}
-                          className={`p-1.5 rounded-lg hover:bg-white/80 transition ${
-                            note.isPinned ? 'text-teal-700' : 'text-slate-400 opacity-30 group-hover:opacity-100'
-                          }`}
-                          title={note.isPinned ? 'Unpin' : 'Pin'}
-                        >
-                          <Pin className={`w-3.5 h-3.5 ${note.isPinned ? 'fill-teal-700' : ''}`} />
-                        </button>
-                        <button
-                          onClick={(e) => handleDeleteNote(note.id, e)}
-                          className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-white/80 opacity-30 group-hover:opacity-100 transition"
-                          title="Delete Note"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </>
-                    )}
-                  </div>
-                </div>
+              <SelectTrigger
+                aria-label="Sort notes"
+                className="h-10 w-[140px] rounded-[12px] border-slate-200 text-[13px] font-medium text-slate-600 focus:ring-teal-700 focus:border-teal-700"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="createdAt:desc">Newest</SelectItem>
+                <SelectItem value="createdAt:asc">Oldest</SelectItem>
+                <SelectItem value="title:asc">Title A–Z</SelectItem>
+                <SelectItem value="title:desc">Title Z–A</SelectItem>
+              </SelectContent>
+            </Select>
 
-                {/* Title & Body */}
-                <div className="text-left space-y-1.5">
-                  <h4 className="font-extrabold text-sm text-slate-900 group-hover:text-teal-950 transition leading-snug">
-                    {note.title}
-                  </h4>
-                  <p className="text-xs text-slate-700/90 font-medium leading-relaxed line-clamp-4 whitespace-pre-line">
-                    {note.content}
-                  </p>
-                </div>
-              </div>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() =>
+                notesData.setFilter('pinned', notesData.filters.pinned === 'true' ? '' : 'true')
+              }
+              aria-pressed={notesData.filters.pinned === 'true'}
+              className={cn(
+                'h-10 gap-1.5 rounded-[12px] px-3.5 text-[13px] font-medium',
+                notesData.filters.pinned === 'true'
+                  ? 'border-teal-200 bg-teal-50 text-teal-800 hover:bg-teal-50 hover:text-teal-800'
+                  : 'border-slate-200 text-slate-600',
+              )}
+            >
+              <Pin
+                className={cn(
+                  'h-3.5 w-3.5',
+                  notesData.filters.pinned === 'true' && 'fill-teal-700',
+                )}
+              />
+              Pinned
+            </Button>
+          </div>
+        </div>
 
-              {/* Note Footer (Author & Date) */}
-              <div className="border-t border-black/5 mt-4 pt-3 flex items-center justify-between text-[10px] font-bold text-slate-500">
-                <span className="flex items-center gap-1">
-                  <User className="w-3 h-3 text-slate-400" />
-                  <span>By: {note.author}</span>
-                </span>
-                <span className="flex items-center gap-1">
-                  <Calendar className="w-3 h-3 text-slate-400" />
-                  <span>{new Date(note.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</span>
-                </span>
-              </div>
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+          {CATEGORY_FILTERS.map((category) => {
+            const active =
+              (category === 'All' && !notesData.filters.category) ||
+              notesData.filters.category === category;
+            const tone = category === 'All' ? null : categoryTone(category);
+            return (
+              <button
+                key={category}
+                type="button"
+                onClick={() => notesData.setFilter('category', category === 'All' ? '' : category)}
+                aria-pressed={active}
+                className={cn(
+                  'inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-semibold transition',
+                  active
+                    ? 'border-teal-800 bg-teal-800 text-white'
+                    : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-900',
+                )}
+              >
+                <span
+                  className={cn(
+                    'h-1.5 w-1.5 rounded-full',
+                    active ? 'bg-white/80' : tone?.dot ?? 'bg-slate-300',
+                  )}
+                />
+                {category}
+              </button>
+            );
+          })}
+        </div>
+      </div>
 
-            </div>
-          ))}
+      {/* Notes grid */}
+      {notesData.loading && notes.length === 0 ? (
+        <NoteSkeletonGrid />
+      ) : notes.length > 0 ? (
+        <div
+          className={`space-y-6 transition-opacity ${
+            notesData.loading ? 'pointer-events-none opacity-60' : 'opacity-100'
+          }`}
+        >
+          {showPinnedSection ? (
+            <>
+              <section className="space-y-3">
+                <SectionPill
+                  label="Pinned"
+                  count={pinnedNotes.length}
+                  icon={<Pin className="h-3 w-3 text-amber-500" />}
+                />
+                <div className={GRID_CLASS}>{pinnedNotes.map(renderNote)}</div>
+              </section>
+              {showOtherSection && (
+                <section className="space-y-3">
+                  <SectionPill label="All notes" count={notesData.pagination.totalItems} />
+                  <div className={GRID_CLASS}>{otherNotes.map(renderNote)}</div>
+                </section>
+              )}
+            </>
+          ) : (
+            <div className={GRID_CLASS}>{notes.map(renderNote)}</div>
+          )}
+        </div>
+      ) : hasActiveFilters ? (
+        <div className="mx-auto flex max-w-lg flex-col items-center justify-center rounded-[16px] border border-slate-100 bg-white p-16 text-center shadow-xs">
+          <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-slate-50 text-slate-400">
+            <SearchX className="h-6 w-6" />
+          </div>
+          <h3 className="text-sm font-bold text-slate-900">No notes match your filters</h3>
+          <p className="mt-1 text-xs font-medium leading-relaxed text-slate-400">
+            Try a different search term or clear the active filters to see all notes.
+          </p>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => {
+              setSearchTerm('');
+              notesData.reset();
+            }}
+            className="mt-5 h-9 rounded-[10px] border-slate-200 text-[12px] text-slate-600"
+          >
+            Clear filters
+          </Button>
         </div>
       ) : (
-        <div className="bg-white border border-slate-100 rounded-2xl p-16 text-center shadow-xs flex flex-col items-center justify-center max-w-lg mx-auto">
-          <div className="h-12 w-12 rounded-xl bg-slate-50 text-slate-400 flex items-center justify-center mb-4">
-            <FileText className="w-6 h-6" />
+        <div className="mx-auto flex max-w-lg flex-col items-center justify-center rounded-[16px] border border-slate-100 bg-white p-16 text-center shadow-xs">
+          <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-slate-50 text-slate-400">
+            <FileText className="h-6 w-6" />
           </div>
-          <h3 className="text-sm font-black text-slate-900 uppercase tracking-tight">No notes found</h3>
-          <p className="text-xs text-slate-400 font-medium mt-1 leading-relaxed">
-            Create your first workplace note to document shift processes, logs, policies, or technical tasks.
+          <h3 className="text-sm font-bold text-slate-900">No notes found</h3>
+          <p className="mt-1 text-xs font-medium leading-relaxed text-slate-400">
+            Create your first workplace note to document shift processes, logs, policies, or
+            technical tasks.
           </p>
-          <button
+          <Button
+            type="button"
             onClick={handleOpenNewForm}
-            className="mt-5 bg-teal-800 hover:bg-teal-700 text-white text-xs font-bold px-4 py-2 rounded-xl transition cursor-pointer flex items-center gap-1.5 shadow-sm"
+            className="mt-5 h-9 gap-1.5 rounded-[10px] bg-teal-800 text-[12px] text-white hover:bg-teal-700"
           >
-            <Plus className="w-4 h-4" />
+            <Plus className="h-4 w-4" />
             <span>Create a note</span>
-          </button>
+          </Button>
         </div>
       )}
 
       <Pager pagination={notesData.pagination} page={notesData.page} onPageChange={notesData.setPage} />
 
-      {/* Slide-over or Modal Overlay for Creating/Editing Note */}
+      {/* Read-only note detail */}
+      {viewingNote && (
+        <NoteDetailModal
+          note={viewingNote}
+          canManage={canManageNote(viewingNote)}
+          onClose={() => setViewingNote(null)}
+          onEdit={handleOpenEditForm}
+          onDelete={(note) => {
+            void handleDeleteNote(note);
+          }}
+          onTogglePin={togglePin}
+        />
+      )}
+
+      {/* Create / edit note */}
       {isFormOpen && (
-        <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl border border-slate-150 shadow-xl max-w-md w-full overflow-hidden animate-fadeIn text-left">
-            
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-xs">
+          <div className="animate-fadeIn w-full max-w-md overflow-hidden rounded-[18px] border border-slate-100 bg-white text-left shadow-2xl">
             {/* Header */}
-            <div className="p-5 border-b border-slate-100 flex items-center justify-between">
-              <h3 className="text-sm font-black text-slate-900 uppercase tracking-tight flex items-center gap-2">
-                <Edit3 className="w-4 h-4 text-teal-800" />
-                <span>{editingNote ? 'Edit Workplace Note' : 'Create Workplace Note'}</span>
+            <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
+              <h3 className="flex items-center gap-2 text-sm font-bold text-slate-900">
+                <Edit3 className="h-4 w-4 text-teal-800" />
+                <span>{editingNote ? 'Edit note' : 'New note'}</span>
               </h3>
-              <button 
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
                 onClick={() => setIsFormOpen(false)}
-                className="text-xs font-bold text-slate-400 hover:text-slate-600 px-2 py-1 rounded-lg hover:bg-slate-50 transition cursor-pointer"
+                className="h-8 w-8 rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+                aria-label="Close note editor"
               >
-                Cancel
-              </button>
+                <X />
+              </Button>
             </div>
 
             {/* Form */}
-            <form onSubmit={handleSaveNote} className="p-5 space-y-4">
-              
+            <form onSubmit={handleSaveNote} className="space-y-4 px-6 py-5">
               {/* Title */}
-              <div className="space-y-1">
-                <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Title</label>
-                <input
+              <div className="space-y-1.5">
+                <Label htmlFor="note-title-input" className={FIELD_LABEL_CLASS}>
+                  Title
+                </Label>
+                <Input
+                  id="note-title-input"
                   type="text"
                   required
+                  maxLength={200}
                   placeholder="e.g. Server Migration Steps"
                   value={noteTitle}
-                  onChange={(e) => setNoteTitle(e.target.value)}
-                  className="w-full bg-slate-50 border border-slate-150 px-3.5 py-2 rounded-xl text-xs font-bold text-slate-700 focus:outline-none focus:ring-1 focus:ring-teal-700"
+                  onChange={(event) => setNoteTitle(event.target.value)}
+                  className="h-10 rounded-[12px] border-slate-200 bg-slate-50/60 text-[13px] font-medium text-slate-700 focus-visible:border-teal-700 focus-visible:ring-teal-700"
                 />
               </div>
 
               {/* Category & Pin */}
               <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-1">
-                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Category</label>
-                  <select
-                    value={noteCategory}
-                    onChange={(e) => setNoteCategory(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-150 px-3 py-2 rounded-xl text-xs font-bold text-slate-700 focus:outline-none focus:ring-1 focus:ring-teal-700"
-                  >
-                    {CATEGORIES.filter(c => c !== 'All').map(cat => (
-                      <option key={cat} value={cat}>{cat}</option>
-                    ))}
-                  </select>
+                <div className="space-y-1.5">
+                  <Label htmlFor="note-category-select" className={FIELD_LABEL_CLASS}>
+                    Category
+                  </Label>
+                  <Select value={noteCategory} onValueChange={setNoteCategory}>
+                    <SelectTrigger
+                      id="note-category-select"
+                      className="h-10 rounded-[12px] border-slate-200 text-[13px] font-medium text-slate-700 focus:border-teal-700 focus:ring-teal-700"
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {NOTE_CATEGORIES.map((category) => (
+                        <SelectItem key={category} value={category}>
+                          {category}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
 
-                <div className="space-y-1">
-                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Pin to Top</label>
-                  <button
+                <div className="space-y-1.5">
+                  <Label className={FIELD_LABEL_CLASS}>Pin to top</Label>
+                  <Button
                     type="button"
+                    variant="outline"
                     onClick={() => setNoteIsPinned(!noteIsPinned)}
-                    className={`w-full py-2 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer ${
-                      noteIsPinned 
-                        ? 'bg-teal-50 border-teal-200 text-teal-800' 
-                        : 'bg-slate-50 border-slate-150 text-slate-500 hover:text-slate-700'
-                    }`}
+                    className={cn(
+                      'h-10 w-full gap-1.5 rounded-[12px] text-[13px] font-medium',
+                      noteIsPinned
+                        ? 'border-teal-200 bg-teal-50 text-teal-800 hover:bg-teal-50 hover:text-teal-800'
+                        : 'border-slate-200 bg-slate-50/60 text-slate-500',
+                    )}
                   >
-                    <Pin className={`w-3.5 h-3.5 ${noteIsPinned ? 'fill-teal-750' : ''}`} />
+                    <Pin className={cn('h-3.5 w-3.5', noteIsPinned && 'fill-teal-700')} />
                     <span>{noteIsPinned ? 'Pinned' : 'Unpinned'}</span>
-                  </button>
+                  </Button>
                 </div>
               </div>
 
               {/* Color Picker */}
-              <div className="space-y-1">
-                <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Note Accent Color</label>
+              <div className="space-y-1.5">
+                <Label className={FIELD_LABEL_CLASS}>Accent color</Label>
                 <div className="flex items-center gap-2">
-                  {NOTE_COLORS.map(color => (
+                  {NOTE_TONES.map((tone) => (
                     <button
-                      key={color.name}
+                      key={tone.value}
                       type="button"
-                      onClick={() => setNoteColor(color.class)}
-                      className={`h-7 w-7 rounded-full border transition flex items-center justify-center cursor-pointer ${
-                        color.class.split(' ')[0]
-                      } ${noteColor === color.class ? 'ring-2 ring-teal-700 border-white' : 'border-slate-200'}`}
-                      title={color.name}
+                      onClick={() => setNoteToneValue(tone.value)}
+                      className={cn(
+                        'flex h-7 w-7 items-center justify-center rounded-full border transition',
+                        tone.swatch,
+                        noteToneValue === tone.value
+                          ? 'border-white ring-2 ring-teal-700'
+                          : 'border-transparent',
+                      )}
+                      title={tone.name}
+                      aria-label={`${tone.name} note color`}
+                      aria-pressed={noteToneValue === tone.value}
                     >
-                      {noteColor === color.class && <Check className="w-3.5 h-3.5 text-slate-800 font-bold" />}
+                      {noteToneValue === tone.value && (
+                        <Check className="h-3.5 w-3.5 text-white" />
+                      )}
                     </button>
                   ))}
                 </div>
               </div>
 
               {/* Content text */}
-              <div className="space-y-1">
-                <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Content Body</label>
-                <textarea
+              <div className="space-y-1.5">
+                <Label htmlFor="note-content-input" className={FIELD_LABEL_CLASS}>
+                  Content
+                </Label>
+                <Textarea
+                  id="note-content-input"
                   required
                   rows={5}
+                  maxLength={10000}
                   placeholder="Type the details of your note..."
                   value={noteContent}
-                  onChange={(e) => setNoteContent(e.target.value)}
-                  className="w-full bg-slate-50 border border-slate-150 px-3.5 py-2.5 rounded-xl text-xs font-medium text-slate-700 focus:outline-none focus:ring-1 focus:ring-teal-700"
-                ></textarea>
+                  onChange={(event) => setNoteContent(event.target.value)}
+                  className="min-h-[110px] rounded-[12px] border-slate-200 bg-slate-50/60 text-[13px] leading-relaxed text-slate-700 focus-visible:border-teal-700 focus-visible:ring-teal-700"
+                />
               </div>
 
               {/* Actions */}
-              <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-2.5">
-                <button
+              <div className="flex items-center justify-end gap-2 border-t border-slate-100 pt-4">
+                <Button
                   type="button"
+                  variant="outline"
                   onClick={() => setIsFormOpen(false)}
-                  className="px-4 py-2.5 bg-slate-50 border border-slate-150 rounded-xl text-xs font-bold text-slate-600 hover:text-slate-800 transition cursor-pointer"
+                  className="h-9 rounded-[10px] border-slate-200 text-[12px] text-slate-600"
                 >
                   Cancel
-                </button>
-                <button
+                </Button>
+                <Button
                   type="submit"
-                  className="px-4 py-2.5 bg-teal-800 hover:bg-teal-700 text-white rounded-xl text-xs font-bold transition shadow-sm cursor-pointer"
+                  className="h-9 rounded-[10px] bg-teal-800 text-[12px] text-white hover:bg-teal-700"
                 >
-                  Save Note
-                </button>
+                  Save note
+                </Button>
               </div>
-
             </form>
-
           </div>
         </div>
       )}
-
     </div>
   );
 }

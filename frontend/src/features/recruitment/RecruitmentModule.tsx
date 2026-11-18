@@ -32,6 +32,7 @@ import {
 import { useServerList } from '../../hooks/useServerList';
 import Pager from '../../components/list/Pager';
 import { listApplicationPage, listInterviewPage, listJobPage } from '../../services/recruitment';
+import { confirmDialog } from '../../services/confirm';
 
 interface RecruitmentModuleProps {
   jobApplications: JobApplication[];
@@ -245,11 +246,17 @@ export default function RecruitmentModule({
     applications.refresh();
   };
 
-  const handleDeleteApp = (appId: string) => {
-    if (confirm('Are you sure you want to remove this candidate application? All scheduled interviews for this candidate will remain or can be rescheduled.')) {
-      onDeleteApplication(appId);
-      applications.refresh();
-    }
+  const handleDeleteApp = async (appId: string) => {
+    const confirmed = await confirmDialog({
+      title: 'Remove this candidate application?',
+      description: 'The application will be deleted. Scheduled interviews for this candidate will remain and can be rescheduled.',
+      confirmLabel: 'Remove application',
+      tone: 'danger',
+    });
+    if (!confirmed) return;
+
+    onDeleteApplication(appId);
+    applications.refresh();
   };
 
   // -------------------------------------------------------------
@@ -326,11 +333,17 @@ export default function RecruitmentModule({
     jobList.refresh();
   };
 
-  const handleDeleteJob = (jobId: string) => {
-    if (confirm('Are you sure you want to delete this job posting? Linked candidates and interviews will be unlinked but not deleted.')) {
-      onDeleteJob(jobId);
-      jobList.refresh();
-    }
+  const handleDeleteJob = async (jobId: string) => {
+    const confirmed = await confirmDialog({
+      title: 'Delete this job posting?',
+      description: 'Linked candidates and interviews will be unlinked but not deleted.',
+      confirmLabel: 'Delete job',
+      tone: 'danger',
+    });
+    if (!confirmed) return;
+
+    onDeleteJob(jobId);
+    jobList.refresh();
   };
 
   // -------------------------------------------------------------
@@ -411,11 +424,17 @@ export default function RecruitmentModule({
     interviews.refresh();
   };
 
-  const handleDeleteInt = (intId: string) => {
-    if (confirm('Are you sure you want to cancel and delete this interview slot?')) {
-      onDeleteInterview(intId);
-      interviews.refresh();
-    }
+  const handleDeleteInt = async (intId: string) => {
+    const confirmed = await confirmDialog({
+      title: 'Delete this interview slot?',
+      description: 'The interview will be cancelled and removed from the schedule. This action cannot be undone.',
+      confirmLabel: 'Delete interview',
+      tone: 'danger',
+    });
+    if (!confirmed) return;
+
+    onDeleteInterview(intId);
+    interviews.refresh();
   };
 
   // -------------------------------------------------------------
