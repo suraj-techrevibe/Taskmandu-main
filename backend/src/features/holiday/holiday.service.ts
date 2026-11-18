@@ -45,8 +45,13 @@ export async function listApplicableHolidays(
   const profile = employeeId ? await getEmployeeProfile(employeeId) : {};
   const holidays = await Holiday.find({
     isActive: true,
-    adDate: { $lte: to },
-    $or: [{ endAdDate: null }, { endAdDate: { $gte: from } }],
+    $or: [
+      // A single-day holiday overlaps when its date is inside the range.
+      { endAdDate: null, adDate: { $gte: from, $lte: to } },
+      // A multi-day holiday overlaps when it starts before the range ends
+      // and ends on or after the range starts.
+      { endAdDate: { $gte: from }, adDate: { $lte: to } },
+    ],
   }).sort({ adDate: 1 }).lean();
   return holidays.map((holiday) => ({
     ...holiday,
@@ -116,8 +121,17 @@ export async function getHolidayDatesForEmployee(startDate: string, endDate: str
   const excluded = new Map<string, (typeof holidays)[number]>();
   for (const holiday of holidays) {
     if (!holiday.isApplicable) continue;
-    const holidayEnd = holiday.endAdDate && holiday.endAdDate > endDate ? endDate : holiday.endAdDate ?? holiday.adDate;
-    for (const date of getDatesInRange(holiday.adDate < startDate ? startDate : holiday.adDate, holidayEnd)) excluded.set(date, holiday);
+    const holidayStart = holiday.adDate;
+    const holidayEnd = holiday.endAdDate ?? holiday.adDate;
+
+    // The query intentionally includes open-ended holidays, so a single-day
+    // holiday before the requested range can still be returned. Only expand
+    // the intersection with the requested range into dates.
+    const rangeStart = holidayStart > startDate ? holidayStart : startDate;
+    const rangeEnd = holidayEnd < endDate ? holidayEnd : endDate;
+    if (rangeEnd < rangeStart) continue;
+
+    for (const date of getDatesInRange(rangeStart, rangeEnd)) excluded.set(date, holiday);
   }
   return excluded;
 }
