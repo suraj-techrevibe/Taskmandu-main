@@ -158,8 +158,8 @@ export default function LeaveModule({
       return;
     }
 
-    if (new Date(startDate) > new Date(endDate)) {
-      setFormError('Start date cannot be after the end date.');
+    if (endDate < startDate) {
+      setFormError('End date must be on or after start date.');
       return;
     }
 

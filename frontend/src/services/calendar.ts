@@ -47,5 +47,5 @@ export interface LeaveCalculation {
 }
 
 export async function calculateLeaveDays(startDate: string, endDate: string): Promise<LeaveCalculation> {
-  return apiPost<LeaveCalculation>('/leaves/calculate-days', { startDate, endDate });
+  return apiPost<LeaveCalculation>('/leaves/calculate-days', { startDate, endDate }, { skipErrorToast: true });
 }

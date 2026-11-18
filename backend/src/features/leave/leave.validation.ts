@@ -47,6 +47,19 @@ export const createLeaveSchema = {
   headers: commonHeadersSchema,
 };
 
+export const calculateLeaveDaysSchema = {
+  body: z.object({
+    startDate: dateSchema,
+    endDate: dateSchema,
+  }).refine(
+    (data) => data.endDate >= data.startDate,
+    { message: 'End date must be on or after start date', path: ['endDate'] },
+  ),
+  query: z.object({}),
+  params: z.object({}),
+  headers: commonHeadersSchema,
+};
+
 export const getLeavesSchema = {
   body: z.object({}),
   query: listQuerySchema,

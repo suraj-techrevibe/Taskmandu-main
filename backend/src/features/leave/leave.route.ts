@@ -9,7 +9,7 @@ const router = Router();
 
 router.use(authenticate);
 
-router.post('/calculate-days', leaveController.calculateDays);
+router.post('/calculate-days', validate(leaveValidation.calculateLeaveDaysSchema), leaveController.calculateDays);
 
 router.get('/policy', requirePermission('leaves:approve'), leaveController.getLeavePolicy);
 router.patch('/policy', requirePermission('leaves:approve'), validate(leaveValidation.updateLeavePolicySchema), leaveController.updateLeavePolicy);
