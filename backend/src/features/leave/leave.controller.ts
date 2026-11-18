@@ -4,6 +4,7 @@ import { ApiResponse } from '../../utils/ApiResponse';
 import { ApiError } from '../../utils/ApiError';
 import { catchAsync } from '../../utils/catchAsync';
 import * as leaveService from './leave.service';
+import { calculateLeaveDays } from './leave-calendar.service';
 
 // Viewers with `leaves:approve` (HR / Super Admin) see every request;
 // everyone else only sees and manages their own.
@@ -28,6 +29,16 @@ export const getLeaveBalance = catchAsync(async (req: Request, res: Response) =>
 export const updateLeaveBalance = catchAsync(async (req: Request, res: Response) => {
   const balance = await leaveService.updateLeaveBalance(req.params.employeeId, req.body);
   res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Leave balance updated', balance));
+});
+
+export const getLeavePolicy = catchAsync(async (_req: Request, res: Response) => {
+  const policy = await leaveService.getLeavePolicy();
+  res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Leave policy fetched', policy));
+});
+
+export const updateLeavePolicy = catchAsync(async (req: Request, res: Response) => {
+  const policy = await leaveService.updateLeavePolicy(req.body, req.user!.id);
+  res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Leave policy updated', policy));
 });
 
 export const createLeave = catchAsync(async (req: Request, res: Response) => {
@@ -89,7 +100,34 @@ export const actionLeave = catchAsync(async (req: Request, res: Response) => {
   res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, `Leave request ${status.toLowerCase()}`, leave));
 });
 
+export const requestLeaveCorrection = catchAsync(async (req: Request, res: Response) => {
+  const leave = await leaveService.requestLeaveCorrection(
+    req.params.id,
+    callerEmployeeId(req),
+    req.body.reason,
+  );
+  res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Leave correction requested', leave));
+});
+
+export const actionLeaveCorrection = catchAsync(async (req: Request, res: Response) => {
+  const leave = await leaveService.actionLeaveCorrection(
+    req.params.id,
+    req.body.decision,
+    req.body.notes ?? '',
+    req.user!.id,
+  );
+  res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, `Leave correction ${req.body.decision.toLowerCase()}`, leave));
+});
+
 export const deleteLeave = catchAsync(async (req: Request, res: Response) => {
   await leaveService.deleteLeave(req.params.id);
   res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Leave request deleted'));
+});
+
+export const calculateDays = catchAsync(async (req: Request, res: Response) => {
+  const employeeId = req.user?.permissions?.includes('leaves:approve') && req.body.employeeId
+    ? req.body.employeeId
+    : callerEmployeeId(req);
+  const result = await calculateLeaveDays(req.body.startDate, req.body.endDate, employeeId);
+  res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Leave days calculated', result));
 });

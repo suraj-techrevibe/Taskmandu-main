@@ -42,6 +42,7 @@ const listQuerySchema = z.object({
   campaign: z.string().trim().max(200).optional(),
   status: z.enum(PRODUCTION_STATUSES).optional(),
   designer: designerIdSchema.optional(),
+  productionDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD format').optional(),
 });
 
 export const createBusinessSchema = {

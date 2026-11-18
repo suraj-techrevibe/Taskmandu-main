@@ -1,4 +1,4 @@
-import { ChevronDown, CircleDot, Crown, FileImage, Layers, Loader2, Megaphone, PenLine, Plus, Search, UserRound } from 'lucide-react';
+import { CalendarDays, ChevronDown, CircleDot, Crown, FileImage, Layers, Loader2, Megaphone, PenLine, Plus, Search, UserRound } from 'lucide-react';
 import { LENS_HINTS, STATUSES } from './productionMeta';
 import type { ProductionDesignerOption } from '../../services/production';
 import type { ProductionFilters } from './useProduction';
@@ -54,7 +54,8 @@ export default function ProductionHeader({ f, campaigns, designers, businessCoun
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input aria-label="Search production designs" value={f.search} onChange={(e) => f.setSearch(e.target.value)} placeholder="Search designs..." className="w-full rounded-lg border border-slate-200 bg-white py-2.5 pl-9 pr-3 text-xs font-semibold text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-teal-500 focus:ring-2 focus:ring-teal-100" />
         </div>
-        <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4 xl:max-w-[70rem]">
+        <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-5 xl:max-w-[82rem]">
+          <label className="relative min-w-0"><CalendarDays className={iconCls} /><input type="date" aria-label="Filter by production date" value={f.productionDate} onChange={(e) => f.setProductionDate(e.target.value)} className={`${selectCls} pl-9`} /><span className="pointer-events-none absolute -top-2 left-2 bg-white px-1 text-[9px] font-bold uppercase tracking-wide text-teal-700">Entry date</span></label>
           <div className="relative min-w-0">
             <Megaphone className={iconCls} />
             <select aria-label="Filter by campaign" value={f.fCampaign} onChange={(e) => f.setFCampaign(e.target.value)} className={selectCls}>

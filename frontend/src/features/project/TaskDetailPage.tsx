@@ -6,12 +6,14 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronUp,
+  ClipboardCheck,
   Clock,
   FolderKanban,
   ListTodo,
   Loader2,
   MessageSquare,
   Plus,
+  RotateCcw,
   Send,
   Tag,
   Trash2,
@@ -40,6 +42,7 @@ interface TaskDetailPageProps {
   employees: Employee[];
   currentRole: Role;
   currentUserId: string;
+  currentEmployeeId?: string | null;
   currentUserName: string;
   onAddNotification: (title: string, message: string, type: 'attendance' | 'shift' | 'task' | 'hr' | 'leave') => void;
 }
@@ -55,6 +58,7 @@ export default function TaskDetailPage({
   employees,
   currentRole,
   currentUserId,
+  currentEmployeeId,
   currentUserName,
   onAddNotification,
 }: TaskDetailPageProps) {
@@ -140,6 +144,33 @@ export default function TaskDetailPage({
       .catch(() => load());
   };
 
+  const canReviewTasks = ['Super Admin', 'HR', 'Manager', 'Team Lead'].includes(currentRole);
+  const canSubmitForReview = (task.assignedToId || []).some((id) => [currentUserId, currentEmployeeId].filter(Boolean).includes(id));
+
+  const submitForReview = async () => {
+    try {
+      const server = await projectApi.submitProjectTaskForReview(project._id, task.id);
+      replaceProject(server);
+      toast.success('Task submitted for review.');
+    } catch {
+      // The API layer displays the error.
+    }
+  };
+
+  const saveReview = async (decision: 'APPROVED' | 'CHANGES_REQUESTED') => {
+    const feedback = decision === 'CHANGES_REQUESTED'
+      ? window.prompt('Add feedback for the team member:')
+      : '';
+    if (decision === 'CHANGES_REQUESTED' && feedback === null) return;
+    try {
+      const server = await projectApi.reviewProjectTask(project._id, task.id, decision, feedback ?? '');
+      replaceProject(server);
+      toast.success(decision === 'APPROVED' ? 'Task approved and completed.' : 'Task returned with feedback.');
+    } catch {
+      // The API layer displays the error.
+    }
+  };
+
   const handleAddComment = (e: React.FormEvent) => {
     e.preventDefault();
     if (!commentText.trim()) return;
@@ -210,6 +241,38 @@ export default function TaskDetailPage({
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            {task.reviewStatus === 'PENDING' && (
+              <span className="inline-flex items-center gap-1 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[10px] font-black text-amber-800">
+                <ClipboardCheck className="h-3.5 w-3.5" /> Awaiting review
+              </span>
+            )}
+            {canSubmitForReview && task.status !== 'Completed' && task.status !== 'Cancelled' && task.reviewStatus !== 'PENDING' && (
+              <button
+                type="button"
+                onClick={() => void submitForReview()}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-teal-200 bg-teal-50 px-3 py-2 text-xs font-black text-teal-800 hover:bg-teal-100"
+              >
+                <ClipboardCheck className="h-3.5 w-3.5" /> Submit for review
+              </button>
+            )}
+            {canReviewTasks && task.reviewStatus === 'PENDING' && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => void saveReview('APPROVED')}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-black text-emerald-800 hover:bg-emerald-100"
+                >
+                  <ClipboardCheck className="h-3.5 w-3.5" /> Approve
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void saveReview('CHANGES_REQUESTED')}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-black text-rose-800 hover:bg-rose-100"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" /> Return
+                </button>
+              </>
+            )}
             <button
               onClick={() => setConfirmDeleteTask(true)}
               className="px-3 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-sm shadow-rose-600/20"

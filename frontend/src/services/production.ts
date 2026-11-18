@@ -59,6 +59,7 @@ export async function deleteProductionBusiness(id: string): Promise<void> {
 export interface ProductionDesignDoc {
   id: string;
   businessId: string;
+  productionDate: string;
   campaign: string;
   brief: string;
   contentTitle: string;
@@ -100,6 +101,7 @@ function mapDesign(doc: Record<string, any>): ProductionDesignDoc {
   return {
     id: doc._id ?? doc.id,
     businessId: doc.businessId,
+    productionDate: doc.productionDate ?? (doc.createdAt ? String(doc.createdAt).slice(0, 10) : ''),
     campaign: doc.campaign,
     brief: doc.brief ?? '',
     contentTitle: doc.contentTitle ?? '',
@@ -126,6 +128,7 @@ export interface ListProductionParams {
   campaign?: string;
   status?: string;
   designer?: string;
+  productionDate?: string;
   search?: string;
   limit?: number;
 }
@@ -136,6 +139,7 @@ export async function listProductionDesigns(params: ListProductionParams = {}): 
   if (params.campaign) query.set('campaign', params.campaign);
   if (params.status) query.set('status', params.status);
   if (params.designer) query.set('designer', params.designer);
+  if (params.productionDate) query.set('productionDate', params.productionDate);
   if (params.search) query.set('search', params.search);
   const limit = Math.min(Math.max(params.limit ?? 100, 1), 100);
   query.set('limit', String(limit));

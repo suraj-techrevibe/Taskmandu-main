@@ -464,7 +464,7 @@ export function useWorkspaceData(enabled: boolean, permissions: string[]) {
   // ─── LEAVE MANAGEMENT ───────────────────────────────────────────────────────
   const handleAddLeaveRequest = async (
     newRequest: Omit<LeaveRequest, 'id' | 'createdAt' | 'status' | 'employeeName'>,
-  ) => {
+  ): Promise<boolean> => {
     try {
       const created = await leaveApi.createLeave({
         employeeId: newRequest.employeeId,
@@ -475,8 +475,10 @@ export function useWorkspaceData(enabled: boolean, permissions: string[]) {
       });
       setLeaveRequests((prev) => [created, ...prev]);
       toast.success('Leave request submitted successfully for approval!');
+      return true;
     } catch {
       // Error toast is already surfaced by the HTTP layer
+      return false;
     }
   };
 
@@ -493,6 +495,29 @@ export function useWorkspaceData(enabled: boolean, permissions: string[]) {
       toast.success(`Leave request ${status.toLowerCase()}.`);
     } catch {
       // Error toast is already surfaced by the HTTP layer
+    }
+  };
+
+  const handleRequestLeaveCorrection = async (id: string, reason: string): Promise<boolean> => {
+    try {
+      const updated = await leaveApi.requestLeaveCorrection(id, reason);
+      setLeaveRequests((prev) => prev.map((request) => request.id === id ? updated : request));
+      toast.success('Leave correction request submitted.');
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  const handleActionLeaveCorrection = async (id: string, decision: 'Approved' | 'Rejected', notes: string): Promise<boolean> => {
+    try {
+      const updated = await leaveApi.actionLeaveCorrection(id, decision, notes);
+      setLeaveRequests((prev) => prev.map((request) => request.id === id ? updated : request));
+      void refreshAttendance();
+      toast.success(`Leave correction ${decision.toLowerCase()}.`);
+      return true;
+    } catch {
+      return false;
     }
   };
 
@@ -603,6 +628,8 @@ export function useWorkspaceData(enabled: boolean, permissions: string[]) {
     handleUpdateTask,
     handleAddLeaveRequest,
     handleActionLeaveRequest,
+    handleRequestLeaveCorrection,
+    handleActionLeaveCorrection,
     handleMarkAllNotsRead,
     handleClearAllNots,
     handleMarkNotAsRead,

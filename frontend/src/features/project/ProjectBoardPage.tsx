@@ -4,12 +4,14 @@ import {
   ArrowLeft,
   Calendar,
   CheckCircle2,
+  ClipboardCheck,
   Clock,
   FolderKanban,
   ListTodo,
   Loader2,
   MessageSquare,
   Plus,
+  RotateCcw,
   UserRound,
   Tag,
   Trash2,
@@ -100,6 +102,7 @@ export default function ProjectBoardPage({
   const [dragTaskId, setDragTaskId] = useState<string | null>(null);
   const [dragOverCol, setDragOverCol] = useState<string | null>(null);
   const [myTasksOnly, setMyTasksOnly] = useState(false);
+  const [teamMemberFilter, setTeamMemberFilter] = useState('All');
 
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [prefillStatus, setPrefillStatus] = useState<Task['status']>('Assigned');
@@ -110,6 +113,7 @@ export default function ProjectBoardPage({
   const [newDue, setNewDue] = useState(new Date().toISOString().slice(0, 10));
   const [newEst, setNewEst] = useState(4);
   const [newTags, setNewTags] = useState('');
+  const [creatingTask, setCreatingTask] = useState(false);
   const [confirmDeleteProject, setConfirmDeleteProject] = useState(false);
   const [deletingProject, setDeletingProject] = useState(false);
 
@@ -152,6 +156,38 @@ export default function ProjectBoardPage({
 
   const toggleMyTasks = () => setMyTasksOnly((current) => !current);
 
+  const canReviewTasks = ['Super Admin', 'HR', 'Manager', 'Team Lead'].includes(currentRole);
+  const isAssignedToCurrentUser = (task: Task) => {
+    const selfIds = new Set([currentEmployeeId, currentUserId].filter(Boolean));
+    return (task.assignedToId || []).some((id) => selfIds.has(id));
+  };
+
+  const handleSubmitForReview = async (taskId: string) => {
+    if (!project) return;
+    try {
+      const server = await projectApi.submitProjectTaskForReview(project._id, taskId);
+      replaceProject(server);
+      toast.success('Task submitted for review.');
+    } catch {
+      // The API layer displays the error.
+    }
+  };
+
+  const handleReview = async (taskId: string, decision: 'APPROVED' | 'CHANGES_REQUESTED') => {
+    if (!project) return;
+    const feedback = decision === 'CHANGES_REQUESTED'
+      ? window.prompt('Add feedback for the team member:')
+      : '';
+    if (decision === 'CHANGES_REQUESTED' && feedback === null) return;
+    try {
+      const server = await projectApi.reviewProjectTask(project._id, taskId, decision, feedback ?? '');
+      replaceProject(server);
+      toast.success(decision === 'APPROVED' ? 'Task approved and completed.' : 'Task returned with feedback.');
+    } catch {
+      // The API layer displays the error.
+    }
+  };
+
   const handleUpdateStatus = (taskId: string, status: Task['status']) => {
     if (!project) return;
     const optimistic = { ...project };
@@ -191,9 +227,9 @@ export default function ProjectBoardPage({
       .finally(() => setDeletingProject(false));
   };
 
-  const handleCreateTask = (e: React.FormEvent) => {
+  const handleCreateTask = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!project || !newTitle.trim() || !newDesc.trim()) return;
+    if (!project || !newTitle.trim() || !newDesc.trim() || creatingTask) return;
 
     const tags = newTags.split(',').map((t) => t.trim()).filter(Boolean);
     const assigneeNames = newAssigneeIds.map(id => {
@@ -201,8 +237,9 @@ export default function ProjectBoardPage({
       return emp ? `${emp.firstName} ${emp.lastName}` : '';
     }).filter(Boolean);
 
-    projectApi
-      .addProjectTask(project._id, {
+    setCreatingTask(true);
+    try {
+      const server = await projectApi.addProjectTask(project._id, {
         title: newTitle.trim(),
         description: newDesc.trim(),
         assignedToId: newAssigneeIds,
@@ -211,22 +248,24 @@ export default function ProjectBoardPage({
         dueDate: newDue,
         estimatedHours: newEst,
         tags,
-      })
-      .then((server) => {
-        replaceProject(server);
-        setIsCreateOpen(false);
-        setNewTitle('');
-        setNewDesc('');
-        setNewTags('');
-        setNewAssigneeIds([]);
-        toast.success('Task created.');
-        onAddNotification(
-          'New Scoped Task',
-          `Task "${newTitle.trim()}" was added to ${project.name} (${prefillStatus}).`,
-          'task',
-        );
-      })
-      .catch(() => {});
+      });
+      replaceProject(server);
+      setIsCreateOpen(false);
+      setNewTitle('');
+      setNewDesc('');
+      setNewTags('');
+      setNewAssigneeIds([]);
+      toast.success('Task created.');
+      onAddNotification(
+        'New Scoped Task',
+        `Task "${newTitle.trim()}" was added to ${project.name} (${prefillStatus}).`,
+        'task',
+      );
+    } catch {
+      // The API layer displays the error and the form remains open for retry.
+    } finally {
+      setCreatingTask(false);
+    }
   };
 
   const openCreateFor = (status: Task['status']) => {
@@ -236,9 +275,13 @@ export default function ProjectBoardPage({
   };
 
   const progress = {
-    total: project?.tasks.length ?? 0,
-    done: project?.tasks.filter((t) => t.status === 'Completed').length ?? 0,
+    total: project?.tasks.filter((task) => teamMemberFilter === 'All' || task.assignedToId.includes(teamMemberFilter)).length ?? 0,
+    done: project?.tasks.filter((t) => (teamMemberFilter === 'All' || t.assignedToId.includes(teamMemberFilter)) && t.status === 'Completed').length ?? 0,
   };
+
+  const visibleTasks = project?.tasks.filter((task) =>
+    teamMemberFilter === 'All' || task.assignedToId.includes(teamMemberFilter),
+  ) ?? [];
 
   return (
     <div className="space-y-5 text-slate-800 animate-fadeIn">
@@ -296,6 +339,26 @@ export default function ProjectBoardPage({
               My tasks only
             </button>
 
+            {canReviewTasks && (
+              <label className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-black text-slate-600">
+                <UserRound className="h-3.5 w-3.5 text-slate-400" />
+                <span className="sr-only">Filter tasks by team member</span>
+                <select
+                  value={teamMemberFilter}
+                  onChange={(event) => setTeamMemberFilter(event.target.value)}
+                  className="max-w-36 bg-transparent text-xs font-black text-slate-600 outline-none"
+                  aria-label="Filter tasks by team member"
+                >
+                  <option value="All">All team members</option>
+                  {employees.map((employee) => (
+                    <option key={employee.id} value={employee.id}>
+                      {employee.firstName} {employee.lastName}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+
             <button
               onClick={() => openCreateFor('Assigned')}
               className="px-4 py-2 bg-teal-800 hover:bg-teal-700 text-white rounded-xl text-xs font-black transition flex items-center gap-1.5 shadow-md shadow-teal-900/10 cursor-pointer"
@@ -350,7 +413,7 @@ export default function ProjectBoardPage({
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-start">
           {BOARD_COLUMNS.map((col) => {
-            const colTasks = project.tasks.filter((t) => col.statuses.includes(t.status));
+            const colTasks = visibleTasks.filter((t) => col.statuses.includes(t.status));
             const isDragOver = dragOverCol === col.title && dragTaskId;
 
             return (
@@ -399,6 +462,10 @@ export default function ProjectBoardPage({
                         setDragOverCol(null);
                       }}
                       onOpen={() => navigate(`/projects/${project._id}/tasks/${task.id}`)}
+                      canSubmitReview={isAssignedToCurrentUser(task)}
+                      canReview={canReviewTasks}
+                      onSubmitReview={() => void handleSubmitForReview(task.id)}
+                      onReview={(decision) => void handleReview(task.id, decision)}
                     />
                   ))}
 
@@ -572,9 +639,11 @@ export default function ProjectBoardPage({
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2.5 bg-teal-800 hover:bg-teal-700 text-white rounded-xl text-xs font-bold transition shadow-sm cursor-pointer"
+                  disabled={creatingTask}
+                  className="inline-flex min-w-28 items-center justify-center gap-2 px-4 py-2.5 bg-teal-800 hover:bg-teal-700 text-white rounded-xl text-xs font-bold transition shadow-sm cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  Create Task
+                  {creatingTask && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                  {creatingTask ? 'Creating…' : 'Create Task'}
                 </button>
               </div>
             </form>
@@ -628,12 +697,20 @@ function TaskCard({
   onDragStart,
   onDragEnd,
   onOpen,
+  canSubmitReview,
+  canReview,
+  onSubmitReview,
+  onReview,
 }: {
   task: Task;
   assigneeName: string;
   onDragStart: () => void;
   onDragEnd: () => void;
   onOpen: () => void;
+  canSubmitReview: boolean;
+  canReview: boolean;
+  onSubmitReview: () => void;
+  onReview: (decision: 'APPROVED' | 'CHANGES_REQUESTED') => void;
 }) {
   const progress = taskProgress(task);
 
@@ -718,6 +795,51 @@ function TaskCard({
             {task.comments?.length ?? 0}
           </span>
         </div>
+      </div>
+
+      {task.reviewStatus === 'PENDING' && (
+        <div className="flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-2 py-1.5 text-[9px] font-black text-amber-800">
+          <ClipboardCheck className="h-3 w-3" /> Awaiting review
+        </div>
+      )}
+      {task.reviewStatus === 'CHANGES_REQUESTED' && task.reviewFeedback && (
+        <div className="rounded-lg border border-rose-100 bg-rose-50 px-2 py-1.5 text-[9px] font-semibold text-rose-700">
+          <span className="font-black">Feedback:</span> {task.reviewFeedback}
+        </div>
+      )}
+      {task.reviewStatus === 'APPROVED' && (
+        <div className="flex items-center gap-1.5 text-[9px] font-black text-emerald-700">
+          <ClipboardCheck className="h-3 w-3" /> Approved by reviewer
+        </div>
+      )}
+      <div className="flex flex-wrap items-center gap-1.5 pt-1">
+        {canSubmitReview && task.status !== 'Completed' && task.status !== 'Cancelled' && task.reviewStatus !== 'PENDING' && (
+          <button
+            type="button"
+            onClick={(event) => { event.stopPropagation(); onSubmitReview(); }}
+            className="inline-flex items-center gap-1 rounded-lg border border-teal-200 bg-teal-50 px-2 py-1 text-[9px] font-black text-teal-800 hover:bg-teal-100"
+          >
+            <ClipboardCheck className="h-3 w-3" /> Submit for review
+          </button>
+        )}
+        {canReview && task.reviewStatus === 'PENDING' && (
+          <>
+            <button
+              type="button"
+              onClick={(event) => { event.stopPropagation(); onReview('APPROVED'); }}
+              className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-1 text-[9px] font-black text-emerald-800 hover:bg-emerald-100"
+            >
+              <ClipboardCheck className="h-3 w-3" /> Approve
+            </button>
+            <button
+              type="button"
+              onClick={(event) => { event.stopPropagation(); onReview('CHANGES_REQUESTED'); }}
+              className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2 py-1 text-[9px] font-black text-rose-800 hover:bg-rose-100"
+            >
+              <RotateCcw className="h-3 w-3" /> Return
+            </button>
+          </>
+        )}
       </div>
     </div>
   );

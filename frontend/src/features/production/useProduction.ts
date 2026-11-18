@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import type { AuthUser } from '../../types';
 import * as productionApi from '../../services/production';
 import type { ProductionBusinessDoc, ProductionDesignDoc, ProductionLens, ProductionDesignerOption } from '../../services/production';
@@ -40,7 +41,7 @@ export function useProductionDesigners(enabled = true) {
   return { designers, loadingDesigners };
 }
 
-export function useProductionDesigns(businessId: string | null) {
+export function useProductionDesigns(businessId: string | null, productionDate = '') {
   const [designs, setDesigns] = useState<ProductionDesignDoc[]>([]);
   const [loading, setLoading] = useState(true);
   const [savingId, setSavingId] = useState<string | null>(null);
@@ -49,7 +50,7 @@ export function useProductionDesigns(businessId: string | null) {
     if (!businessId) { setDesigns([]); setLoading(false); return; }
     let cancelled = false;
     setLoading(true);
-    productionApi.listProductionDesigns({ businessId, limit: 100 }).then((rows) => {
+    productionApi.listProductionDesigns({ businessId, productionDate: productionDate || undefined, limit: 100 }).then((rows) => {
       if (!cancelled) setDesigns(rows);
     }).catch(() => {
       if (!cancelled) toast.error('Could not load production designs');
@@ -57,7 +58,7 @@ export function useProductionDesigns(businessId: string | null) {
       if (!cancelled) setLoading(false);
     });
     return () => { cancelled = true; };
-  }, [businessId]);
+  }, [businessId, productionDate]);
 
   const mutate = async (id: string, fn: () => Promise<ProductionDesignDoc>, message?: string) => {
     setSavingId(id);
@@ -84,22 +85,31 @@ export interface ProductionFilters {
   setFDesigner: (v: string) => void;
   search: string;
   setSearch: (v: string) => void;
+  productionDate: string;
+  setProductionDate: (v: string) => void;
   user: AuthUser;
 }
 
 export function useProductionFilters(user: AuthUser, businessNames: string[]) {
+  const location = useLocation();
   const [business, setBusiness] = useState('');
   const [lens, setLens] = useState<ProductionLens>('Boss');
   const [fCampaign, setFCampaign] = useState('All');
   const [fStatus, setFStatus] = useState('All');
   const [fDesigner, setFDesigner] = useState('All');
   const [search, setSearch] = useState('');
+  const [productionDate, setProductionDate] = useState('');
+  const queryBusiness = location.pathname === '/production'
+    ? new URLSearchParams(location.search).get('tab')
+    : null;
+
   useEffect(() => {
     if (businessNames.length === 0 && business) setBusiness('');
-    if (!business && businessNames.length > 0) setBusiness(businessNames[0]);
-    if (business && businessNames.length > 0 && !businessNames.includes(business)) setBusiness(businessNames[0]);
-  }, [business, businessNames]);
-  return { business, setBusiness, lens, setLens, fCampaign, setFCampaign, fStatus, setFStatus, fDesigner, setFDesigner, search, setSearch, user };
+    if (businessNames.length === 0) return;
+    const restoredBusiness = queryBusiness && businessNames.includes(queryBusiness) ? queryBusiness : businessNames[0];
+    if (business !== restoredBusiness) setBusiness(restoredBusiness);
+  }, [business, businessNames, queryBusiness]);
+  return { business, setBusiness, lens, setLens, fCampaign, setFCampaign, fStatus, setFStatus, fDesigner, setFDesigner, search, setSearch, productionDate, setProductionDate, user };
 }
 
 export function useProductionGroups(designs: ProductionDesignDoc[], f: Pick<ProductionFilters, 'business' | 'fCampaign' | 'fStatus' | 'fDesigner' | 'search'>, businessId: string | null) {

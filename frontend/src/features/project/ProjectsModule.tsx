@@ -22,16 +22,19 @@ import {
   Sparkles,
   Search,
   CheckCircle2,
+  ClipboardCheck,
   Lock,
   Edit2,
   ArrowRight,
   ChevronRight,
   ListTodo,
+  RotateCcw,
   FileCode,
   Paperclip,
   Upload,
   UserCheck,
-  X
+  X,
+  Loader2
 } from 'lucide-react';
 import { Employee, Role, Task, SubTask, ProjectMember } from '../../types';
 import RichTextEditor from '../../components/RichTextEditor';
@@ -137,6 +140,7 @@ interface ProjectsModuleProps {
   employees: Employee[];
   currentRole: Role;
   currentUserId: string;
+  currentEmployeeId?: string | null;
   currentUserName: string;
   onAddNotification: (title: string, message: string, type: 'attendance' | 'shift' | 'task' | 'hr' | 'leave') => void;
 }
@@ -145,6 +149,7 @@ export default function ProjectsModule({
   employees, 
   currentRole, 
   currentUserId, 
+  currentEmployeeId,
   currentUserName,
   onAddNotification
 }: ProjectsModuleProps) {
@@ -224,6 +229,7 @@ export default function ProjectsModule({
   const [newTaskDue, setNewTaskDue] = useState(todayStr);
   const [newTaskEst, setNewTaskEst] = useState(4);
   const [newTaskTagString, setNewTaskTagString] = useState('Feature, Code');
+  const [creatingTask, setCreatingTask] = useState(false);
 
   // Form Fields: Edit Scoped Task
   const [isEditTaskOpen, setIsEditTaskOpen] = useState(false);
@@ -238,6 +244,7 @@ export default function ProjectsModule({
   // Comment Field per Task State
   const [newTaskComment, setNewTaskComment] = useState('');
   const [activeTaskId, setActiveTaskId] = useState<string | null>(null);
+  const [taskMemberFilter, setTaskMemberFilter] = useState('All');
 
   // Sub-Task State
   const [activeSubTaskTaskId, setActiveSubTaskTaskId] = useState<string | null>(null);
@@ -282,6 +289,10 @@ export default function ProjectsModule({
   };
 
   const isAdminRole = true; // Allowed for all roles to facilitate complete Project CRUD testing
+  const canReviewTasks = ['Super Admin', 'HR', 'Manager', 'Team Lead'].includes(currentRole);
+  const visibleProjectTasks = activeProject?.tasks.filter((task) =>
+    taskMemberFilter === 'All' || task.assignedToId.includes(taskMemberFilter),
+  ) ?? [];
 
   const handleCreateProject = (e: React.FormEvent) => {
     e.preventDefault();
@@ -608,9 +619,9 @@ export default function ProjectsModule({
   };
 
   // Task Handlers
-  const handleAddScopedTask = (e: React.FormEvent) => {
+  const handleAddScopedTask = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newTaskTitle.trim() || !newTaskDesc.trim() || !activeProject) return;
+    if (!newTaskTitle.trim() || !newTaskDesc.trim() || !activeProject || creatingTask) return;
 
     const tags = newTaskTagString.split(',').map(t => t.trim()).filter(Boolean);
 
@@ -629,39 +640,38 @@ export default function ProjectsModule({
       subTasks: []
     };
 
-    setProjects(prev => prev.map(p => {
-      if (p.id === activeProject.id) {
-        return {
-          ...p,
-          tasks: [...p.tasks, newTask]
-        };
-      }
-      return p;
-    }));
-
-    setNewTaskTitle('');
-    setNewTaskDesc('');
-    setNewTaskTagString('Feature, Code');
-    setIsAddTaskOpen(false);
-
-    projectApi.addProjectTask(activeProject.id, {
-      title: newTask.title,
-      description: newTask.description,
-      assignedToId: newTask.assignedToId,
-      assignedByName: newTaskAssigneeIds.length > 0
-        ? newTaskAssigneeIds.map(id => {
-            const emp = employees.find(e => e.id === id);
-            return emp ? `${emp.firstName} ${emp.lastName}` : '';
-          }).filter(Boolean).join(', ')
-        : '',
-      priority: newTask.priority,
-      dueDate: newTask.dueDate,
-      estimatedHours: newTask.estimatedHours,
-      tags: newTask.tags,
-    }).then(replaceProject).catch(() => {});
+    setCreatingTask(true);
+    try {
+      const server = await projectApi.addProjectTask(activeProject.id, {
+        title: newTask.title,
+        description: newTask.description,
+        assignedToId: newTask.assignedToId,
+        assignedByName: newTaskAssigneeIds.length > 0
+          ? newTaskAssigneeIds.map(id => {
+              const emp = employees.find(e => e.id === id);
+              return emp ? `${emp.firstName} ${emp.lastName}` : '';
+            }).filter(Boolean).join(', ')
+          : '',
+        priority: newTask.priority,
+        dueDate: newTask.dueDate,
+        estimatedHours: newTask.estimatedHours,
+        tags: newTask.tags,
+      });
+      replaceProject(server);
+      setNewTaskTitle('');
+      setNewTaskDesc('');
+      setNewTaskTagString('Feature, Code');
+      setNewTaskAssigneeIds([]);
+      setIsAddTaskOpen(false);
+    } catch {
+      // The API layer displays the error and the form remains open for retry.
+      return;
+    } finally {
+      setCreatingTask(false);
+    }
 
     // Notification trigger
-    const assigneeNames = newTaskAssigneeIds.map(id => {
+    const assigneeNames = newTask.assignedToId.map(id => {
       const emp = employees.find(e => e.id === id);
       return emp ? `${emp.firstName} ${emp.lastName}` : '';
     }).filter(Boolean);
@@ -687,6 +697,30 @@ export default function ProjectsModule({
     }));
 
     projectApi.updateProjectTask(activeProject.id, taskId, { status: newStatus }).then(replaceProject).catch(() => {});
+  };
+
+  const handleSubmitTaskReview = async (taskId: string) => {
+    if (!activeProject) return;
+    try {
+      const server = await projectApi.submitProjectTaskForReview(activeProject.id, taskId);
+      replaceProject(server);
+    } catch {
+      // The API layer displays the error.
+    }
+  };
+
+  const handleReviewTask = async (taskId: string, decision: 'APPROVED' | 'CHANGES_REQUESTED') => {
+    if (!activeProject) return;
+    const feedback = decision === 'CHANGES_REQUESTED'
+      ? window.prompt('Add feedback for the team member:')
+      : '';
+    if (decision === 'CHANGES_REQUESTED' && feedback === null) return;
+    try {
+      const server = await projectApi.reviewProjectTask(activeProject.id, taskId, decision, feedback ?? '');
+      replaceProject(server);
+    } catch {
+      // The API layer displays the error.
+    }
   };
 
   const handleOpenEditTask = (task: Task) => {
@@ -1383,18 +1417,39 @@ export default function ProjectsModule({
                       <p className="text-[10px] text-slate-400 font-bold">Manage, review comments, and assign tasks specifically for this project.</p>
                     </div>
 
-                    <button
-                      onClick={() => setIsAddTaskOpen(true)}
-                      className="px-3 py-1.5 bg-teal-850 hover:bg-teal-750 text-white rounded-lg text-[10px] font-bold transition flex items-center gap-1 cursor-pointer"
-                    >
-                      <Plus className="w-3 h-3" />
-                      <span>Create Task</span>
-                    </button>
+                    <div className="flex items-center gap-2">
+                      {canReviewTasks && (
+                        <label className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-[10px] font-black text-slate-600">
+                          <Users className="h-3 w-3 text-slate-400" />
+                          <span className="sr-only">Filter tasks by team member</span>
+                          <select
+                            value={taskMemberFilter}
+                            onChange={(event) => setTaskMemberFilter(event.target.value)}
+                            className="max-w-32 bg-transparent font-black outline-none"
+                            aria-label="Filter tasks by team member"
+                          >
+                            <option value="All">All members</option>
+                            {employees.map((employee) => (
+                              <option key={employee.id} value={employee.id}>
+                                {employee.firstName} {employee.lastName}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                      )}
+                      <button
+                        onClick={() => setIsAddTaskOpen(true)}
+                        className="px-3 py-1.5 bg-teal-850 hover:bg-teal-750 text-white rounded-lg text-[10px] font-bold transition flex items-center gap-1 cursor-pointer"
+                      >
+                        <Plus className="w-3 h-3" />
+                        <span>Create Task</span>
+                      </button>
+                    </div>
                   </div>
 
                   {/* Scoped Task Lists */}
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4 max-h-[380px] overflow-y-auto pr-1">
-                    {activeProject.tasks.map(task => {
+                    {visibleProjectTasks.map(task => {
                       const assigneeNames = (task.assignedToId || []).map(id => {
                         const emp = employees.find(e => e.id === id);
                         return emp ? `${emp.firstName} ${emp.lastName}` : '';
@@ -1457,6 +1512,46 @@ export default function ProjectsModule({
                           <div className="flex items-center justify-between text-[10px] text-slate-400 font-bold uppercase border-t border-slate-100 pt-2.5">
                             <span>Assignee: {assigneeNames.length > 0 ? assigneeNames.join(', ') : 'Unassigned'}</span>
                             <span className="text-slate-500">Due: {task.dueDate}</span>
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {task.reviewStatus === 'PENDING' && (
+                              <span className="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2 py-1 text-[9px] font-black text-amber-800">
+                                <ClipboardCheck className="h-3 w-3" /> Awaiting review
+                              </span>
+                            )}
+                            {task.reviewStatus === 'CHANGES_REQUESTED' && task.reviewFeedback && (
+                              <span className="rounded-lg border border-rose-100 bg-rose-50 px-2 py-1 text-[9px] font-semibold text-rose-700">
+                                <span className="font-black">Feedback:</span> {task.reviewFeedback}
+                              </span>
+                            )}
+                            {[currentUserId, currentEmployeeId].filter(Boolean).some((id) => task.assignedToId.includes(id as string)) && task.status !== 'Completed' && task.status !== 'Cancelled' && task.reviewStatus !== 'PENDING' && (
+                              <button
+                                type="button"
+                                onClick={() => void handleSubmitTaskReview(task.id)}
+                                className="inline-flex items-center gap-1 rounded-lg border border-teal-200 bg-teal-50 px-2 py-1 text-[9px] font-black text-teal-800 hover:bg-teal-100"
+                              >
+                                <ClipboardCheck className="h-3 w-3" /> Submit for review
+                              </button>
+                            )}
+                            {canReviewTasks && task.reviewStatus === 'PENDING' && (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => void handleReviewTask(task.id, 'APPROVED')}
+                                  className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-1 text-[9px] font-black text-emerald-800 hover:bg-emerald-100"
+                                >
+                                  <ClipboardCheck className="h-3 w-3" /> Approve
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => void handleReviewTask(task.id, 'CHANGES_REQUESTED')}
+                                  className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2 py-1 text-[9px] font-black text-rose-800 hover:bg-rose-100"
+                                >
+                                  <RotateCcw className="h-3 w-3" /> Return
+                                </button>
+                              </>
+                            )}
                           </div>
 
                           {/* Sub-Tasks Section */}
@@ -1581,9 +1676,9 @@ export default function ProjectsModule({
                       );
                     })}
 
-                    {activeProject.tasks.length === 0 && (
+                    {visibleProjectTasks.length === 0 && (
                       <div className="col-span-2 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 p-4 border border-dashed border-slate-200 rounded-xl">
-                        <p className="text-slate-400 text-xs font-semibold">No tasks are scoped specifically to this project yet.</p>
+                        <p className="text-slate-400 text-xs font-semibold">{taskMemberFilter === 'All' ? 'No tasks are scoped specifically to this project yet.' : 'No tasks found for this team member.'}</p>
                       </div>
                     )}
                   </div>
@@ -2588,9 +2683,11 @@ export default function ProjectsModule({
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2.5 bg-teal-800 hover:bg-teal-700 text-white rounded-xl text-xs font-bold transition shadow-sm cursor-pointer"
+                  disabled={creatingTask}
+                  className="inline-flex min-w-28 items-center justify-center gap-2 px-4 py-2.5 bg-teal-800 hover:bg-teal-700 text-white rounded-xl text-xs font-bold transition shadow-sm cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  Create Task
+                  {creatingTask && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                  {creatingTask ? 'Creating…' : 'Create Task'}
                 </button>
               </div>
 

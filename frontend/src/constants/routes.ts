@@ -17,6 +17,8 @@ export const APP_ROUTES: AppRouteInfo[] = [
   { id: 'attendance', path: '/attendance', label: 'Attendance Check-In', permissions: ['attendance:view'] },
   { id: 'departments', path: '/departments', label: 'Departments', permissions: ['departments:view'] },
   { id: 'leave', path: '/leave', label: 'Leave Management', permissions: ['leaves:view'] },
+  { id: 'calendar', path: '/calendar', label: 'Company Calendar', permissions: [] },
+  { id: 'calendar-admin', path: '/admin/company-calendar', label: 'Calendar Administration', permissions: ['leaves:approve'] },
   { id: 'onboarding', path: '/onboarding', label: 'Employee Onboarding', permissions: ['onboarding:manage'] },
   { id: 'offboarding', path: '/offboarding', label: 'Exit / Offboarding', permissions: ['offboarding:view'] },
   { id: 'recruitment', path: '/recruitment', label: 'Recruitment & Job Apps', permissions: ['recruitment:view'] },

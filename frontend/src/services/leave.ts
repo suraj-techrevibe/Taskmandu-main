@@ -10,6 +10,19 @@ export interface LeaveBalance {
   annualLeave: number;
   sickLeave: number;
   casualLeave: number;
+  usedAnnualLeave: number;
+  usedSickLeave: number;
+  usedCasualLeave: number;
+  remainingAnnualLeave: number;
+  remainingSickLeave: number;
+  remainingCasualLeave: number;
+}
+
+export interface LeavePolicy {
+  annualLeave: number;
+  sickLeave: number;
+  casualLeave: number;
+  updatedAt?: string;
 }
 
 export interface CreateLeaveInput {
@@ -32,6 +45,12 @@ export interface LeaveDoc {
   actionedAt?: string | null;
   actionedById?: string | null;
   managerNotes?: string;
+  requestedDays?: number;
+  netDeductibleDays?: number;
+  correctionStatus?: 'NONE' | 'PENDING' | 'APPROVED' | 'REJECTED';
+  correctionReason?: string;
+  correctionRequestedAt?: string;
+  correctionNotes?: string;
   createdAt?: string;
 }
 
@@ -48,6 +67,12 @@ function mapLeave(doc: LeaveDoc): LeaveRequest {
     createdAt: doc.createdAt ?? new Date().toISOString(),
     actionedAt: doc.actionedAt ?? undefined,
     managerNotes: doc.managerNotes,
+    requestedDays: doc.requestedDays,
+    netDeductibleDays: doc.netDeductibleDays,
+    correctionStatus: doc.correctionStatus,
+    correctionReason: doc.correctionReason,
+    correctionRequestedAt: doc.correctionRequestedAt,
+    correctionNotes: doc.correctionNotes,
   };
 }
 
@@ -64,6 +89,22 @@ export async function getMyLeaves(
   if (params.status) query.set('status', params.status);
   const res = await apiGet<LeaveDoc[]>(`/leaves/my?${query.toString()}`);
   return res.map(mapLeave);
+}
+
+export async function getLeaveBalance(employeeId: string): Promise<LeaveBalance> {
+  return apiGet<LeaveBalance>(`/leaves/balances/${employeeId}`);
+}
+
+export async function updateLeaveBalance(employeeId: string, patch: Partial<Omit<LeaveBalance, 'employeeId'>>): Promise<LeaveBalance> {
+  return apiPatch<LeaveBalance>(`/leaves/balances/${employeeId}`, patch);
+}
+
+export async function getLeavePolicy(): Promise<LeavePolicy> {
+  return apiGet<LeavePolicy>('/leaves/policy');
+}
+
+export async function updateLeavePolicy(input: LeavePolicy & { applyToExisting?: boolean }): Promise<LeavePolicy> {
+  return apiPatch<LeavePolicy>('/leaves/policy', input);
 }
 
 export async function listLeaves(
@@ -86,12 +127,14 @@ export async function actionLeave(
   return mapLeave(res);
 }
 
-export async function getLeaveBalance(employeeId: string): Promise<LeaveBalance> {
-  return apiGet<LeaveBalance>(`/leaves/balances/${employeeId}`);
+export async function requestLeaveCorrection(id: string, reason: string): Promise<LeaveRequest> {
+  const res = await apiPost<LeaveDoc>(`/leaves/${id}/correction-request`, { reason });
+  return mapLeave(res);
 }
 
-export async function updateLeaveBalance(employeeId: string, patch: Partial<Omit<LeaveBalance, 'employeeId'>>): Promise<LeaveBalance> {
-  return apiPatch<LeaveBalance>(`/leaves/balances/${employeeId}`, patch);
+export async function actionLeaveCorrection(id: string, decision: 'Approved' | 'Rejected', notes = ''): Promise<LeaveRequest> {
+  const res = await apiPatch<LeaveDoc>(`/leaves/${id}/correction-action`, { decision, notes });
+  return mapLeave(res);
 }
 
 export interface ListLeavePageParams {

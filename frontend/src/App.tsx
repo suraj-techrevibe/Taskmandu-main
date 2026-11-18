@@ -29,6 +29,8 @@ import DashboardModule from './features/dashboard/DashboardModule';
 import RecruitmentModule from './features/recruitment/RecruitmentModule';
 import ReportsModule from './features/report/ReportsModule';
 import LeaveModule from './features/leave/LeaveModule';
+import CalendarModule from './features/leave/CalendarModule';
+import CalendarAdminModule from './features/leave/CalendarAdminModule';
 import NotesModule from './features/notes/NotesModule';
 import ChatModule from './features/chat/ChatModule';
 import ToastHost from './components/ToastHost';
@@ -451,9 +453,25 @@ export default function App() {
                       currentUserId={currentUserNonNull.id}
                       onAddLeaveRequest={workspace.handleAddLeaveRequest}
                       onActionLeaveRequest={workspace.handleActionLeaveRequest}
-                      rosters={workspace.rosters}
-                      attendances={workspace.attendances}
+                      onRequestLeaveCorrection={workspace.handleRequestLeaveCorrection}
+                      onActionLeaveCorrection={workspace.handleActionLeaveCorrection}
                     />
+                  </PermissionGate>
+                }
+              />
+
+              <Route
+                path="/calendar"
+                element={
+                  <CalendarModule enableLeaveSelection={false} />
+                }
+              />
+
+              <Route
+                path="/admin/company-calendar"
+                element={
+                  <PermissionGate permissions={['leaves:approve']} effectivePermissions={effectivePermissions}>
+                    <CalendarAdminModule employees={workspace.employees} />
                   </PermissionGate>
                 }
               />
@@ -492,6 +510,7 @@ export default function App() {
                       employees={workspace.employees}
                       currentRole={currentRole}
                       currentUserId={currentUserNonNull.id}
+                      currentEmployeeId={currentUserNonNull.employeeId}
                       currentUserName={currentUserNonNull.name}
                       onAddNotification={workspace.addNotification}
                     />
@@ -523,6 +542,7 @@ export default function App() {
                       employees={workspace.employees}
                       currentRole={currentRole}
                       currentUserId={currentUserNonNull.id}
+                      currentEmployeeId={currentUserNonNull.employeeId}
                       currentUserName={currentUserNonNull.name}
                       onAddNotification={workspace.addNotification}
                     />

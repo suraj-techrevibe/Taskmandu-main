@@ -4,6 +4,7 @@ import { PRODUCTION_STATUSES, type ProductionStatus } from '../../types';
 const productionDesignSchema = new Schema(
   {
     businessId: { type: Schema.Types.ObjectId, ref: 'ProductionBusiness', required: true, index: true },
+    productionDate: { type: String, required: true, index: true },
     campaign: { type: String, required: true, trim: true, maxlength: 200, index: true },
     brief: { type: String, trim: true, maxlength: 2000, default: '' },
     contentTitle: { type: String, trim: true, maxlength: 200, default: '' },

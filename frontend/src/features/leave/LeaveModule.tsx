@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Employee, LeaveRequest, Roster, Attendance } from '../../types';
+import { useNavigate } from 'react-router-dom';
+import { Employee, LeaveRequest } from '../../types';
 import {
   Calendar,
   Check,
@@ -17,12 +18,13 @@ import {
   HelpCircle,
   FileCheck,
   Loader2,
-  Pencil
+  RotateCcw,
 } from 'lucide-react';
 import { useServerList } from '../../hooks/useServerList';
 import Pager from '../../components/list/Pager';
 import * as leaveApi from '../../services/leave';
-import type { LeaveBalance } from '../../services/leave';
+import { calculateLeaveDays, type LeaveCalculation } from '../../services/calendar';
+import CalendarModule from './CalendarModule';
 
 interface LeaveModuleProps {
   leaveRequests: LeaveRequest[];
@@ -30,10 +32,10 @@ interface LeaveModuleProps {
   canApprove: boolean;
   currentEmployeeId?: string | null;
   currentUserId?: string | null;
-  onAddLeaveRequest: (request: Omit<LeaveRequest, 'id' | 'createdAt' | 'status' | 'employeeName'>) => void;
+  onAddLeaveRequest: (request: Omit<LeaveRequest, 'id' | 'createdAt' | 'status' | 'employeeName'>) => Promise<boolean>;
   onActionLeaveRequest: (id: string, status: 'Approved' | 'Rejected', notes: string) => void;
-  rosters: Roster[];
-  attendances: Attendance[];
+  onRequestLeaveCorrection: (id: string, reason: string) => Promise<boolean>;
+  onActionLeaveCorrection: (id: string, decision: 'Approved' | 'Rejected', notes: string) => Promise<boolean>;
 }
 
 export default function LeaveModule({
@@ -44,9 +46,10 @@ export default function LeaveModule({
   currentUserId,
   onAddLeaveRequest,
   onActionLeaveRequest,
-  rosters,
-  attendances
+  onRequestLeaveCorrection,
+  onActionLeaveCorrection,
 }: LeaveModuleProps) {
+  const navigate = useNavigate();
   // Real current date (local timezone) used for date inputs and the calendar
   const now = new Date();
   const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
@@ -77,49 +80,14 @@ export default function LeaveModule({
   const [reason, setReason] = useState('');
   const [formError, setFormError] = useState('');
   const [formSuccess, setFormSuccess] = useState('');
-
-  const ownBalanceEmployeeId = currentEmployeeId ?? currentUserId ?? '';
-  const [leaveBalance, setLeaveBalance] = useState<LeaveBalance | null>(null);
-  const [balanceEditorOpen, setBalanceEditorOpen] = useState(false);
-  const [balanceEmployeeId, setBalanceEmployeeId] = useState('');
-  const [editingBalance, setEditingBalance] = useState<Pick<LeaveBalance, 'annualLeave' | 'sickLeave' | 'casualLeave'>>({ annualLeave: 15, sickLeave: 8, casualLeave: 7 });
-  const [balanceSaving, setBalanceSaving] = useState(false);
-
-  useEffect(() => {
-    if (!ownBalanceEmployeeId) return;
-    void leaveApi.getLeaveBalance(ownBalanceEmployeeId).then(setLeaveBalance).catch(() => undefined);
-  }, [ownBalanceEmployeeId]);
-
-  const openBalanceEditor = async () => {
-    const target = ownBalanceEmployeeId || employees[0]?.id;
-    if (!target) return;
-    setBalanceEmployeeId(target);
-    setBalanceEditorOpen(true);
-    try {
-      const balance = await leaveApi.getLeaveBalance(target);
-      setEditingBalance({ annualLeave: balance.annualLeave, sickLeave: balance.sickLeave, casualLeave: balance.casualLeave });
-    } catch { /* error toast is surfaced by the API layer */ }
-  };
-
-  const loadBalanceForEmployee = async (employeeId: string) => {
-    setBalanceEmployeeId(employeeId);
-    try {
-      const balance = await leaveApi.getLeaveBalance(employeeId);
-      setEditingBalance({ annualLeave: balance.annualLeave, sickLeave: balance.sickLeave, casualLeave: balance.casualLeave });
-    } catch { /* error toast is surfaced by the API layer */ }
-  };
-
-  const saveLeaveBalance = async () => {
-    if (!balanceEmployeeId || balanceSaving) return;
-    setBalanceSaving(true);
-    try {
-      const balance = await leaveApi.updateLeaveBalance(balanceEmployeeId, editingBalance);
-      if (balanceEmployeeId === ownBalanceEmployeeId) setLeaveBalance(balance);
-      setBalanceEditorOpen(false);
-    } finally {
-      setBalanceSaving(false);
-    }
-  };
+  const [leaveBalance, setLeaveBalance] = useState<leaveApi.LeaveBalance | null>(null);
+  const [leavePreview, setLeavePreview] = useState<LeaveCalculation | null>(null);
+  const [balanceLoading, setBalanceLoading] = useState(false);
+  const [correctionRequestId, setCorrectionRequestId] = useState<string | null>(null);
+  const [correctionReason, setCorrectionReason] = useState('');
+  const [correctionAction, setCorrectionAction] = useState<{ id: string; decision: 'Approved' | 'Rejected' } | null>(null);
+  const [correctionNotes, setCorrectionNotes] = useState('');
+  const [correctionBusy, setCorrectionBusy] = useState(false);
 
   // Manager action state
   const [selectedRequestId, setSelectedRequestId] = useState<string | null>(null);
@@ -134,23 +102,42 @@ export default function LeaveModule({
 
   // Derive leave requests based on roles and filters
   const myRequests = leaveRequests.filter(isOwnRequest);
+  const balanceOwnerId = currentEmployeeId ?? currentUserId ?? '';
 
-  // Leave policy totals (annual policy entitlements)
-  const totalAnnual = leaveBalance?.annualLeave ?? 15;
-  const totalSick = leaveBalance?.sickLeave ?? 8;
-  const totalCasual = leaveBalance?.casualLeave ?? 7;
+  useEffect(() => {
+    if (!balanceOwnerId) {
+      setLeaveBalance(null);
+      return;
+    }
+    let cancelled = false;
+    setBalanceLoading(true);
+    void leaveApi.getLeaveBalance(balanceOwnerId)
+      .then((value) => { if (!cancelled) setLeaveBalance(value); })
+      .catch(() => { if (!cancelled) setLeaveBalance(null); })
+      .finally(() => { if (!cancelled) setBalanceLoading(false); });
+    return () => { cancelled = true; };
+  }, [balanceOwnerId, leaveRequests]);
 
-  const usedAnnual = leaveRequests
-    .filter(r => isOwnRequest(r) && r.leaveType === 'Annual Leave' && r.status === 'Approved')
-    .reduce((acc, r) => acc + getDaysBetween(r.startDate, r.endDate), 0);
+  useEffect(() => {
+    if (!startDate || !endDate || endDate < startDate || !balanceOwnerId) {
+      setLeavePreview(null);
+      return;
+    }
+    let cancelled = false;
+    void calculateLeaveDays(startDate, endDate)
+      .then((value) => { if (!cancelled) setLeavePreview(value); })
+      .catch(() => { if (!cancelled) setLeavePreview(null); });
+    return () => { cancelled = true; };
+  }, [startDate, endDate, balanceOwnerId]);
 
-  const usedSick = leaveRequests
-    .filter(r => isOwnRequest(r) && r.leaveType === 'Sick Leave' && r.status === 'Approved')
-    .reduce((acc, r) => acc + getDaysBetween(r.startDate, r.endDate), 0);
+  const selectedRemainingBalance = !leaveBalance ? null
+    : leaveType === 'Annual Leave' ? leaveBalance.remainingAnnualLeave
+    : leaveType === 'Sick Leave' ? leaveBalance.remainingSickLeave
+    : leaveType === 'Casual Leave' ? leaveBalance.remainingCasualLeave
+    : null;
+  const exceedsBalance = selectedRemainingBalance !== null && leavePreview !== null
+    && leavePreview.netDeductibleDays > selectedRemainingBalance;
 
-  const usedCasual = leaveRequests
-    .filter(r => isOwnRequest(r) && r.leaveType === 'Casual Leave' && r.status === 'Approved')
-    .reduce((acc, r) => acc + getDaysBetween(r.startDate, r.endDate), 0);
 
   function getDaysBetween(start: string, end: string): number {
     if (!start || !end) return 0;
@@ -161,7 +148,7 @@ export default function LeaveModule({
     return isNaN(diffDays) ? 0 : diffDays;
   }
 
-  const handleSubmitLeave = (e: React.FormEvent) => {
+  const handleSubmitLeave = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError('');
     setFormSuccess('');
@@ -181,8 +168,13 @@ export default function LeaveModule({
       return;
     }
 
+    if (exceedsBalance) {
+      setFormError('This request exceeds your available leave balance.');
+      return;
+    }
+
     // Call submit leave handler
-    onAddLeaveRequest({
+    const submitted = await onAddLeaveRequest({
       employeeId: currentUserEmployeeId,
       startDate,
       endDate,
@@ -190,6 +182,7 @@ export default function LeaveModule({
       reason
     });
 
+    if (!submitted) return;
     setFormSuccess('Leave request submitted successfully for approval!');
     setStartDate('');
     setEndDate('');
@@ -199,6 +192,27 @@ export default function LeaveModule({
     setTimeout(() => {
       setFormSuccess('');
     }, 4000);
+  };
+
+  const submitCorrectionRequest = async () => {
+    if (!correctionRequestId || correctionReason.trim().length < 3 || correctionBusy) return;
+    setCorrectionBusy(true);
+    const saved = await onRequestLeaveCorrection(correctionRequestId, correctionReason.trim());
+    setCorrectionBusy(false);
+    if (!saved) return;
+    setCorrectionRequestId(null);
+    setCorrectionReason('');
+  };
+
+  const submitCorrectionAction = async () => {
+    if (!correctionAction || correctionBusy) return;
+    setCorrectionBusy(true);
+    const saved = await onActionLeaveCorrection(correctionAction.id, correctionAction.decision, correctionNotes.trim());
+    setCorrectionBusy(false);
+    if (!saved) return;
+    review.refresh();
+    setCorrectionAction(null);
+    setCorrectionNotes('');
   };
 
   const handleOpenActionModal = (id: string, action: 'Approved' | 'Rejected') => {
@@ -262,7 +276,7 @@ export default function LeaveModule({
               >
                 Leave Requests
                 <span className="absolute -top-1.5 -right-1.5 bg-rose-500 text-white text-[9px] font-bold px-1.5 py-0.5 rounded-full border border-white">
-                  {leaveRequests.filter(r => r.status === 'Pending').length}
+                  {leaveRequests.filter(r => r.status === 'Pending' || r.correctionStatus === 'PENDING').length}
                 </span>
               </button>
             )}
@@ -271,76 +285,25 @@ export default function LeaveModule({
       </div>
 
       {activeSubTab === 'my-leaves' ? (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="space-y-6">
+          <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+            <div className="flex items-center justify-between gap-3">
+              <div><h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">My Leave Balances</h3><p className="mt-1 text-[11px] text-slate-400">Approved net leave days are deducted automatically. Holidays and Saturdays are excluded.</p></div>
+              {balanceLoading && <Loader2 className="h-4 w-4 animate-spin text-indigo-600" />}
+            </div>
+            {leaveBalance ? <div className="mt-4 grid gap-3 sm:grid-cols-3">
+              {([
+                ['Annual Leave', leaveBalance.remainingAnnualLeave, leaveBalance.annualLeave, leaveBalance.usedAnnualLeave, 'bg-emerald-50 text-emerald-700'],
+                ['Sick Leave', leaveBalance.remainingSickLeave, leaveBalance.sickLeave, leaveBalance.usedSickLeave, 'bg-rose-50 text-rose-700'],
+                ['Casual Leave', leaveBalance.remainingCasualLeave, leaveBalance.casualLeave, leaveBalance.usedCasualLeave, 'bg-blue-50 text-blue-700'],
+              ] as const).map(([label, remaining, allocated, used, color]) => <div key={label} className="rounded-lg border border-slate-100 bg-slate-50 p-3"><div className="flex items-center justify-between gap-2"><p className="text-xs font-bold text-slate-800">{label}</p><span className={`rounded px-2 py-1 text-[10px] font-extrabold ${color}`}>{remaining} left</span></div><p className="mt-2 text-[10px] text-slate-500">{used} used of {allocated} allocated</p><div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-200"><div className="h-full rounded-full bg-indigo-500" style={{ width: `${allocated > 0 ? Math.min(100, (used / allocated) * 100) : 0}%` }} /></div></div>)}
+            </div> : !balanceLoading && <p className="mt-4 text-xs text-slate-500">No employee leave balance is available for this account.</p>}
+          </section>
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Employee Leave balances & request form (Col Span 1) */}
           <div className="space-y-6">
-            {/* Balance Card */}
-            <div className="bg-white border border-slate-200 rounded-xl p-6 shadow-xs space-y-4">
-              <div className="flex items-center justify-between gap-3">
-                <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider">Leave Balances</h3>
-                {canApprove && (
-                  <button type="button" onClick={() => void openBalanceEditor()} className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-2 py-1.5 text-[10px] font-bold text-indigo-700 transition hover:bg-indigo-100">
-                    <Pencil className="h-3 w-3" /> Manage balances
-                  </button>
-                )}
-              </div>
-              
-              <div className="space-y-3">
-                {/* Annual */}
-                <div className="p-3 bg-slate-50 rounded-lg border border-slate-100 flex items-center justify-between">
-                  <div className="flex items-center gap-2.5">
-                    <div className="p-1.5 bg-emerald-50 rounded-md">
-                      <Plane className="w-4 h-4 text-emerald-600" />
-                    </div>
-                    <div>
-                      <p className="text-xs font-bold text-slate-800">Annual Leave</p>
-                      <p className="text-[10px] text-slate-400">Planned Holidays</p>
-                    </div>
-                  </div>
-                  <div className="text-right">
-                    <p className="text-sm font-extrabold text-slate-900">{totalAnnual - usedAnnual} / {totalAnnual}</p>
-                    <p className="text-[10px] text-slate-400">Days Left</p>
-                  </div>
-                </div>
-
-                {/* Sick */}
-                <div className="p-3 bg-slate-50 rounded-lg border border-slate-100 flex items-center justify-between">
-                  <div className="flex items-center gap-2.5">
-                    <div className="p-1.5 bg-rose-50 rounded-md">
-                      <HeartPulse className="w-4 h-4 text-rose-600" />
-                    </div>
-                    <div>
-                      <p className="text-xs font-bold text-slate-800">Sick Leave</p>
-                      <p className="text-[10px] text-slate-400">Medical emergencies</p>
-                    </div>
-                  </div>
-                  <div className="text-right">
-                    <p className="text-sm font-extrabold text-slate-900">{totalSick - usedSick} / {totalSick}</p>
-                    <p className="text-[10px] text-slate-400">Days Left</p>
-                  </div>
-                </div>
-
-                {/* Casual */}
-                <div className="p-3 bg-slate-50 rounded-lg border border-slate-100 flex items-center justify-between">
-                  <div className="flex items-center gap-2.5">
-                    <div className="p-1.5 bg-blue-50 rounded-md">
-                      <Umbrella className="w-4 h-4 text-blue-600" />
-                    </div>
-                    <div>
-                      <p className="text-xs font-bold text-slate-800">Casual Leave</p>
-                      <p className="text-[10px] text-slate-400">Unforeseen personal</p>
-                    </div>
-                  </div>
-                  <div className="text-right">
-                    <p className="text-sm font-extrabold text-slate-900">{totalCasual - usedCasual} / {totalCasual}</p>
-                    <p className="text-[10px] text-slate-400">Days Left</p>
-                  </div>
-                </div>
-              </div>
-            </div>
-
             {/* Leave Submission Form */}
-            <div className="bg-white border border-slate-200 rounded-xl p-6 shadow-xs space-y-4">
+            <div className="h-full bg-white border border-slate-200 rounded-xl p-6 shadow-xs space-y-4">
               <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider">File Leave Request</h3>
 
               {formError && (
@@ -365,9 +328,9 @@ export default function LeaveModule({
                     onChange={(e) => setLeaveType(e.target.value as any)}
                     className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-indigo-500"
                   >
-                    <option value="Annual Leave">Annual Leave (Vacation)</option>
-                    <option value="Sick Leave">Sick Leave (Medical)</option>
-                    <option value="Casual Leave">Casual Leave (Personal)</option>
+                    <option value="Annual Leave" disabled={leaveBalance?.remainingAnnualLeave === 0}>Annual Leave{leaveBalance ? ` (${leaveBalance.remainingAnnualLeave} days left)` : ''}</option>
+                    <option value="Sick Leave" disabled={leaveBalance?.remainingSickLeave === 0}>Sick Leave{leaveBalance ? ` (${leaveBalance.remainingSickLeave} days left)` : ''}</option>
+                    <option value="Casual Leave" disabled={leaveBalance?.remainingCasualLeave === 0}>Casual Leave{leaveBalance ? ` (${leaveBalance.remainingCasualLeave} days left)` : ''}</option>
                     <option value="Maternity/Paternity Leave">Maternity / Paternity Leave</option>
                     <option value="Unpaid Leave">Unpaid Leave</option>
                   </select>
@@ -396,13 +359,7 @@ export default function LeaveModule({
                   </div>
                 </div>
 
-                {startDate && endDate && (
-                  <div className="text-right">
-                    <p className="text-[10px] text-slate-400 italic">
-                      Total Leave Duration: <strong className="text-indigo-600 font-bold">{getDaysBetween(startDate, endDate)}</strong> days
-                    </p>
-                  </div>
-                )}
+                {startDate && endDate && <div className={`rounded-lg border p-3 text-[10px] ${exceedsBalance ? 'border-rose-200 bg-rose-50 text-rose-700' : 'border-indigo-100 bg-indigo-50 text-indigo-800'}`}>{leavePreview ? <><p><strong>{leavePreview.totalSelectedDays}</strong> selected · <strong>{leavePreview.excludedHolidays.length}</strong> public holidays · <strong>{leavePreview.weeklyOffs}</strong> Saturdays</p><p className="mt-1 font-bold">Net balance deduction: {leavePreview.netDeductibleDays} day(s){selectedRemainingBalance !== null ? ` · ${selectedRemainingBalance} available` : ''}</p>{exceedsBalance && <p className="mt-1 font-semibold">This request exceeds your available balance.</p>}</> : <p>Calculating deductible leave days…</p>}</div>}
 
                 <div className="space-y-1">
                   <label className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">Reason / Description</label>
@@ -417,7 +374,8 @@ export default function LeaveModule({
 
                 <button
                   type="submit"
-                  className="w-full bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg py-2.5 text-xs font-bold shadow-xs transition flex items-center justify-center gap-1.5 cursor-pointer"
+                  disabled={exceedsBalance}
+                  className="w-full bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg py-2.5 text-xs font-bold shadow-xs transition flex items-center justify-center gap-1.5 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <Plus className="w-4 h-4" />
                   Submit Absence Request
@@ -427,8 +385,8 @@ export default function LeaveModule({
           </div>
 
           {/* Leave History List (Col Span 2) */}
-          <div className="lg:col-span-2 space-y-6">
-            <div className="bg-white border border-slate-200 rounded-xl p-6 shadow-xs space-y-4">
+          <div className="lg:col-span-2">
+            <div className="h-full bg-white border border-slate-200 rounded-xl p-6 shadow-xs space-y-4">
               <div className="flex items-center justify-between">
                 <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider">My Absence History</h3>
                 <span className="text-[10px] bg-slate-100 text-slate-600 font-extrabold px-2 py-1 rounded">
@@ -470,7 +428,7 @@ export default function LeaveModule({
                                 <p className="font-bold text-slate-800">
                                   {req.startDate === req.endDate ? req.startDate : `${req.startDate} to ${req.endDate}`}
                                 </p>
-                                <p className="text-[10px] text-slate-400 font-medium">{daysCount} {daysCount === 1 ? 'day' : 'days'}</p>
+                                <p className="text-[10px] text-slate-400 font-medium">{daysCount} selected{req.netDeductibleDays !== undefined ? ` · ${req.netDeductibleDays} deducted` : ''}</p>
                               </div>
                             </td>
                             <td className="py-3.5 px-2 max-w-[200px] truncate" title={req.reason}>
@@ -483,6 +441,8 @@ export default function LeaveModule({
                                     ? 'bg-emerald-50 text-emerald-700'
                                     : req.status === 'Rejected'
                                     ? 'bg-rose-50 text-rose-700'
+                                    : req.status === 'Cancelled'
+                                    ? 'bg-slate-100 text-slate-600'
                                     : 'bg-amber-50 text-amber-700'
                                 }`}
                               >
@@ -498,6 +458,10 @@ export default function LeaveModule({
                               ) : (
                                 <span className="text-[10px] text-slate-400 italic">No notes</span>
                               )}
+                              {req.status === 'Approved' && req.correctionStatus !== 'PENDING' && req.correctionStatus !== 'APPROVED' && <button type="button" onClick={() => { setCorrectionRequestId(req.id); setCorrectionReason(''); }} className="mt-2 inline-flex items-center gap-1 rounded border border-indigo-200 bg-indigo-50 px-2 py-1 text-[10px] font-bold text-indigo-700 hover:bg-indigo-100"><RotateCcw className="h-3 w-3" />Request correction</button>}
+                              {req.correctionStatus === 'PENDING' && <p className="mt-2 text-[10px] font-bold text-amber-700">Correction pending</p>}
+                              {req.correctionStatus === 'APPROVED' && <p className="mt-2 text-[10px] font-bold text-slate-600">Leave cancelled · balance restored</p>}
+                              {req.correctionStatus === 'REJECTED' && <p className="mt-2 text-[10px] text-rose-600">Correction rejected{req.correctionNotes ? `: ${req.correctionNotes}` : ''}</p>}
                             </td>
                           </tr>
                         );
@@ -508,78 +472,13 @@ export default function LeaveModule({
               )}
             </div>
 
-            {/* Calendar Visualization of Leave & Shift Blocks */}
-            <div className="bg-white border border-slate-200 rounded-xl p-6 shadow-xs space-y-4">
-              <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider">Dynamic Calendar Overview</h3>
-              <p className="text-[11px] text-slate-500 leading-normal">
-                Reviewing active shift rosters and approved absences for {now.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}. Approved leave periods automatically override rosters and mark you as <strong>On Leave</strong>.
-              </p>
-
-              <div className="grid grid-cols-7 gap-1.5 text-center text-[10px]">
-                {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => (
-                  <div key={d} className="font-extrabold text-slate-400 uppercase py-1">{d}</div>
-                ))}
-
-                {/* Real month calendar: offset to the weekday of the 1st */}
-                {Array.from({ length: new Date(now.getFullYear(), now.getMonth(), 1).getDay() }).map((_, i) => (
-                  <div key={`pad-${i}`} className="bg-slate-50/50 rounded-lg p-2 min-h-[50px] opacity-40"></div>
-                ))}
-
-                {Array.from({ length: new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate() }).map((_, index) => {
-                  const dayNum = index + 1;
-                  const dateString = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(dayNum).padStart(2, '0')}`;
-
-                  // Check if on leave
-                  const approvedLeave = leaveRequests.find(
-                    r =>                     isOwnRequest(r) && r.status === 'Approved' && dateString >= r.startDate && dateString <= r.endDate
-                  );
-                  const pendingLeave = leaveRequests.find(
-                    r =>                     isOwnRequest(r) && r.status === 'Pending' && dateString >= r.startDate && dateString <= r.endDate
-                  );
-
-                  // Check if scheduled
-                  const activeSchedule = rosters.find(
-                    r =>                     r.employeeIds.some((id: string) => ownRequestIds.has(id)) && r.date === dateString
-                  );
-
-                  return (
-                    <div
-                      key={dayNum}
-                      className={`p-2 rounded-lg min-h-[60px] border flex flex-col justify-between text-left transition ${
-                        dateString === todayStr
-                          ? 'border-indigo-600 bg-indigo-50/30'
-                          : 'border-slate-100 bg-white hover:bg-slate-50'
-                      }`}
-                    >
-                      <span className={`text-[10px] font-extrabold ${dateString === todayStr ? 'text-indigo-600' : 'text-slate-700'}`}>
-                        {dayNum} {dateString === todayStr ? ' (Today)' : ''}
-                      </span>
-
-                      <div className="space-y-1 mt-1">
-                        {approvedLeave ? (
-                          <span className="block text-[8px] font-bold bg-emerald-100 text-emerald-800 rounded px-1 text-center truncate">
-                            🏝️ On Leave
-                          </span>
-                        ) : pendingLeave ? (
-                          <span className="block text-[8px] font-bold bg-amber-100 text-amber-800 rounded px-1 text-center truncate">
-                            ⏳ Pending
-                          </span>
-                        ) : activeSchedule ? (
-                          <span className="block text-[8px] font-bold bg-indigo-100 text-indigo-800 rounded px-1 text-center truncate">
-                            💼 {activeSchedule.shiftType}
-                          </span>
-                        ) : (
-                          <span className="block text-[8px] font-medium text-slate-300 px-1 text-center">
-                            Rest Day
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
           </div>
+          </div>
+          <CalendarModule
+            compact
+            enableLeaveSelection={Boolean(currentEmployeeId)}
+            onOpenFullCalendar={() => navigate('/calendar')}
+          />
         </div>
       ) : (
         /* Manager Approvals View */
@@ -659,7 +558,7 @@ export default function LeaveModule({
                 </select>
 
                 <div className="flex gap-1">
-                  {['all', 'pending', 'approved', 'rejected'].map((status) => (
+                  {['all', 'pending', 'approved', 'rejected', 'cancelled'].map((status) => (
                     <button
                       key={status}
                       onClick={() => review.setFilter('status', status === 'all' ? '' : status.charAt(0).toUpperCase() + status.slice(1))}
@@ -728,12 +627,13 @@ export default function LeaveModule({
                               <p className="font-bold text-slate-800">
                                 {req.startDate === req.endDate ? req.startDate : `${req.startDate} to ${req.endDate}`}
                               </p>
-                              <p className="text-[10px] text-slate-400 font-medium">{daysCount} {daysCount === 1 ? 'day' : 'days'}</p>
+                              <p className="text-[10px] text-slate-400 font-medium">{daysCount} selected{req.netDeductibleDays !== undefined ? ` · ${req.netDeductibleDays} deducted` : ''}</p>
                             </div>
                           </td>
                           <td className="py-3.5 px-2 max-w-[200px]">
                             <div className="space-y-1">
                               <p className="text-slate-600 font-medium italic">"{req.reason}"</p>
+                              {req.correctionStatus === 'PENDING' && <p className="rounded bg-amber-50 px-2 py-1 text-[10px] font-semibold text-amber-800">Correction: {req.correctionReason}</p>}
                               <p className="text-[9px] text-slate-400 font-bold uppercase tracking-wider">Submitted: {new Date(req.createdAt).toLocaleDateString()}</p>
                             </div>
                           </td>
@@ -744,6 +644,8 @@ export default function LeaveModule({
                                   ? 'bg-emerald-50 text-emerald-700'
                                   : req.status === 'Rejected'
                                   ? 'bg-rose-50 text-rose-700'
+                                  : req.status === 'Cancelled'
+                                  ? 'bg-slate-100 text-slate-600'
                                   : 'bg-amber-50 text-amber-700'
                               }`}
                             >
@@ -756,7 +658,12 @@ export default function LeaveModule({
                             )}
                           </td>
                           <td className="py-3.5 px-2 text-right">
-                            {req.status === 'Pending' && canApprove ? (
+                            {req.correctionStatus === 'PENDING' && canApprove ? (
+                              <div className="flex items-center justify-end gap-1.5">
+                                <button onClick={() => { setCorrectionAction({ id: req.id, decision: 'Approved' }); setCorrectionNotes(''); }} className="p-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded-lg border border-indigo-200" title="Approve correction and restore balance"><RotateCcw className="h-4 w-4" /></button>
+                                <button onClick={() => { setCorrectionAction({ id: req.id, decision: 'Rejected' }); setCorrectionNotes(''); }} className="p-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 rounded-lg border border-rose-200" title="Reject correction"><X className="h-4 w-4" /></button>
+                              </div>
+                            ) : req.status === 'Pending' && canApprove ? (
                               <div className="flex items-center justify-end gap-1.5">
                                 <button
                                   onClick={() => handleOpenActionModal(req.id, 'Approved')}
@@ -792,36 +699,22 @@ export default function LeaveModule({
         </div>
       )}
 
-      {balanceEditorOpen && (
+      {correctionRequestId && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-          <div role="dialog" aria-modal="true" aria-labelledby="leave-balance-title" className="w-full max-w-md space-y-5 rounded-xl border border-slate-200 bg-white p-6 shadow-xl">
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <h4 id="leave-balance-title" className="text-sm font-bold text-slate-900">Manage leave balances</h4>
-                <p className="mt-1 text-[11px] text-slate-500">Only authorized leave approvers can edit these entitlements.</p>
-              </div>
-              <button type="button" onClick={() => setBalanceEditorOpen(false)} className="rounded p-1 text-slate-400 hover:bg-slate-100"><X className="h-4 w-4" /></button>
-            </div>
-            <label className="block text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Employee
-              <select value={balanceEmployeeId} onChange={(event) => void loadBalanceForEmployee(event.target.value)} className="mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-xs font-semibold text-slate-700 outline-none focus:border-indigo-500">
-                {employees.map((employee) => <option key={employee.id} value={employee.id}>{employee.firstName} {employee.lastName}</option>)}
-              </select>
-            </label>
-            <div className="grid grid-cols-3 gap-3">
-              {([
-                ['annualLeave', 'Annual'],
-                ['sickLeave', 'Sick'],
-                ['casualLeave', 'Casual'],
-              ] as const).map(([field, label]) => (
-                <label key={field} className="block text-[10px] font-extrabold uppercase tracking-wider text-slate-400">{label} days
-                  <input type="number" min="0" max="365" step="1" value={editingBalance[field]} onChange={(event) => setEditingBalance((current) => ({ ...current, [field]: Math.max(0, Math.min(365, Number(event.target.value) || 0)) }))} className="mt-1.5 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm font-bold text-slate-800 outline-none focus:border-indigo-500" />
-                </label>
-              ))}
-            </div>
-            <div className="flex justify-end gap-2">
-              <button type="button" onClick={() => setBalanceEditorOpen(false)} disabled={balanceSaving} className="rounded-lg border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50">Cancel</button>
-              <button type="button" onClick={() => void saveLeaveBalance()} disabled={balanceSaving || !balanceEmployeeId} className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-xs font-bold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50">{balanceSaving && <Loader2 className="h-3.5 w-3.5 animate-spin" />} Save balances</button>
-            </div>
+          <div role="dialog" aria-modal="true" className="w-full max-w-md rounded-xl bg-white p-6 shadow-xl">
+            <div className="flex items-start justify-between gap-4"><div><h4 className="text-sm font-bold text-slate-900">Request leave correction</h4><p className="mt-1 text-[11px] text-slate-500">Use this when approved leave was not taken. An authorized reviewer must approve the correction before your balance is restored.</p></div><button type="button" onClick={() => setCorrectionRequestId(null)} className="rounded p-1 text-slate-400 hover:bg-slate-100"><X className="h-4 w-4" /></button></div>
+            <textarea value={correctionReason} onChange={(event) => setCorrectionReason(event.target.value)} rows={4} placeholder="Explain why this approved leave should be cancelled or corrected…" className="mt-4 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs outline-none focus:border-indigo-500" />
+            <div className="mt-4 flex justify-end gap-2"><button type="button" onClick={() => setCorrectionRequestId(null)} className="rounded-lg border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-600">Cancel</button><button type="button" onClick={() => void submitCorrectionRequest()} disabled={correctionBusy || correctionReason.trim().length < 3} className="rounded-lg bg-indigo-600 px-4 py-2 text-xs font-bold text-white disabled:opacity-50">{correctionBusy ? 'Submitting…' : 'Submit correction'}</button></div>
+          </div>
+        </div>
+      )}
+
+      {correctionAction && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+          <div role="dialog" aria-modal="true" className="w-full max-w-md rounded-xl bg-white p-6 shadow-xl">
+            <div className="flex items-start justify-between gap-4"><div><h4 className="text-sm font-bold text-slate-900">{correctionAction.decision} leave correction</h4><p className="mt-1 text-[11px] text-slate-500">Approving cancels the approved leave, restores its deducted balance, clears leave attendance placeholders, and restores affected roster assignments when available.</p></div><button type="button" onClick={() => setCorrectionAction(null)} className="rounded p-1 text-slate-400 hover:bg-slate-100"><X className="h-4 w-4" /></button></div>
+            <textarea value={correctionNotes} onChange={(event) => setCorrectionNotes(event.target.value)} rows={3} placeholder="Reviewer notes (optional)…" className="mt-4 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs outline-none focus:border-indigo-500" />
+            <div className="mt-4 flex justify-end gap-2"><button type="button" onClick={() => setCorrectionAction(null)} className="rounded-lg border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-600">Cancel</button><button type="button" onClick={() => void submitCorrectionAction()} disabled={correctionBusy} className={`rounded-lg px-4 py-2 text-xs font-bold text-white disabled:opacity-50 ${correctionAction.decision === 'Approved' ? 'bg-indigo-600' : 'bg-rose-600'}`}>{correctionBusy ? 'Saving…' : `Confirm ${correctionAction.decision}`}</button></div>
           </div>
         </div>
       )}

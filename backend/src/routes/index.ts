@@ -24,6 +24,8 @@ import departmentRoutes from '../features/department/department.route';
 import invitationRoutes from '../features/invitation/invitation.route';
 import mcpRoutes from '../features/mcp/mcp.route';
 import queueBoardRoutes from '../features/admin/queue-board.route';
+import holidayRoutes from '../features/holiday/holiday.route';
+import calendarRoutes from '../features/calendar/calendar.route';
 
 const router = Router();
 
@@ -47,6 +49,8 @@ router.use('/onboarding', onboardingRoutes);
 router.use('/offboarding', offboardingRoutes);
 router.use('/tasks', taskRoutes);
 router.use('/leaves', leaveRoutes);
+router.use('/holidays', holidayRoutes);
+router.use('/calendar', calendarRoutes);
 router.use('/recruitment', recruitmentRoutes);
 router.use('/notifications', notificationRoutes);
 router.use('/notification-preferences', notificationPreferenceRoutes);

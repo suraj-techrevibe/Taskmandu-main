@@ -105,6 +105,31 @@ export const updateTask = catchAsync(async (req: Request, res: Response) => {
   res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Task updated', project));
 });
 
+export const submitTaskReview = catchAsync(async (req: Request, res: Response) => {
+  const project = await projectService.submitTaskForReview(req.params.id, req.params.subId, {
+    id: req.user!.id,
+    employeeId: req.user!.employeeId,
+  });
+  res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Task submitted for review', project));
+});
+
+export const reviewTask = catchAsync(async (req: Request, res: Response) => {
+  const project = await projectService.reviewTask(
+    req.params.id,
+    req.params.subId,
+    req.body.decision,
+    req.body.feedback,
+    {
+      id: req.user!.id,
+      name: req.user!.name,
+      employeeId: req.user!.employeeId,
+      role: req.user!.role,
+      permissions: req.user!.permissions,
+    },
+  );
+  res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Task review saved', project));
+});
+
 export const deleteTask = catchAsync(async (req: Request, res: Response) => {
   const project = await projectService.deleteTask(req.params.id, req.params.subId);
   res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Task removed', project));

@@ -72,6 +72,12 @@ function mapProject(doc: Record<string, any>): ProjectDoc {
     dueDate: t.dueDate,
     estimatedHours: t.estimatedHours ?? 0,
     status: t.status ?? 'Assigned',
+    reviewStatus: t.reviewStatus ?? 'NONE',
+    completionSubmittedAt: t.completionSubmittedAt ?? null,
+    completionSubmittedBy: t.completionSubmittedBy ?? '',
+    reviewFeedback: t.reviewFeedback ?? '',
+    reviewedAt: t.reviewedAt ?? null,
+    reviewedBy: t.reviewedBy ?? '',
     createdAt: t.createdAt,
     attachments: t.attachments ?? [],
     tags: t.tags ?? [],
@@ -221,6 +227,21 @@ export async function addProjectTask(id: string, task: AddProjectTaskInput): Pro
 
 export async function updateProjectTask(id: string, taskId: string, patch: Partial<Task>): Promise<ProjectDoc> {
   const data = await apiPatch<Record<string, any>>(`/projects/${id}/tasks/${taskId}`, patch);
+  return mapProject(data);
+}
+
+export async function submitProjectTaskForReview(id: string, taskId: string): Promise<ProjectDoc> {
+  const data = await apiPost<Record<string, any>>(`/projects/${id}/tasks/${taskId}/submit-review`, {});
+  return mapProject(data);
+}
+
+export async function reviewProjectTask(
+  id: string,
+  taskId: string,
+  decision: 'APPROVED' | 'CHANGES_REQUESTED',
+  feedback = '',
+): Promise<ProjectDoc> {
+  const data = await apiPatch<Record<string, any>>(`/projects/${id}/tasks/${taskId}/review`, { decision, feedback });
   return mapProject(data);
 }
 

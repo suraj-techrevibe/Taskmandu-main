@@ -15,7 +15,6 @@ const employeeBalanceParamsSchema = z.object({
 });
 
 const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must be in YYYY-MM-DD format');
-
 const balanceValue = z.coerce.number().int().min(0).max(365);
 
 const leaveBaseSchema = z.object({
@@ -72,6 +71,36 @@ export const getMyLeavesSchema = {
   headers: commonHeadersSchema,
 };
 
+export const getLeaveBalanceSchema = {
+  body: z.object({}),
+  query: z.object({}),
+  params: employeeBalanceParamsSchema,
+  headers: commonHeadersSchema,
+};
+
+export const updateLeaveBalanceSchema = {
+  body: z.object({
+    annualLeave: balanceValue.optional(),
+    sickLeave: balanceValue.optional(),
+    casualLeave: balanceValue.optional(),
+  }).refine((data) => Object.keys(data).length > 0, 'At least one balance is required'),
+  query: z.object({}),
+  params: employeeBalanceParamsSchema,
+  headers: commonHeadersSchema,
+};
+
+export const updateLeavePolicySchema = {
+  body: z.object({
+    annualLeave: balanceValue,
+    sickLeave: balanceValue,
+    casualLeave: balanceValue,
+    applyToExisting: z.boolean().optional().default(false),
+  }),
+  query: z.object({}),
+  params: z.object({}),
+  headers: commonHeadersSchema,
+};
+
 export const updateLeaveSchema = {
   body: leaveBaseSchema.partial(),
   query: z.object({}),
@@ -91,27 +120,26 @@ export const actionLeaveSchema = {
   headers: commonHeadersSchema,
 };
 
-export const deleteLeaveSchema = {
-  body: z.object({}),
+export const requestLeaveCorrectionSchema = {
+  body: z.object({ reason: z.string().trim().min(3).max(2000) }),
   query: z.object({}),
   params: idParamsSchema,
   headers: commonHeadersSchema,
 };
 
-export const getLeaveBalanceSchema = {
-  body: z.object({}),
+export const actionLeaveCorrectionSchema = {
+  body: z.object({
+    decision: z.enum(['Approved', 'Rejected']),
+    notes: z.string().trim().max(2000).optional().default(''),
+  }),
   query: z.object({}),
-  params: employeeBalanceParamsSchema,
+  params: idParamsSchema,
   headers: commonHeadersSchema,
 };
 
-export const updateLeaveBalanceSchema = {
-  body: z.object({
-    annualLeave: balanceValue.optional(),
-    sickLeave: balanceValue.optional(),
-    casualLeave: balanceValue.optional(),
-  }).refine((data) => Object.keys(data).length > 0, 'At least one balance is required'),
+export const deleteLeaveSchema = {
+  body: z.object({}),
   query: z.object({}),
-  params: employeeBalanceParamsSchema,
+  params: idParamsSchema,
   headers: commonHeadersSchema,
 };
