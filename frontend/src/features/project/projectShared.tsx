@@ -12,6 +12,48 @@ export const TASK_STATUSES: Task['status'][] = [
 
 export const PRIORITIES: Task['priority'][] = ['Low', 'Medium', 'High', 'Critical'];
 
+const PROJECT_TASK_FILTER_ROLES = new Set([
+  'super admin',
+  'admin',
+  'manager',
+  'project manager',
+  'pm',
+]);
+
+export function canFilterProjectTasks(role: string, projectManager: string, currentUserName: string) {
+  const normalizedRole = role.trim().toLowerCase();
+  const normalizedManager = projectManager.trim().toLowerCase();
+  const normalizedUserName = currentUserName.trim().toLowerCase();
+
+  return PROJECT_TASK_FILTER_ROLES.has(normalizedRole)
+    || (!!normalizedManager && normalizedManager === normalizedUserName);
+}
+
+export function getTaskMemberOptions(tasks: Task[], employees: Employee[]) {
+  const taskCounts = new Map<string, number>();
+
+  tasks.forEach((task) => {
+    new Set(task.assignedToId ?? []).forEach((employeeId) => {
+      taskCounts.set(employeeId, (taskCounts.get(employeeId) ?? 0) + 1);
+    });
+  });
+
+  return employees
+    .filter((employee) => taskCounts.has(employee.id))
+    .map((employee) => ({ employee, taskCount: taskCounts.get(employee.id) ?? 0 }))
+    .sort((left, right) => {
+      const leftName = `${left.employee.firstName} ${left.employee.lastName}`;
+      const rightName = `${right.employee.firstName} ${right.employee.lastName}`;
+      return leftName.localeCompare(rightName);
+    });
+}
+
+export function isTaskReadyForReview(task: Task) {
+  return ['In Progress', 'Completed'].includes(task.status)
+    && task.reviewStatus !== 'PENDING'
+    && task.reviewStatus !== 'APPROVED';
+}
+
 export const PROJECT_STATUSES: ProjectDoc['status'][] = [
   'Planning',
   'Active',

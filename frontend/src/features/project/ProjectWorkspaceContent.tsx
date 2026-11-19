@@ -6,7 +6,7 @@ import type { ProjectMember, Task } from '../../types';
 import type { ProjectDocument, SharedVariable } from './projectTypes';
 type ProjectWorkspaceContext = Record<string, any>;
 export default function ProjectWorkspaceContent({ context }: { context: ProjectWorkspaceContext }) {
-  const { employees, currentUserId, currentEmployeeId, navigate, UPLOADS_BASE_URL, workspaceTab, setIsEditProjOpen, setIsAddDocOpen, setIsAddVarOpen, setEditProjName, setEditProjDesc, setEditProjManager, setManagerSearch, setEditProjStart, setEditProjEnd, setEditProjStatus, setEditProjColor, setEditingVariable, setIsEditVarOpen, setEditVarKey, setEditVarVal, setEditVarSecret, setEditVarType, setEditVarDesc, visibleSecrets, activeProject, setIsInviteOpen, isAdminRole, canReviewTasks, handleDeleteProject, handleDeleteDocument, handleOpenEditDoc, handleDeleteVariable, handleToggleSecretMask, handleSubmitTaskReview, handleReviewTask, handleRemoveMember } = context;
+  const { employees, currentUserId, currentEmployeeId, navigate, UPLOADS_BASE_URL, workspaceTab, setIsEditProjOpen, setIsAddDocOpen, setIsAddVarOpen, setEditProjName, setEditProjDesc, setEditProjManager, setManagerSearch, setEditProjStart, setEditProjEnd, setEditProjStatus, setEditProjColor, setEditingVariable, setIsEditVarOpen, setEditVarKey, setEditVarVal, setEditVarSecret, setEditVarType, setEditVarDesc, visibleSecrets, activeProject, setIsInviteOpen, isAdminRole, canReviewTasks, canFilterTasksByMember, handleDeleteProject, handleDeleteDocument, handleOpenEditDoc, handleDeleteVariable, handleToggleSecretMask, handleSubmitTaskReview, handleReviewTask, handleRemoveMember } = context;
   return (<>
 
             <div className="p-6 flex-1 text-left flex flex-col">
@@ -324,6 +324,7 @@ export default function ProjectWorkspaceContent({ context }: { context: ProjectW
                 <ProjectTaskListSection
                   project={activeProject}
                   employees={employees}
+                  canFilterByMember={canFilterTasksByMember}
                   onOpenTask={(taskId) => navigate(`/projects/${activeProject?.id}/tasks/${taskId}`)}
                 />
               )}

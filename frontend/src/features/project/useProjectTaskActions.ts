@@ -3,6 +3,7 @@ import type { Dispatch, SetStateAction } from 'react';
 import type { Employee, SubTask, Task } from '../../types';
 import * as projectApi from '../../services/project';
 import { confirmDialog } from '../../services/confirm';
+import { toast } from '../../services/toast';
 import type { Project } from './projectTypes';
 
 type TaskActionsContext = Record<string, any> & {
@@ -101,6 +102,7 @@ export default function useProjectTaskActions({ context }: { context: TaskAction
     try {
       const server = await projectApi.submitProjectTaskForReview(activeProject?.id, taskId);
       replaceProject(server);
+      toast.success('Completed work submitted for review.');
     } catch {
       // The API layer displays the error.
     }
@@ -112,9 +114,15 @@ export default function useProjectTaskActions({ context }: { context: TaskAction
       ? window.prompt('Add feedback for the team member:')
       : '';
     if (decision === 'CHANGES_REQUESTED' && feedback === null) return;
+    const normalizedFeedback = (feedback ?? '').trim();
+    if (decision === 'CHANGES_REQUESTED' && !normalizedFeedback) {
+      toast.error('Feedback is required when returning work.');
+      return;
+    }
     try {
-      const server = await projectApi.reviewProjectTask(activeProject?.id, taskId, decision, feedback ?? '');
+      const server = await projectApi.reviewProjectTask(activeProject?.id, taskId, decision, normalizedFeedback);
       replaceProject(server);
+      toast.success(decision === 'APPROVED' ? 'Task approved and completed.' : 'Task returned to In Progress.');
     } catch {
       // The API layer displays the error.
     }

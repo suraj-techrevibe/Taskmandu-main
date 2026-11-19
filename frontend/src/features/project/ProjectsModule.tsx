@@ -7,6 +7,7 @@ import ProjectWorkspaceTabs from './ProjectWorkspaceTabs';
 import ProjectWorkspaceContent from './ProjectWorkspaceContent';
 import ProjectDialogs from './ProjectDialogs';
 import useProjectActions from './useProjectActions';
+import { canFilterProjectTasks } from './projectShared';
 import type { Project, ProjectDocument, SharedVariable, ProjectWorkspaceTab, ProjectsModuleProps } from './projectTypes';
 
 const UPLOADS_BASE_URL = API_BASE_URL.replace(/\/api\/v1\/?$/, '') + '/uploads';
@@ -103,6 +104,9 @@ export default function ProjectsModule({
 
   // Active Selected Project object
   const activeProject = projects.find(p => p.id === activeProjectId) || null;
+  const canFilterTasksByMember = activeProject
+    ? canFilterProjectTasks(currentRole, activeProject.manager, currentUserName)
+    : false;
 
   // Comment Field per Task State
   const [newTaskComment, setNewTaskComment] = useState('');
@@ -209,7 +213,7 @@ export default function ProjectsModule({
     activeProject,
     newTaskComment,
     setNewTaskComment,
-    taskMemberFilter,
+    taskMemberFilter: canFilterTasksByMember ? taskMemberFilter : 'All',
     setActiveSubTaskTaskId,
     newSubTaskTitle,
     setNewSubTaskTitle,
@@ -283,6 +287,7 @@ export default function ProjectsModule({
     setIsInviteOpen,
     isAdminRole,
     canReviewTasks,
+    canFilterTasksByMember,
     visibleProjectTasks,
     handleDeleteProject,
     handleDeleteDocument,

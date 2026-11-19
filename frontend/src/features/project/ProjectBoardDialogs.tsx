@@ -97,7 +97,7 @@ export default function ProjectBoardDialogs({ context }: { context: ProjectBoard
                     onChange={(e) => setPrefillStatus(e.target.value as Task['status'])}
                     className="w-full bg-slate-50 border border-slate-150 px-3 py-2 rounded-xl text-xs font-bold text-slate-700 focus:outline-none"
                   >
-                    {TASK_STATUSES.map((s) => (
+                    {TASK_STATUSES.filter((status) => status !== 'Completed').map((s) => (
                       <option key={s} value={s}>
                         {s}
                       </option>

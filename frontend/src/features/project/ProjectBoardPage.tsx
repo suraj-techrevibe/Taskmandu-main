@@ -15,7 +15,7 @@ import type { ProjectDoc } from '../../services/project';
 import TaskCard from './ProjectTaskCard';
 import ProjectBoardDialogs from './ProjectBoardDialogs';
 import { toast } from '../../services/toast';
-import { findEmployee, employeeName } from './projectShared';
+import { canFilterProjectTasks, findEmployee, employeeName, getTaskMemberOptions } from './projectShared';
 
 interface ProjectBoardPageProps {
   employees: Employee[];
@@ -28,6 +28,8 @@ interface ProjectBoardPageProps {
 const BOARD_COLUMNS: {
   title: string;
   statuses: Task['status'][];
+  reviewStatus?: Task['reviewStatus'];
+  readOnly?: boolean;
   accent: string;
   count: string;
   header: string;
@@ -58,8 +60,19 @@ const BOARD_COLUMNS: {
     border: 'border-t-rose-500',
   },
   {
+    title: 'Review',
+    statuses: ['Completed'],
+    reviewStatus: 'PENDING',
+    readOnly: true,
+    accent: 'bg-amber-500',
+    count: 'bg-amber-500 text-white',
+    header: 'bg-amber-50 text-amber-800 border-amber-200',
+    border: 'border-t-amber-500',
+  },
+  {
     title: 'Done',
     statuses: ['Completed', 'Cancelled'],
+    readOnly: true,
     accent: 'bg-emerald-500',
     count: 'bg-emerald-500 text-white',
     header: 'bg-emerald-50 text-emerald-800 border-emerald-200',
@@ -72,6 +85,7 @@ export default function ProjectBoardPage({
   currentRole,
   currentUserId,
   currentEmployeeId,
+  currentUserName,
   onAddNotification,
 }: ProjectBoardPageProps) {
   const navigate = useNavigate();
@@ -136,7 +150,14 @@ export default function ProjectBoardPage({
 
   const toggleMyTasks = () => setMyTasksOnly((current) => !current);
 
-  const canReviewTasks = ['Super Admin', 'HR', 'Manager', 'Team Lead'].includes(currentRole);
+  const isNamedProjectManager = project?.manager.trim().toLowerCase() === currentUserName.trim().toLowerCase();
+  const canReviewTasks = ['Super Admin', 'Admin', 'HR', 'Manager', 'Project Manager', 'PM', 'Team Lead'].includes(currentRole)
+    || isNamedProjectManager;
+  const canFilterByTeamMember = project
+    ? canFilterProjectTasks(currentRole, project.manager, currentUserName)
+    : false;
+  const taskMembers = getTaskMemberOptions(project?.tasks ?? [], employees);
+  const effectiveTeamMemberFilter = canFilterByTeamMember ? teamMemberFilter : 'All';
   const isAssignedToCurrentUser = (task: Task) => {
     const selfIds = new Set([currentEmployeeId, currentUserId].filter(Boolean));
     return (task.assignedToId || []).some((id) => selfIds.has(id));
@@ -159,8 +180,13 @@ export default function ProjectBoardPage({
       ? window.prompt('Add feedback for the team member:')
       : '';
     if (decision === 'CHANGES_REQUESTED' && feedback === null) return;
+    const normalizedFeedback = (feedback ?? '').trim();
+    if (decision === 'CHANGES_REQUESTED' && !normalizedFeedback) {
+      toast.error('Feedback is required when returning work.');
+      return;
+    }
     try {
-      const server = await projectApi.reviewProjectTask(project._id, taskId, decision, feedback ?? '');
+      const server = await projectApi.reviewProjectTask(project._id, taskId, decision, normalizedFeedback);
       replaceProject(server);
       toast.success(decision === 'APPROVED' ? 'Task approved and completed.' : 'Task returned with feedback.');
     } catch {
@@ -183,6 +209,11 @@ export default function ProjectBoardPage({
     e.preventDefault();
     if (!dragTaskId || !project) return;
     const task = project.tasks.find((t) => t.id === dragTaskId);
+    if (task?.reviewStatus === 'PENDING') {
+      setDragTaskId(null);
+      setDragOverCol(null);
+      return;
+    }
     if (task && colStatuses.includes(task.status)) {
       setDragTaskId(null);
       setDragOverCol(null);
@@ -227,6 +258,7 @@ export default function ProjectBoardPage({
         priority: newPriority,
         dueDate: newDue,
         estimatedHours: newEst,
+        status: prefillStatus,
         tags,
       });
       replaceProject(server);
@@ -255,12 +287,12 @@ export default function ProjectBoardPage({
   };
 
   const progress = {
-    total: project?.tasks.filter((task) => teamMemberFilter === 'All' || task.assignedToId.includes(teamMemberFilter)).length ?? 0,
-    done: project?.tasks.filter((t) => (teamMemberFilter === 'All' || t.assignedToId.includes(teamMemberFilter)) && t.status === 'Completed').length ?? 0,
+    total: project?.tasks.filter((task) => effectiveTeamMemberFilter === 'All' || task.assignedToId.includes(effectiveTeamMemberFilter)).length ?? 0,
+    done: project?.tasks.filter((t) => (effectiveTeamMemberFilter === 'All' || t.assignedToId.includes(effectiveTeamMemberFilter)) && t.status === 'Completed').length ?? 0,
   };
 
   const visibleTasks = project?.tasks.filter((task) =>
-    teamMemberFilter === 'All' || task.assignedToId.includes(teamMemberFilter),
+    effectiveTeamMemberFilter === 'All' || task.assignedToId.includes(effectiveTeamMemberFilter),
   ) ?? [];
 
   return (
@@ -319,7 +351,7 @@ export default function ProjectBoardPage({
               My tasks only
             </button>
 
-            {canReviewTasks && (
+            {canFilterByTeamMember && (
               <label className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-black text-slate-600">
                 <UserRound className="h-3.5 w-3.5 text-slate-400" />
                 <span className="sr-only">Filter tasks by team member</span>
@@ -329,10 +361,10 @@ export default function ProjectBoardPage({
                   className="max-w-36 bg-transparent text-xs font-black text-slate-600 outline-none"
                   aria-label="Filter tasks by team member"
                 >
-                  <option value="All">All team members</option>
-                  {employees.map((employee) => (
+                  <option value="All">All assigned members ({project?.tasks.length ?? 0})</option>
+                  {taskMembers.map(({ employee, taskCount }) => (
                     <option key={employee.id} value={employee.id}>
-                      {employee.firstName} {employee.lastName}
+                      {employee.firstName} {employee.lastName} ({taskCount})
                     </option>
                   ))}
                 </select>
@@ -374,8 +406,8 @@ export default function ProjectBoardPage({
 
       {/* Kanban board */}
       {loading && !project ? (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          {Array.from({ length: 4 }).map((_, i) => (
+        <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
+          {Array.from({ length: 5 }).map((_, i) => (
             <div key={i} className="h-72 bg-slate-100/70 animate-pulse rounded-2xl" />
           ))}
         </div>
@@ -391,20 +423,27 @@ export default function ProjectBoardPage({
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-start">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 items-start">
           {BOARD_COLUMNS.map((col) => {
-            const colTasks = visibleTasks.filter((t) => col.statuses.includes(t.status));
+            const colTasks = visibleTasks.filter((task) => (
+              col.reviewStatus
+                ? task.reviewStatus === col.reviewStatus
+                : task.reviewStatus !== 'PENDING' && col.statuses.includes(task.status)
+            ));
             const isDragOver = dragOverCol === col.title && dragTaskId;
 
             return (
 <div
                   key={col.title}
                   onDragOver={(e) => {
+                    if (col.readOnly) return;
                     e.preventDefault();
                     setDragOverCol(col.title);
                   }}
                   onDragLeave={() => setDragOverCol((cur) => (cur === col.title ? null : cur))}
-                  onDrop={(e) => handleDrop(col.statuses, e)}
+                  onDrop={(e) => {
+                    if (!col.readOnly) handleDrop(col.statuses, e);
+                  }}
                   className={`bg-slate-50/70 border rounded-2xl p-3 space-y-3 transition-all border-t-4 ${
                     col.border
                   } ${isDragOver ? 'border-t-teal-400 ring-2 ring-teal-500/20 bg-teal-50/40' : 'border-slate-100'}`}
@@ -420,13 +459,15 @@ export default function ProjectBoardPage({
                         {colTasks.length}
                       </span>
                     </div>
-                    <button
-                      onClick={() => openCreateFor(col.statuses[0])}
-                      className="p-1 text-slate-400 hover:text-teal-800 hover:bg-white rounded-lg transition cursor-pointer"
-                      title={`Add task to ${col.title}`}
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                    </button>
+                    {!col.readOnly && (
+                      <button
+                        onClick={() => openCreateFor(col.statuses[0])}
+                        className="p-1 text-slate-400 hover:text-teal-800 hover:bg-white rounded-lg transition cursor-pointer"
+                        title={`Add task to ${col.title}`}
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                      </button>
+                    )}
                   </div>
 
                 {/* Task cards */}
@@ -451,7 +492,11 @@ export default function ProjectBoardPage({
 
                   {colTasks.length === 0 && (
                     <div className="border border-dashed border-slate-200 rounded-xl py-8 text-center text-[10px] text-slate-400 font-semibold">
-                      Drop tasks here
+                      {col.reviewStatus
+                        ? 'No tasks awaiting review'
+                        : col.readOnly
+                          ? 'No completed tasks'
+                          : 'Drop tasks here'}
                     </div>
                   )}
                 </div>

@@ -34,6 +34,7 @@ import {
   formatDue,
   formatTimestamp,
   isOverdue,
+  isTaskReadyForReview,
 } from './projectShared';
 
 interface TaskDetailPageProps {
@@ -134,7 +135,7 @@ export default function TaskDetailPage({
       .catch(() => load());
   };
 
-  const canReviewTasks = ['Super Admin', 'HR', 'Manager', 'Team Lead'].includes(currentRole);
+  const canReviewTasks = ['Super Admin', 'Admin', 'HR', 'Manager', 'Project Manager', 'PM', 'Team Lead'].includes(currentRole) || project.manager.trim().toLowerCase() === currentUserName.trim().toLowerCase();
   const canSubmitForReview = (task.assignedToId || []).some((id) => [currentUserId, currentEmployeeId].filter(Boolean).includes(id));
 
   const submitForReview = async () => {
@@ -148,12 +149,14 @@ export default function TaskDetailPage({
   };
 
   const saveReview = async (decision: 'APPROVED' | 'CHANGES_REQUESTED') => {
-    const feedback = decision === 'CHANGES_REQUESTED'
-      ? window.prompt('Add feedback for the team member:')
-      : '';
+    const feedback = decision === 'CHANGES_REQUESTED' ? window.prompt('Add feedback for the team member:') : '';
     if (decision === 'CHANGES_REQUESTED' && feedback === null) return;
+    const normalizedFeedback = (feedback ?? '').trim();
+    if (decision === 'CHANGES_REQUESTED' && !normalizedFeedback) {
+      toast.error('Feedback is required when returning work.'); return;
+    }
     try {
-      const server = await projectApi.reviewProjectTask(project._id, task.id, decision, feedback ?? '');
+      const server = await projectApi.reviewProjectTask(project._id, task.id, decision, normalizedFeedback);
       replaceProject(server);
       toast.success(decision === 'APPROVED' ? 'Task approved and completed.' : 'Task returned with feedback.');
     } catch {
@@ -236,13 +239,13 @@ export default function TaskDetailPage({
                 <ClipboardCheck className="h-3.5 w-3.5" /> Awaiting review
               </span>
             )}
-            {canSubmitForReview && task.status === 'Completed' && task.reviewStatus !== 'PENDING' && (
+            {canSubmitForReview && isTaskReadyForReview(task) && (
               <button
                 type="button"
                 onClick={() => void submitForReview()}
                 className="inline-flex items-center gap-1.5 rounded-xl border border-teal-200 bg-teal-50 px-3 py-2 text-xs font-black text-teal-800 hover:bg-teal-100"
               >
-                <ClipboardCheck className="h-3.5 w-3.5" /> Submit for review
+                <ClipboardCheck className="h-3.5 w-3.5" /> Submit completed work
               </button>
             )}
             {canReviewTasks && task.reviewStatus === 'PENDING' && (
@@ -428,13 +431,13 @@ export default function TaskDetailPage({
                   />
                   <select
                     value={task.status}
+                    disabled={task.reviewStatus === 'PENDING'}
                     onChange={(e) => {
-                      updateTask({ status: e.target.value as Task['status'] });
-                      toast.success(`Status changed to ${e.target.value}`);
+                      updateTask({ status: e.target.value as Task['status'] }); toast.success(`Status changed to ${e.target.value}`);
                     }}
                     className="flex-1 bg-transparent border-none text-xs font-extrabold text-slate-700 focus:outline-none"
                   >
-                    {TASK_STATUSES.map((s) => (
+                    {TASK_STATUSES.filter((status) => status !== 'Completed' || task.status === 'Completed').map((s) => (
                       <option key={s} value={s}>
                         {s}
                       </option>
@@ -446,6 +449,9 @@ export default function TaskDetailPage({
                   <p className="text-[10px] font-bold text-rose-600 flex items-center gap-1">
                     ⚠ This task is blocked — resolve blockers to move forward.
                   </p>
+                )}
+                {task.reviewStatus === 'PENDING' && (
+                  <p className="text-[10px] font-bold text-amber-700">Status is locked until the reviewer approves or returns this work.</p>
                 )}
               </div>
             </Field>

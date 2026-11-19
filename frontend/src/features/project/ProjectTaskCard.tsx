@@ -8,6 +8,7 @@ import {
   PriorityBadge,
   TaskStatusBadge,
   taskProgress,
+  isTaskReadyForReview,
 } from './projectShared';
 
 export default function TaskCard({
@@ -132,13 +133,13 @@ export default function TaskCard({
         </div>
       )}
       <div className="flex flex-wrap items-center gap-1.5 pt-1">
-        {canSubmitReview && task.status === 'Completed' && task.reviewStatus !== 'PENDING' && (
+        {canSubmitReview && isTaskReadyForReview(task) && (
           <button
             type="button"
             onClick={(event) => { event.stopPropagation(); onSubmitReview(); }}
             className="inline-flex items-center gap-1 rounded-lg border border-teal-200 bg-teal-50 px-2 py-1 text-[9px] font-black text-teal-800 hover:bg-teal-100"
           >
-            <ClipboardCheck className="h-3 w-3" /> Submit for review
+            <ClipboardCheck className="h-3 w-3" /> Submit completed work
           </button>
         )}
         {canReview && task.reviewStatus === 'PENDING' && (

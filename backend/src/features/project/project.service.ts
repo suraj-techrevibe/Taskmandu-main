@@ -390,6 +390,9 @@ export async function deleteVariable(id: string, varId: string): Promise<Lean<Pr
 }
 
 export async function addTask(id: string, data: Record<string, unknown>): Promise<Lean<Project>> {
+  if (data.status === 'Completed') {
+    throw ApiError.badRequest('New tasks cannot start as completed; completed work must pass review');
+  }
   const createdAt = new Date().toISOString();
   const project = await Project.findByIdAndUpdate(
     id,
@@ -420,26 +423,45 @@ export async function updateTask(
   if (!target) {
     throw ApiError.notFound('Task not found');
   }
+  const nextData = { ...data };
+  if (typeof nextData.status === 'string' && nextData.status !== target.status) {
+    if (target.reviewStatus === 'PENDING') {
+      throw ApiError.conflict('Task status cannot change while review is pending');
+    }
+    if (nextData.status === 'Completed' && target.reviewStatus !== 'APPROVED') {
+      throw ApiError.conflict('Submit completed work for review before marking this task completed');
+    }
+    if (target.reviewStatus === 'APPROVED' && nextData.status !== 'Completed') {
+      Object.assign(nextData, {
+        reviewStatus: 'NONE',
+        completionSubmittedAt: null,
+        completionSubmittedBy: '',
+        reviewFeedback: '',
+        reviewedAt: null,
+        reviewedBy: '',
+      });
+    }
+  }
   const updated = await Project.findOneAndUpdate(
     { _id: id, 'tasks._id': taskId },
-    { $set: { 'tasks.$': { ...target, ...data } } },
+    { $set: { 'tasks.$': { ...target, ...nextData } } },
     { new: true, runValidators: true },
   ).lean();
   if (!updated) {
     throw ApiError.notFound('Project or task not found');
   }
-  const newAssigneeIds = data.assignedToId as string[] | undefined;
+  const newAssigneeIds = nextData.assignedToId as string[] | undefined;
   if (Array.isArray(newAssigneeIds)) {
     const oldIds = Array.isArray(target.assignedToId) ? target.assignedToId : [];
     const addedIds = newAssigneeIds.filter((id) => !oldIds.includes(id));
     if (addedIds.length) {
-      void notifyAssignee(updated, target, addedIds, data.assignedByName as string | undefined);
-      void dispatchTaskAssignedInApp(updated, target, addedIds, data.assignedByName as string | undefined);
+      void notifyAssignee(updated, target, addedIds, nextData.assignedByName as string | undefined);
+      void dispatchTaskAssignedInApp(updated, target, addedIds, nextData.assignedByName as string | undefined);
       void ensureAssigneeIsMember(id, addedIds);
     }
   }
-  if (actor && typeof data.status === 'string' && data.status !== target.status) {
-    void dispatchTaskStatusChange(updated, target, data.status, actor);
+  if (actor && typeof nextData.status === 'string' && nextData.status !== target.status) {
+    void dispatchTaskStatusChange(updated, target, nextData.status, actor);
   }
   return updated;
 }
@@ -452,10 +474,11 @@ interface TaskReviewActor {
   permissions: string[];
 }
 
-const TASK_REVIEWER_ROLES = new Set(['Super Admin', 'HR', 'Manager', 'Team Lead']);
+const TASK_REVIEWER_ROLES = new Set(['Super Admin', 'Admin', 'HR', 'Manager', 'Project Manager', 'PM', 'Team Lead']);
 
-function canReviewTask(actor: Pick<TaskReviewActor, 'role' | 'permissions'>): boolean {
-  return TASK_REVIEWER_ROLES.has(actor.role) || actor.permissions.includes('projects:manage');
+function canReviewTask(actor: TaskReviewActor, projectManager: string): boolean {
+  const isNamedProjectManager = projectManager.trim().toLowerCase() === actor.name.trim().toLowerCase();
+  return TASK_REVIEWER_ROLES.has(actor.role) || actor.permissions.includes('projects:manage') || isNamedProjectManager;
 }
 
 export async function submitTaskForReview(
@@ -474,8 +497,8 @@ export async function submitTaskForReview(
   if (!assignees.some((assigneeId) => actorIds.has(assigneeId))) {
     throw ApiError.forbidden('Only an assigned team member can submit this task for review');
   }
-  if (target.status !== 'Completed') {
-    throw ApiError.conflict('Only completed tasks can be submitted for review');
+  if (!['In Progress', 'Completed'].includes(target.status)) {
+    throw ApiError.conflict('Only work in progress can be submitted for review');
   }
   if (target.reviewStatus === 'PENDING') {
     throw ApiError.conflict('This task is already awaiting review');
@@ -485,10 +508,13 @@ export async function submitTaskForReview(
     { _id: id, 'tasks._id': taskId },
     {
       $set: {
+        'tasks.$.status': 'In Progress',
         'tasks.$.reviewStatus': 'PENDING',
         'tasks.$.completionSubmittedAt': new Date(),
         'tasks.$.completionSubmittedBy': actor.employeeId || actor.id,
         'tasks.$.reviewFeedback': '',
+        'tasks.$.reviewedAt': null,
+        'tasks.$.reviewedBy': '',
       },
     },
     { new: true, runValidators: true },
@@ -504,12 +530,11 @@ export async function reviewTask(
   feedback: string,
   actor: TaskReviewActor,
 ): Promise<Lean<Project>> {
-  if (!canReviewTask(actor)) {
-    throw ApiError.forbidden('Only an authorized project reviewer can review tasks');
-  }
-
   const project = await Project.findById(id).lean();
   if (!project) throw ApiError.notFound('Project not found');
+  if (!canReviewTask(actor, project.manager)) {
+    throw ApiError.forbidden('Only an authorized project reviewer can review tasks');
+  }
   const target = project.tasks.find((task) => task._id.toString() === taskId);
   if (!target) throw ApiError.notFound('Task not found');
   if (target.reviewStatus !== 'PENDING') {
@@ -517,13 +542,17 @@ export async function reviewTask(
   }
 
   const approved = decision === 'APPROVED';
+  const normalizedFeedback = feedback.trim();
+  if (!approved && !normalizedFeedback) {
+    throw ApiError.badRequest('Feedback is required when returning work for changes');
+  }
   const updated = await Project.findOneAndUpdate(
     { _id: id, 'tasks._id': taskId },
     {
       $set: {
         'tasks.$.reviewStatus': approved ? 'APPROVED' : 'CHANGES_REQUESTED',
         'tasks.$.status': approved ? 'Completed' : 'In Progress',
-        'tasks.$.reviewFeedback': feedback.trim(),
+        'tasks.$.reviewFeedback': normalizedFeedback,
         'tasks.$.reviewedAt': new Date(),
         'tasks.$.reviewedBy': actor.id,
       },

@@ -1,6 +1,7 @@
 import { ClipboardCheck, RotateCcw } from 'lucide-react';
 import type { Task } from '../../types';
 import type { Project } from './projectTypes';
+import { isTaskReadyForReview } from './projectShared';
 
 interface ProjectReviewsSectionProps {
   project: Project;
@@ -19,10 +20,11 @@ export default function ProjectReviewsSection({
   onSubmitReview,
   onReviewTask,
 }: ProjectReviewsSectionProps) {
-  const reviewTasks = project.tasks.filter((task) =>
-    task.status === 'Completed' || task.reviewStatus === 'PENDING' || task.reviewStatus === 'APPROVED' || task.reviewStatus === 'CHANGES_REQUESTED',
-  );
   const assignedIds = [currentUserId, currentEmployeeId].filter(Boolean) as string[];
+  const reviewTasks = project.tasks.filter((task) => {
+    const isAssigned = assignedIds.some((id) => (task.assignedToId ?? []).includes(id));
+    return (task.reviewStatus ?? 'NONE') !== 'NONE' || (isAssigned && isTaskReadyForReview(task));
+  });
 
   const statusLabel: Record<NonNullable<Task['reviewStatus']>, string> = {
     NONE: 'Not submitted',
@@ -44,7 +46,7 @@ export default function ProjectReviewsSection({
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {reviewTasks.map((task) => {
             const isAssigned = assignedIds.some((id) => (task.assignedToId ?? []).includes(id));
-            const canSubmit = isAssigned && task.status === 'Completed' && task.reviewStatus !== 'PENDING';
+            const canSubmit = isAssigned && isTaskReadyForReview(task);
             return (
               <div key={task.id} className="rounded-xl border border-slate-150 bg-slate-50/20 p-4 space-y-3">
                 <div className="flex items-start justify-between gap-3">
@@ -66,7 +68,7 @@ export default function ProjectReviewsSection({
                 <div className="flex flex-wrap gap-1.5">
                   {canSubmit && (
                     <button type="button" onClick={() => onSubmitReview(task.id)} className="inline-flex items-center gap-1 rounded-lg border border-teal-200 bg-teal-50 px-2 py-1 text-[9px] font-black text-teal-800 hover:bg-teal-100">
-                      <ClipboardCheck className="h-3 w-3" /> Submit for review
+                      <ClipboardCheck className="h-3 w-3" /> Submit completed work
                     </button>
                   )}
                   {canReviewTasks && task.reviewStatus === 'PENDING' && (

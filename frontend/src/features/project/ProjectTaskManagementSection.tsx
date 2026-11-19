@@ -1,6 +1,6 @@
 import { ChevronRight, ClipboardCheck, Edit2, ListTodo, Plus, RotateCcw, Trash2, Users, X } from 'lucide-react';
 import type { Employee, Task } from '../../types';
-import { formatTimestamp } from './projectShared';
+import { formatTimestamp, getTaskMemberOptions, isTaskReadyForReview } from './projectShared';
 
 type TaskManagementContext = Record<string, any> & {
   employees: Employee[];
@@ -8,7 +8,8 @@ type TaskManagementContext = Record<string, any> & {
 };
 
 export default function ProjectTaskManagementSection({ context }: { context: Record<string, any> }) {
-  const { employees, currentUserId, currentEmployeeId, workspaceTab, setIsAddTaskOpen, newTaskComment, setNewTaskComment, activeTaskId, setActiveTaskId, taskMemberFilter, setTaskMemberFilter, activeSubTaskTaskId, setActiveSubTaskTaskId, newSubTaskTitle, setNewSubTaskTitle, canReviewTasks, visibleProjectTasks, handleUpdateTaskStatus, handleSubmitTaskReview, handleReviewTask, handleOpenEditTask, handleDeleteTask, handleAddCommentToTask, handleAddSubTask, handleUpdateSubTaskStatus, handleDeleteSubTask, getPriorityBadgeColor } = context as TaskManagementContext;
+  const { employees, currentUserId, currentEmployeeId, workspaceTab, setIsAddTaskOpen, newTaskComment, setNewTaskComment, activeTaskId, setActiveTaskId, taskMemberFilter, setTaskMemberFilter, activeSubTaskTaskId, setActiveSubTaskTaskId, newSubTaskTitle, setNewSubTaskTitle, canReviewTasks, canFilterTasksByMember, activeProject, visibleProjectTasks, handleUpdateTaskStatus, handleSubmitTaskReview, handleReviewTask, handleOpenEditTask, handleDeleteTask, handleAddCommentToTask, handleAddSubTask, handleUpdateSubTaskStatus, handleDeleteSubTask, getPriorityBadgeColor } = context as TaskManagementContext;
+  const taskMembers = getTaskMemberOptions(activeProject?.tasks ?? [], employees);
   return (
     <>
               {/* TAB 4: TASK MANAGEMENT */}
@@ -23,7 +24,7 @@ export default function ProjectTaskManagementSection({ context }: { context: Rec
                     </div>
 
                     <div className="flex items-center gap-2">
-                      {canReviewTasks && (
+                      {canFilterTasksByMember && (
                         <label className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-[10px] font-black text-slate-600">
                           <Users className="h-3 w-3 text-slate-400" />
                           <span className="sr-only">Filter tasks by team member</span>
@@ -33,10 +34,10 @@ export default function ProjectTaskManagementSection({ context }: { context: Rec
                             className="max-w-32 bg-transparent font-black outline-none"
                             aria-label="Filter tasks by team member"
                           >
-                            <option value="All">All members</option>
-                            {employees.map((employee) => (
+                            <option value="All">All assigned members ({activeProject?.tasks.length ?? 0})</option>
+                            {taskMembers.map(({ employee, taskCount }) => (
                               <option key={employee.id} value={employee.id}>
-                                {employee.firstName} {employee.lastName}
+                                {employee.firstName} {employee.lastName} ({taskCount})
                               </option>
                             ))}
                           </select>
@@ -80,12 +81,14 @@ export default function ProjectTaskManagementSection({ context }: { context: Rec
                               <select
                                 value={task.status}
                                 onChange={(e) => handleUpdateTaskStatus(task.id, e.target.value as any)}
+                                disabled={task.reviewStatus === 'PENDING'}
                                 className="text-[9px] font-extrabold bg-white border border-slate-200 px-1.5 py-0.5 rounded focus:outline-none"
                               >
                                 <option value="Assigned">Assigned</option>
                                 <option value="In Progress">In Progress</option>
                                 <option value="Blocked">Blocked</option>
-                                <option value="Completed">Completed</option>
+                                <option value="Cancelled">Cancelled</option>
+                                {task.status === 'Completed' && <option value="Completed">Completed</option>}
                               </select>
 
                               <button
@@ -130,13 +133,13 @@ export default function ProjectTaskManagementSection({ context }: { context: Rec
                                 <span className="font-black">Feedback:</span> {task.reviewFeedback}
                               </span>
                             )}
-                            {[currentUserId, currentEmployeeId].filter(Boolean).some((id) => (task.assignedToId ?? []).includes(id as string)) && task.status === 'Completed' && task.reviewStatus !== 'PENDING' && (
+                            {[currentUserId, currentEmployeeId].filter(Boolean).some((id) => (task.assignedToId ?? []).includes(id as string)) && isTaskReadyForReview(task) && (
                               <button
                                 type="button"
                                 onClick={() => void handleSubmitTaskReview(task.id)}
                                 className="inline-flex items-center gap-1 rounded-lg border border-teal-200 bg-teal-50 px-2 py-1 text-[9px] font-black text-teal-800 hover:bg-teal-100"
                               >
-                                <ClipboardCheck className="h-3 w-3" /> Submit for review
+                                <ClipboardCheck className="h-3 w-3" /> Submit completed work
                               </button>
                             )}
                             {canReviewTasks && task.reviewStatus === 'PENDING' && (

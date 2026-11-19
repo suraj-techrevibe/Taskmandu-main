@@ -1,17 +1,28 @@
 import { ChevronRight, ListChecks, Users } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { Employee, Task } from '../../types';
 import type { Project } from './projectTypes';
+import { getTaskMemberOptions } from './projectShared';
 
 interface ProjectTaskListSectionProps {
   project: Project;
   employees: Employee[];
+  canFilterByMember: boolean;
   onOpenTask: (taskId: string) => void;
 }
 
-export default function ProjectTaskListSection({ project, employees, onOpenTask }: ProjectTaskListSectionProps) {
+export default function ProjectTaskListSection({ project, employees, canFilterByMember, onOpenTask }: ProjectTaskListSectionProps) {
   const [memberFilter, setMemberFilter] = useState('All');
   const [showAll, setShowAll] = useState(false);
+  const taskMembers = useMemo(() => getTaskMemberOptions(project.tasks, employees), [employees, project.tasks]);
+
+  useEffect(() => {
+    const selectedMemberStillHasTasks = taskMembers.some(({ employee }) => employee.id === memberFilter);
+    if ((!canFilterByMember || !selectedMemberStillHasTasks) && memberFilter !== 'All') {
+      setMemberFilter('All');
+      setShowAll(false);
+    }
+  }, [canFilterByMember, memberFilter, taskMembers]);
 
   const visibleTasks = useMemo(() => {
     const filtered = project.tasks.filter((task) =>
@@ -36,6 +47,7 @@ export default function ProjectTaskListSection({ project, employees, onOpenTask 
           <h4 className="font-extrabold text-xs text-slate-900 uppercase">Project Task List</h4>
           <p className="text-[10px] text-slate-400 font-bold">Open a task to view its full details, comments, and subtasks.</p>
         </div>
+        {canFilterByMember && (
         <label className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-[10px] font-black text-slate-600">
           <Users className="h-3 w-3 text-slate-400" />
           <span className="sr-only">Filter tasks by team member</span>
@@ -45,14 +57,15 @@ export default function ProjectTaskListSection({ project, employees, onOpenTask 
             className="max-w-44 bg-transparent font-black outline-none"
             aria-label="Filter tasks by team member"
           >
-            <option value="All">All members</option>
-            {employees.map((employee) => (
+            <option value="All">All assigned members ({project.tasks.length})</option>
+            {taskMembers.map(({ employee, taskCount }) => (
               <option key={employee.id} value={employee.id}>
-                {employee.firstName} {employee.lastName}
+                {employee.firstName} {employee.lastName} ({taskCount})
               </option>
             ))}
           </select>
         </label>
+        )}
       </div>
 
       {visibleTasks.length === 0 ? (

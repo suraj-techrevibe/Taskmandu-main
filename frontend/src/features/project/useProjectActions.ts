@@ -46,7 +46,9 @@ export default function useProjectActions({ context }: { context: ProjectActions
   };
 
   const isAdminRole = true; // Allowed for all roles to facilitate complete Project CRUD testing
-  const canReviewTasks = ['Super Admin', 'HR', 'Manager', 'Team Lead'].includes(currentRole);
+  const isNamedProjectManager = activeProject?.manager.trim().toLowerCase() === currentUserName.trim().toLowerCase();
+  const canReviewTasks = ['Super Admin', 'Admin', 'HR', 'Manager', 'Project Manager', 'PM', 'Team Lead'].includes(currentRole)
+    || isNamedProjectManager;
   const visibleProjectTasks = activeProject?.tasks.filter((task) =>
     taskMemberFilter === 'All' || task.assignedToId.includes(taskMemberFilter),
   ) ?? [];
