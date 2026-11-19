@@ -40,7 +40,7 @@ export default function RosterModule({
   const [formShift, setFormShift] = useState<ShiftType>('Morning');
   const [formStart, setFormStart] = useState('08:00');
   const [formEnd, setFormEnd] = useState('17:00');
-  const [formLocation, setFormLocation] = useState('San Francisco Office');
+  const [formLocation, setFormLocation] = useState('Maharajgunj, Kathmandu');
   const [formDate, setFormDate] = useState<string>(today);
   const [formRecurring, setFormRecurring] = useState(true);
 
@@ -121,6 +121,12 @@ export default function RosterModule({
       date: today,
     },
   });
+
+  const locationOptions = Array.from(new Set([
+    'Maharajgunj, Kathmandu',
+    'San Francisco Office',
+    ...rosterData.items.map((roster) => roster.location.trim()).filter(Boolean),
+  ]));
 
   // Shift Types Colors mapping
   const shiftColors: Record<ShiftType, string> = {
@@ -323,11 +329,20 @@ export default function RosterModule({
                 <label className="text-xs font-semibold text-gray-700">Work Location</label>
                 <input
                   type="text"
+                  list="roster-location-options"
                   value={formLocation}
                   onChange={(e) => setFormLocation(e.target.value)}
-                  placeholder="San Francisco Office"
+                  placeholder="Maharajgunj, Kathmandu"
                   className="w-full text-xs border border-gray-200 rounded-lg p-2 bg-white"
                 />
+                <datalist id="roster-location-options">
+                  {locationOptions.map((location) => (
+                    <option key={location} value={location} />
+                  ))}
+                </datalist>
+                {locationOptions.length > 1 && (
+                  <p className="text-[10px] text-gray-400">Existing locations are available as suggestions.</p>
+                )}
               </div>
 
               <div className="space-y-1">
