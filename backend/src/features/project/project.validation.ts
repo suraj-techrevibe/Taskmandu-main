@@ -187,6 +187,7 @@ export const reviewTaskSchema = {
   body: z.object({
     decision: z.enum(['APPROVED', 'CHANGES_REQUESTED']),
     feedback: z.string().trim().max(2000).optional().default(''),
+    nextStatus: z.enum(['Assigned', 'In Progress']).optional(),
   }),
   query: z.object({}),
   params: subIdParamsSchema,

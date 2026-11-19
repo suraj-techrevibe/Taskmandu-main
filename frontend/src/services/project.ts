@@ -240,8 +240,9 @@ export async function reviewProjectTask(
   taskId: string,
   decision: 'APPROVED' | 'CHANGES_REQUESTED',
   feedback = '',
+  nextStatus?: 'Assigned' | 'In Progress',
 ): Promise<ProjectDoc> {
-  const data = await apiPatch<Record<string, any>>(`/projects/${id}/tasks/${taskId}/review`, { decision, feedback });
+  const data = await apiPatch<Record<string, any>>(`/projects/${id}/tasks/${taskId}/review`, { decision, feedback, nextStatus });
   return mapProject(data);
 }
 

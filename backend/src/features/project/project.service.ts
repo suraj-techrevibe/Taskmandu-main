@@ -225,9 +225,10 @@ export async function listProjects(
 export async function getProjectById(
   id: string,
   userId?: string,
-  _userRole?: string,
+  userRole?: string,
   permissions?: string[],
   assignedToId?: string,
+  employeeId?: string | null,
 ): Promise<Lean<Project>> {
   const project = await Project.findById(id).lean();
   if (!project) {
@@ -242,8 +243,14 @@ export async function getProjectById(
       throw ApiError.forbidden('You do not have access to this project');
     }
   }
-  if (!assignedToId) return project;
-  const assigneeIds = assignedToId.split(',').map((id) => id.trim()).filter(Boolean);
+  const canViewAllTasks = canViewAllProjectTasks(userRole, permissions);
+  const requestedAssigneeIds = assignedToId?.split(',').map((value) => value.trim()).filter(Boolean) ?? [];
+  const assigneeIds = canViewAllTasks
+    ? requestedAssigneeIds
+    : (requestedAssigneeIds.length > 0
+      ? requestedAssigneeIds.filter((value) => [userId, employeeId].filter(Boolean).includes(value))
+      : [userId, employeeId].filter((value): value is string => Boolean(value)));
+  if (canViewAllTasks && assigneeIds.length === 0) return project;
   return {
     ...project,
     tasks: project.tasks.filter((task: any) => {
@@ -413,7 +420,7 @@ export async function updateTask(
   id: string,
   taskId: string,
   data: Record<string, unknown>,
-  actor?: { id: string; name: string },
+  actor?: { id: string; name: string; role?: string; permissions?: string[] },
 ): Promise<Lean<Project>> {
   const project = await Project.findById(id).lean();
   if (!project) {
@@ -427,6 +434,13 @@ export async function updateTask(
   if (typeof nextData.status === 'string' && nextData.status !== target.status) {
     if (target.reviewStatus === 'PENDING') {
       throw ApiError.conflict('Task status cannot change while review is pending');
+    }
+    const allowedTransition =
+      (target.status === 'Assigned' && nextData.status === 'In Progress')
+      || (target.status === 'Pending' && nextData.status === 'In Progress')
+      || (target.status === 'In Progress' && nextData.status === 'Completed');
+    if (!allowedTransition) {
+      throw ApiError.conflict('Tasks must move from backlog to in progress, then from in progress to completed');
     }
     if (target.reviewStatus === 'APPROVED' && nextData.status !== 'Completed') {
       Object.assign(nextData, {
@@ -484,6 +498,17 @@ const TASK_REVIEWER_ROLES = new Set([
   'QA Analyst',
 ]);
 
+const ALL_PROJECT_TASK_VIEWER_ROLES = new Set([
+  'Super Admin', 'Admin', 'HR', 'Manager', 'Project Manager', 'PM',
+  'Team Lead', 'QA', 'QA Lead', 'QA Analyst',
+]);
+
+function canViewAllProjectTasks(role = '', permissions: string[] = []): boolean {
+  return ALL_PROJECT_TASK_VIEWER_ROLES.has(role)
+    || permissions.includes('tasks:manage')
+    || permissions.includes('projects:manage');
+}
+
 function canReviewTask(actor: TaskReviewActor, projectManager: string): boolean {
   const isNamedProjectManager = projectManager.trim().toLowerCase() === actor.name.trim().toLowerCase();
   return TASK_REVIEWER_ROLES.has(actor.role) || actor.permissions.includes('projects:manage') || isNamedProjectManager;
@@ -492,7 +517,7 @@ function canReviewTask(actor: TaskReviewActor, projectManager: string): boolean 
 export async function submitTaskForReview(
   id: string,
   taskId: string,
-  actor: Pick<TaskReviewActor, 'id' | 'employeeId'>,
+  actor: TaskReviewActor,
 ): Promise<Lean<Project>> {
   const project = await Project.findById(id).lean();
   if (!project) throw ApiError.notFound('Project not found');
@@ -502,11 +527,11 @@ export async function submitTaskForReview(
 
   const actorIds = new Set([actor.id, actor.employeeId].filter(Boolean).map(String));
   const assignees = Array.isArray(target.assignedToId) ? target.assignedToId.map(String) : [];
-  if (!assignees.some((assigneeId) => actorIds.has(assigneeId))) {
-    throw ApiError.forbidden('Only an assigned team member can submit this task for review');
+  if (!assignees.some((assigneeId) => actorIds.has(assigneeId)) && !canReviewTask(actor, project.manager)) {
+    throw ApiError.forbidden('Only an assigned team member or authorized reviewer can submit this task for review');
   }
-  if (!['In Progress', 'Completed'].includes(target.status)) {
-    throw ApiError.conflict('Only work in progress can be submitted for review');
+  if (!['Completed', 'Cancelled'].includes(target.status)) {
+    throw ApiError.conflict('Only completed or cancelled tasks can be submitted for review');
   }
   if (target.reviewStatus === 'PENDING') {
     throw ApiError.conflict('This task is already awaiting review');
@@ -536,6 +561,7 @@ export async function reviewTask(
   taskId: string,
   decision: 'APPROVED' | 'CHANGES_REQUESTED',
   feedback: string,
+  nextStatus: 'Assigned' | 'In Progress' | undefined,
   actor: TaskReviewActor,
 ): Promise<Lean<Project>> {
   const project = await Project.findById(id).lean();
@@ -554,12 +580,15 @@ export async function reviewTask(
   if (!approved && !normalizedFeedback) {
     throw ApiError.badRequest('Feedback is required when returning work for changes');
   }
+  if (!approved && nextStatus && !['Assigned', 'In Progress'].includes(nextStatus)) {
+    throw ApiError.badRequest('Returned tasks can only move to backlog or in progress');
+  }
   const updated = await Project.findOneAndUpdate(
     { _id: id, 'tasks._id': taskId },
     {
       $set: {
         'tasks.$.reviewStatus': approved ? 'APPROVED' : 'CHANGES_REQUESTED',
-        'tasks.$.status': approved ? 'Completed' : 'In Progress',
+        'tasks.$.status': approved ? 'Completed' : nextStatus ?? 'In Progress',
         'tasks.$.reviewFeedback': normalizedFeedback,
         'tasks.$.reviewedAt': new Date(),
         'tasks.$.reviewedBy': actor.id,

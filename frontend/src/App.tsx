@@ -528,6 +528,7 @@ export default function App() {
                       currentUserId={currentUserNonNull.id}
                       currentEmployeeId={currentUserNonNull.employeeId}
                       currentUserName={currentUserNonNull.name}
+                      permissions={effectivePermissions}
                       onAddNotification={workspace.addNotification}
                     />
                   </PermissionGate>

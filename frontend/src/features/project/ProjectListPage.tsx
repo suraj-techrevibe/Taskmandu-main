@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import {
   ArrowRight,
   Calendar,
+  ClipboardCheck,
   FolderKanban,
   Layers,
   ListTodo,
@@ -230,6 +231,7 @@ export default function ProjectListPage({
           {filtered.map((project) => {
             const progress = projectProgress(project);
             const tasksDue = project.tasks.filter((t) => t.status !== 'Completed' && isOverdue(t.dueDate)).length;
+            const tasksInReview = project.tasks.filter((task) => task.reviewStatus === 'PENDING').length;
             return (
               <div
                 key={project._id}
@@ -306,17 +308,35 @@ export default function ProjectListPage({
                     <MemberStack members={project.members ?? []} />
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      navigate(`/projects/${project._id}/board`);
-                    }}
-                    className="w-full flex items-center justify-between text-[10px] font-black uppercase tracking-wide text-teal-800 opacity-0 group-hover:opacity-100 transition cursor-pointer"
-                  >
-                    <span>Open Board</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </button>
+                  <div className="flex items-center justify-between gap-3">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        navigate(`/projects/${project._id}/board`);
+                      }}
+                      className="flex min-w-0 flex-1 items-center justify-between text-[10px] font-black uppercase tracking-wide text-teal-800 opacity-0 group-hover:opacity-100 transition cursor-pointer"
+                    >
+                      <span>Open Board</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        navigate(`/projects/${project._id}?tab=reviews`);
+                      }}
+                      className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1.5 text-[10px] font-black uppercase tracking-wide transition cursor-pointer ${
+                        tasksInReview > 0
+                          ? 'border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100'
+                          : 'border-slate-200 bg-slate-50 text-slate-500 hover:bg-slate-100'
+                      }`}
+                      title="Review project tasks"
+                    >
+                      <ClipboardCheck className="w-3.5 h-3.5" />
+                      <span>Review{tasksInReview > 0 ? ` (${tasksInReview})` : ''}</span>
+                    </button>
+                  </div>
                 </div>
               </div>
             );

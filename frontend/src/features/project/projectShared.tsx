@@ -15,17 +15,28 @@ export const PRIORITIES: Task['priority'][] = ['Low', 'Medium', 'High', 'Critica
 const PROJECT_TASK_FILTER_ROLES = new Set([
   'super admin',
   'admin',
+  'hr',
   'manager',
   'project manager',
   'pm',
+  'team lead',
+  'qa',
+  'qa lead',
+  'qa analyst',
 ]);
+
+export function canViewAllProjectTasks(role: string, permissions: string[] = []) {
+  return PROJECT_TASK_FILTER_ROLES.has(role.trim().toLowerCase())
+    || permissions.includes('tasks:manage')
+    || permissions.includes('projects:manage');
+}
 
 export function canFilterProjectTasks(role: string, projectManager: string, currentUserName: string) {
   const normalizedRole = role.trim().toLowerCase();
   const normalizedManager = projectManager.trim().toLowerCase();
   const normalizedUserName = currentUserName.trim().toLowerCase();
 
-  return PROJECT_TASK_FILTER_ROLES.has(normalizedRole)
+  return canViewAllProjectTasks(role)
     || (!!normalizedManager && normalizedManager === normalizedUserName);
 }
 
@@ -49,7 +60,7 @@ export function getTaskMemberOptions(tasks: Task[], employees: Employee[]) {
 }
 
 export function isTaskReadyForReview(task: Task) {
-  return ['In Progress', 'Completed'].includes(task.status)
+  return ['Completed', 'Cancelled'].includes(task.status)
     && task.reviewStatus !== 'PENDING'
     && task.reviewStatus !== 'APPROVED';
 }

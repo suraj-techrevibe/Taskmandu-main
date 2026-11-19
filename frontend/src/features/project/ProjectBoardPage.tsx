@@ -1,11 +1,12 @@
 import React, { useEffect, useState, useCallback } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeft,
   CheckCircle2,
   FolderKanban,
   ListTodo,
   Plus,
+  Search,
   UserRound,
   Trash2,
 } from 'lucide-react';
@@ -15,7 +16,7 @@ import type { ProjectDoc } from '../../services/project';
 import TaskCard from './ProjectTaskCard';
 import ProjectBoardDialogs from './ProjectBoardDialogs';
 import { toast } from '../../services/toast';
-import { canFilterProjectTasks, findEmployee, employeeName, getTaskMemberOptions } from './projectShared';
+import { canViewAllProjectTasks, findEmployee, employeeName } from './projectShared';
 
 interface ProjectBoardPageProps {
   employees: Employee[];
@@ -23,6 +24,7 @@ interface ProjectBoardPageProps {
   currentUserId: string;
   currentEmployeeId?: string | null;
   currentUserName: string;
+  permissions?: string[];
   onAddNotification: (title: string, message: string, type: 'attendance' | 'shift' | 'task' | 'hr' | 'leave') => void;
 }
 const BOARD_COLUMNS: {
@@ -95,17 +97,25 @@ export default function ProjectBoardPage({
   currentUserId,
   currentEmployeeId,
   currentUserName,
+  permissions = [],
   onAddNotification,
 }: ProjectBoardPageProps) {
   const navigate = useNavigate();
   const { projectId } = useParams<{ projectId: string }>();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const canViewAllTasks = canViewAllProjectTasks(currentRole, permissions);
+  const initialAssignee = searchParams.get('assignee');
 
   const [project, setProject] = useState<ProjectDoc | null>(null);
   const [loading, setLoading] = useState(true);
   const [dragTaskId, setDragTaskId] = useState<string | null>(null);
   const [dragOverCol, setDragOverCol] = useState<string | null>(null);
-  const [myTasksOnly, setMyTasksOnly] = useState(false);
-  const [teamMemberFilter, setTeamMemberFilter] = useState('All');
+  const [myTasksOnly, setMyTasksOnly] = useState(!canViewAllTasks || initialAssignee === 'mine');
+  const [teamMemberFilter, setTeamMemberFilter] = useState(
+    canViewAllTasks && initialAssignee && initialAssignee !== 'mine' ? initialAssignee : 'All',
+  );
+  const [memberSearch, setMemberSearch] = useState('');
+  const [memberPage, setMemberPage] = useState(1);
   const [completedBoardView, setCompletedBoardView] = useState<'completed' | 'cancelled'>('completed');
 
   const [isCreateOpen, setIsCreateOpen] = useState(false);
@@ -125,12 +135,17 @@ export default function ProjectBoardPage({
     if (!projectId) return;
     setLoading(true);
     const selfIds = [currentEmployeeId, currentUserId].filter(Boolean).join(',');
+    const assignedToId = myTasksOnly
+      ? selfIds
+      : teamMemberFilter !== 'All'
+        ? teamMemberFilter
+        : undefined;
     projectApi
-      .getProject(projectId, myTasksOnly ? selfIds : undefined)
+      .getProject(projectId, assignedToId)
       .then(setProject)
       .catch(() => setLoading(false))
       .finally(() => setLoading(false));
-  }, [projectId, currentEmployeeId, currentUserId, myTasksOnly]);
+  }, [projectId, currentEmployeeId, currentUserId, myTasksOnly, teamMemberFilter]);
 
   useEffect(() => {
     load();
@@ -151,23 +166,57 @@ export default function ProjectBoardPage({
   }
 
   const filterProjectForView = (server: ProjectDoc): ProjectDoc => {
-    if (!myTasksOnly) return server;
-    const selfIds = new Set([currentEmployeeId, currentUserId].filter(Boolean));
-    return { ...server, tasks: server.tasks.filter((task) => (task.assignedToId || []).some((id) => selfIds.has(id))) };
+    const filterIds = myTasksOnly
+      ? new Set([currentEmployeeId, currentUserId].filter(Boolean))
+      : teamMemberFilter !== 'All'
+        ? new Set([teamMemberFilter])
+        : null;
+    if (!filterIds) return server;
+    return { ...server, tasks: server.tasks.filter((task) => (task.assignedToId || []).some((id) => filterIds.has(id))) };
   };
 
   const replaceProject = (server: ProjectDoc) => setProject(filterProjectForView(server));
 
-  const toggleMyTasks = () => setMyTasksOnly((current) => !current);
+  const updateTaskFilterUrl = (filter: string) => {
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current);
+      next.set('tab', 'board');
+      next.set('assignee', filter);
+      return next;
+    });
+  };
+
+  const toggleMyTasks = () => {
+    if (!canViewAllTasks) {
+      setMyTasksOnly(true);
+      setTeamMemberFilter('All');
+      updateTaskFilterUrl('mine');
+      return;
+    }
+    const nextMyTasksOnly = !myTasksOnly;
+    setMyTasksOnly(nextMyTasksOnly);
+    setTeamMemberFilter('All');
+    updateTaskFilterUrl(nextMyTasksOnly ? 'mine' : 'all');
+  };
 
   const isNamedProjectManager = project?.manager.trim().toLowerCase() === currentUserName.trim().toLowerCase();
   const canReviewTasks = ['Super Admin', 'Admin', 'HR', 'Manager', 'Project Manager', 'PM', 'Team Lead', 'QA', 'QA Lead', 'QA Analyst'].includes(currentRole)
     || isNamedProjectManager;
-  const canFilterByTeamMember = project
-    ? canFilterProjectTasks(currentRole, project.manager, currentUserName)
-    : false;
-  const taskMembers = getTaskMemberOptions(project?.tasks ?? [], employees);
-  const effectiveTeamMemberFilter = canFilterByTeamMember ? teamMemberFilter : 'All';
+  const canFilterByTeamMember = canViewAllTasks;
+  const taskCounts = new Map<string, number>();
+  (project?.tasks ?? []).forEach((task) => {
+    new Set(task.assignedToId ?? []).forEach((employeeId) => {
+      taskCounts.set(employeeId, (taskCounts.get(employeeId) ?? 0) + 1);
+    });
+  });
+  const normalizedMemberSearch = memberSearch.trim().toLowerCase();
+  const matchingMembers = employees
+    .filter((employee) => !normalizedMemberSearch || `${employee.firstName} ${employee.lastName} ${employee.email}`.toLowerCase().includes(normalizedMemberSearch))
+    .sort((left, right) => `${left.firstName} ${left.lastName}`.localeCompare(`${right.firstName} ${right.lastName}`));
+  const memberPageSize = 8;
+  const memberPageCount = Math.max(1, Math.ceil(matchingMembers.length / memberPageSize));
+  const pagedMembers = matchingMembers.slice((memberPage - 1) * memberPageSize, memberPage * memberPageSize);
+  const effectiveTeamMemberFilter = canFilterByTeamMember && !myTasksOnly ? teamMemberFilter : 'All';
   const isAssignedToCurrentUser = (task: Task) => {
     const selfIds = new Set([currentEmployeeId, currentUserId].filter(Boolean));
     return (task.assignedToId || []).some((id) => selfIds.has(id));
@@ -184,10 +233,15 @@ export default function ProjectBoardPage({
     }
   };
 
-  const handleReview = async (taskId: string, decision: 'APPROVED' | 'CHANGES_REQUESTED') => {
+  const handleReview = async (
+    taskId: string,
+    decision: 'APPROVED' | 'CHANGES_REQUESTED',
+    nextStatus?: 'Assigned' | 'In Progress',
+    feedbackOverride?: string,
+  ) => {
     if (!project) return;
     const feedback = decision === 'CHANGES_REQUESTED'
-      ? window.prompt('Add feedback for the team member:')
+      ? feedbackOverride ?? window.prompt('Add feedback for the team member:')
       : '';
     if (decision === 'CHANGES_REQUESTED' && feedback === null) return;
     const normalizedFeedback = (feedback ?? '').trim();
@@ -196,7 +250,7 @@ export default function ProjectBoardPage({
       return;
     }
     try {
-      const server = await projectApi.reviewProjectTask(project._id, taskId, decision, normalizedFeedback);
+      const server = await projectApi.reviewProjectTask(project._id, taskId, decision, normalizedFeedback, nextStatus);
       replaceProject(server);
       toast.success(decision === 'APPROVED' ? 'Task approved and completed.' : 'Task returned with feedback.');
     } catch {
@@ -215,21 +269,62 @@ export default function ProjectBoardPage({
       .catch(() => load());
   };
 
-  const handleDrop = (colStatuses: Task['status'][], e: React.DragEvent) => {
+  const canDropTask = (task: Task, targetColumn: string) => {
+    if (targetColumn === 'In Review') {
+      return ['Completed', 'Cancelled'].includes(task.status)
+        && task.reviewStatus !== 'PENDING'
+        && task.reviewStatus !== 'APPROVED'
+        && canReviewTasks;
+    }
+    if (task.reviewStatus === 'PENDING') {
+      return canReviewTasks && ['Backlog', 'In Progress', 'Done'].includes(targetColumn);
+    }
+    if (targetColumn === 'In Progress') {
+      return ['Assigned', 'Pending'].includes(task.status);
+    }
+    if (targetColumn === 'Completed / Cancelled') {
+      return task.status === 'In Progress';
+    }
+    return false;
+  };
+
+  const handleDrop = (targetColumn: typeof BOARD_COLUMNS[number], e: React.DragEvent) => {
     e.preventDefault();
     if (!dragTaskId || !project) return;
     const task = project.tasks.find((t) => t.id === dragTaskId);
-    if (task?.reviewStatus === 'PENDING') {
+    if (!task || !canDropTask(task, targetColumn.title)) {
       setDragTaskId(null);
       setDragOverCol(null);
       return;
     }
-    if (task && colStatuses.includes(task.status)) {
+
+    if (targetColumn.title === 'In Review') {
+      void handleSubmitForReview(task.id);
       setDragTaskId(null);
       setDragOverCol(null);
       return;
     }
-    const target = colStatuses.includes('Completed') ? 'Completed' : colStatuses[0];
+
+    if (task.reviewStatus === 'PENDING') {
+      if (targetColumn.title === 'Done') {
+        void handleReview(task.id, 'APPROVED');
+      } else {
+        const feedback = window.prompt('Add feedback before returning this task:');
+        if (feedback?.trim()) {
+          void handleReview(
+            task.id,
+            'CHANGES_REQUESTED',
+            targetColumn.title === 'Backlog' ? 'Assigned' : 'In Progress',
+            feedback.trim(),
+          );
+        }
+      }
+      setDragTaskId(null);
+      setDragOverCol(null);
+      return;
+    }
+
+    const target = targetColumn.title === 'Completed / Cancelled' ? 'Completed' : 'In Progress';
     handleUpdateStatus(dragTaskId, target);
     setDragTaskId(null);
     setDragOverCol(null);
@@ -350,6 +445,22 @@ export default function ProjectBoardPage({
               </span>
             </div>
 
+            {canFilterByTeamMember && (
+              <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-black text-slate-600">
+                <Search className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                <input
+                  value={memberSearch}
+                  onChange={(event) => {
+                    setMemberSearch(event.target.value);
+                    setMemberPage(1);
+                  }}
+                  placeholder="Search users..."
+                  className="w-28 bg-transparent text-xs font-black outline-none placeholder:text-slate-400"
+                  aria-label="Search users"
+                />
+              </div>
+            )}
+
             <button
               type="button"
               onClick={toggleMyTasks}
@@ -362,23 +473,45 @@ export default function ProjectBoardPage({
             </button>
 
             {canFilterByTeamMember && (
-              <label className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-black text-slate-600">
-                <UserRound className="h-3.5 w-3.5 text-slate-400" />
-                <span className="sr-only">Filter tasks by team member</span>
+              <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-black text-slate-600">
                 <select
-                  value={teamMemberFilter}
-                  onChange={(event) => setTeamMemberFilter(event.target.value)}
-                  className="max-w-36 bg-transparent text-xs font-black text-slate-600 outline-none"
-                  aria-label="Filter tasks by team member"
+                  value={myTasksOnly ? 'All' : teamMemberFilter}
+                  onChange={(event) => {
+                    const nextFilter = event.target.value;
+                    setMyTasksOnly(false);
+                    setTeamMemberFilter(nextFilter);
+                    updateTaskFilterUrl(nextFilter === 'All' ? 'all' : nextFilter);
+                  }}
+                  className="max-w-44 bg-transparent text-xs font-black text-slate-600 outline-none"
+                  aria-label="Filter tasks by user"
                 >
-                  <option value="All">All assigned members ({project?.tasks.length ?? 0})</option>
-                  {taskMembers.map(({ employee, taskCount }) => (
+                  <option value="All">All tasks</option>
+                  {pagedMembers.map((employee) => (
                     <option key={employee.id} value={employee.id}>
-                      {employee.firstName} {employee.lastName} ({taskCount})
+                      {employee.firstName} {employee.lastName} ({taskCounts.get(employee.id) ?? 0})
                     </option>
                   ))}
                 </select>
-              </label>
+                <button
+                  type="button"
+                  onClick={() => setMemberPage((page) => Math.max(1, page - 1))}
+                  disabled={memberPage <= 1}
+                  className="text-slate-400 disabled:opacity-30"
+                  aria-label="Previous users"
+                >
+                  ‹
+                </button>
+                <span className="text-[10px] text-slate-400">{memberPage}/{memberPageCount}</span>
+                <button
+                  type="button"
+                  onClick={() => setMemberPage((page) => Math.min(memberPageCount, page + 1))}
+                  disabled={memberPage >= memberPageCount}
+                  className="text-slate-400 disabled:opacity-30"
+                  aria-label="Next users"
+                >
+                  ›
+                </button>
+              </div>
             )}
 
             <button
@@ -451,13 +584,14 @@ export default function ProjectBoardPage({
 <div
                   key={col.title}
                   onDragOver={(e) => {
-                    if (col.readOnly) return;
+                    const draggedTask = project.tasks.find((task) => task.id === dragTaskId);
+                    if (!draggedTask || !canDropTask(draggedTask, col.title)) return;
                     e.preventDefault();
                     setDragOverCol(col.title);
                   }}
                   onDragLeave={() => setDragOverCol((cur) => (cur === col.title ? null : cur))}
                   onDrop={(e) => {
-                    if (!col.readOnly) handleDrop(col.statuses, e);
+                    handleDrop(col, e);
                   }}
                   className={`bg-slate-50/70 border rounded-2xl p-3 space-y-3 transition-all border-t-4 ${
                     col.title === 'Completed / Cancelled' && completedBoardView === 'cancelled'

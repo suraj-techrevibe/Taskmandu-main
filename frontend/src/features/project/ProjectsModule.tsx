@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Edit2, FolderKanban, FolderOpen, Plus, Trash2 } from 'lucide-react';
 import { Task } from '../../types';
 import { API_BASE_URL } from '../../services/http';
@@ -11,6 +11,13 @@ import { canFilterProjectTasks } from './projectShared';
 import type { Project, ProjectDocument, SharedVariable, ProjectWorkspaceTab, ProjectsModuleProps } from './projectTypes';
 
 const UPLOADS_BASE_URL = API_BASE_URL.replace(/\/api\/v1\/?$/, '') + '/uploads';
+const WORKSPACE_TABS: ProjectWorkspaceTab[] = ['details', 'documents', 'secrets', 'tasks', 'task-list', 'reviews', 'members'];
+
+function getWorkspaceTab(value: string | null): ProjectWorkspaceTab {
+  return WORKSPACE_TABS.includes(value as ProjectWorkspaceTab)
+    ? value as ProjectWorkspaceTab
+    : 'details';
+}
 
 export default function ProjectsModule({ 
   employees, 
@@ -26,10 +33,24 @@ export default function ProjectsModule({
 
   const { projectId } = useParams<{ projectId: string }>();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
 
   const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
 
-  const [workspaceTab, setWorkspaceTab] = useState<ProjectWorkspaceTab>('details');
+  const [workspaceTab, setWorkspaceTab] = useState<ProjectWorkspaceTab>(() => getWorkspaceTab(searchParams.get('tab')));
+
+  useEffect(() => {
+    setWorkspaceTab(getWorkspaceTab(searchParams.get('tab')));
+  }, [searchParams]);
+
+  const handleWorkspaceTabChange = (tab: ProjectWorkspaceTab) => {
+    setWorkspaceTab(tab);
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current);
+      next.set('tab', tab);
+      return next;
+    });
+  };
 
   // Modals Toggle
   const [isCreateProjOpen, setIsCreateProjOpen] = useState(false);
@@ -517,7 +538,7 @@ export default function ProjectsModule({
             <ProjectWorkspaceTabs
               project={activeProject}
               activeTab={workspaceTab}
-              onChange={setWorkspaceTab}
+              onChange={handleWorkspaceTabChange}
             />
 
             <ProjectWorkspaceContent context={workspaceContext} />

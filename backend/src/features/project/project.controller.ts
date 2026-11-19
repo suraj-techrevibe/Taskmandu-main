@@ -31,7 +31,7 @@ export const getProjects = catchAsync(async (req: Request, res: Response) => {
 });
 
 export const getProject = catchAsync(async (req: Request, res: Response) => {
-  const project = await projectService.getProjectById(req.params.id, req.user!.id, req.user!.role, req.user!.permissions, req.query.assignedToId as string | undefined);
+  const project = await projectService.getProjectById(req.params.id, req.user!.id, req.user!.role, req.user!.permissions, req.query.assignedToId as string | undefined, req.user!.employeeId);
   res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Project fetched', project));
 });
 
@@ -101,6 +101,8 @@ export const updateTask = catchAsync(async (req: Request, res: Response) => {
   const project = await projectService.updateTask(req.params.id, req.params.subId, req.body, {
     id: req.user!.id,
     name: req.user!.name,
+    role: req.user!.role,
+    permissions: req.user!.permissions,
   });
   res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Task updated', project));
 });
@@ -108,7 +110,10 @@ export const updateTask = catchAsync(async (req: Request, res: Response) => {
 export const submitTaskReview = catchAsync(async (req: Request, res: Response) => {
   const project = await projectService.submitTaskForReview(req.params.id, req.params.subId, {
     id: req.user!.id,
+    name: req.user!.name,
     employeeId: req.user!.employeeId,
+    role: req.user!.role,
+    permissions: req.user!.permissions,
   });
   res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Task submitted for review', project));
 });
@@ -119,6 +124,7 @@ export const reviewTask = catchAsync(async (req: Request, res: Response) => {
     req.params.subId,
     req.body.decision,
     req.body.feedback,
+    req.body.nextStatus,
     {
       id: req.user!.id,
       name: req.user!.name,

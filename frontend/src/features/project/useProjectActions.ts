@@ -37,7 +37,6 @@ export default function useProjectActions({ context }: { context: ProjectActions
   useEffect(() => {
     if (!projectId) return;
     setActiveProjectId(projectId);
-    setWorkspaceTab('details');
   }, [projectId]);
 
   // Replace a project with the server's authoritative version
