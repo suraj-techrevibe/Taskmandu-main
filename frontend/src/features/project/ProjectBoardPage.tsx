@@ -60,7 +60,7 @@ const BOARD_COLUMNS: {
     border: 'border-t-rose-500',
   },
   {
-    title: 'Review',
+    title: 'In Review',
     statuses: ['Completed'],
     reviewStatus: 'PENDING',
     readOnly: true,
@@ -70,13 +70,22 @@ const BOARD_COLUMNS: {
     border: 'border-t-amber-500',
   },
   {
-    title: 'Done',
+    title: 'Completed / Cancelled',
     statuses: ['Completed', 'Cancelled'],
-    readOnly: true,
     accent: 'bg-emerald-500',
     count: 'bg-emerald-500 text-white',
     header: 'bg-emerald-50 text-emerald-800 border-emerald-200',
     border: 'border-t-emerald-500',
+  },
+  {
+    title: 'Done',
+    statuses: ['Completed'],
+    reviewStatus: 'APPROVED',
+    readOnly: true,
+    accent: 'bg-teal-600',
+    count: 'bg-teal-600 text-white',
+    header: 'bg-teal-50 text-teal-800 border-teal-200',
+    border: 'border-t-teal-600',
   },
 ];
 
@@ -97,6 +106,7 @@ export default function ProjectBoardPage({
   const [dragOverCol, setDragOverCol] = useState<string | null>(null);
   const [myTasksOnly, setMyTasksOnly] = useState(false);
   const [teamMemberFilter, setTeamMemberFilter] = useState('All');
+  const [completedBoardView, setCompletedBoardView] = useState<'completed' | 'cancelled'>('completed');
 
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [prefillStatus, setPrefillStatus] = useState<Task['status']>('Assigned');
@@ -151,7 +161,7 @@ export default function ProjectBoardPage({
   const toggleMyTasks = () => setMyTasksOnly((current) => !current);
 
   const isNamedProjectManager = project?.manager.trim().toLowerCase() === currentUserName.trim().toLowerCase();
-  const canReviewTasks = ['Super Admin', 'Admin', 'HR', 'Manager', 'Project Manager', 'PM', 'Team Lead'].includes(currentRole)
+  const canReviewTasks = ['Super Admin', 'Admin', 'HR', 'Manager', 'Project Manager', 'PM', 'Team Lead', 'QA', 'QA Lead', 'QA Analyst'].includes(currentRole)
     || isNamedProjectManager;
   const canFilterByTeamMember = project
     ? canFilterProjectTasks(currentRole, project.manager, currentUserName)
@@ -288,7 +298,7 @@ export default function ProjectBoardPage({
 
   const progress = {
     total: project?.tasks.filter((task) => effectiveTeamMemberFilter === 'All' || task.assignedToId.includes(effectiveTeamMemberFilter)).length ?? 0,
-    done: project?.tasks.filter((t) => (effectiveTeamMemberFilter === 'All' || t.assignedToId.includes(effectiveTeamMemberFilter)) && t.status === 'Completed').length ?? 0,
+    done: project?.tasks.filter((t) => (effectiveTeamMemberFilter === 'All' || t.assignedToId.includes(effectiveTeamMemberFilter)) && t.status === 'Completed' && t.reviewStatus === 'APPROVED').length ?? 0,
   };
 
   const visibleTasks = project?.tasks.filter((task) =>
@@ -423,12 +433,17 @@ export default function ProjectBoardPage({
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 items-start">
-          {BOARD_COLUMNS.map((col) => {
+        <div className="overflow-x-auto pb-3">
+          <div className="grid grid-flow-col auto-cols-[minmax(290px,320px)] gap-4 items-start min-w-max">
+            {BOARD_COLUMNS.map((col) => {
             const colTasks = visibleTasks.filter((task) => (
-              col.reviewStatus
-                ? task.reviewStatus === col.reviewStatus
-                : task.reviewStatus !== 'PENDING' && col.statuses.includes(task.status)
+              col.title === 'Completed / Cancelled'
+                ? task.status === (completedBoardView === 'cancelled' ? 'Cancelled' : 'Completed')
+                  && task.reviewStatus !== 'PENDING'
+                  && task.reviewStatus !== 'APPROVED'
+                : col.reviewStatus
+                  ? task.reviewStatus === col.reviewStatus
+                  : task.reviewStatus !== 'PENDING' && col.statuses.includes(task.status)
             ));
             const isDragOver = dragOverCol === col.title && dragTaskId;
 
@@ -445,21 +460,40 @@ export default function ProjectBoardPage({
                     if (!col.readOnly) handleDrop(col.statuses, e);
                   }}
                   className={`bg-slate-50/70 border rounded-2xl p-3 space-y-3 transition-all border-t-4 ${
-                    col.border
+                    col.title === 'Completed / Cancelled' && completedBoardView === 'cancelled'
+                      ? 'border-t-rose-500 bg-rose-50/30'
+                      : col.border
                   } ${isDragOver ? 'border-t-teal-400 ring-2 ring-teal-500/20 bg-teal-50/40' : 'border-slate-100'}`}
                 >
                   {/* Column header */}
                   <div
-                    className={`flex items-center justify-between px-2.5 py-2 rounded-xl border ${col.header}`}
+                    className={`flex items-center justify-between px-2.5 py-2 rounded-xl border ${col.title === 'Completed / Cancelled' && completedBoardView === 'cancelled'
+                      ? 'bg-rose-50 text-rose-800 border-rose-200'
+                      : col.header}`}
                   >
                     <div className="flex items-center gap-2">
-                      <span className={`h-2.5 w-2.5 rounded-full ${col.accent} shadow-sm`} />
+                      <span className={`h-2.5 w-2.5 rounded-full ${col.title === 'Completed / Cancelled' && completedBoardView === 'cancelled' ? 'bg-rose-500' : col.accent} shadow-sm`} />
                       <h4 className="text-[11px] font-black uppercase tracking-wide">{col.title}</h4>
-                      <span className={`text-[9px] font-black px-1.5 py-0.5 rounded ${col.count}`}>
+                      <span className={`text-[9px] font-black px-1.5 py-0.5 rounded ${col.title === 'Completed / Cancelled' && completedBoardView === 'cancelled' ? 'bg-rose-500 text-white' : col.count}`}>
                         {colTasks.length}
                       </span>
                     </div>
-                    {!col.readOnly && (
+                    {col.title === 'Completed / Cancelled' ? (
+                      <div className="flex items-center gap-1 rounded-lg bg-white/70 p-0.5 border border-emerald-100">
+                        {(['completed', 'cancelled'] as const).map((view) => (
+                          <button
+                            key={view}
+                            type="button"
+                            onClick={() => setCompletedBoardView(view)}
+                            className={`rounded-md px-1.5 py-1 text-[8px] font-black uppercase transition ${completedBoardView === view
+                              ? view === 'cancelled' ? 'bg-rose-500 text-white' : 'bg-emerald-500 text-white'
+                              : 'text-slate-500 hover:bg-slate-50'}`}
+                          >
+                            {view}
+                          </button>
+                        ))}
+                      </div>
+                    ) : !col.readOnly && (
                       <button
                         onClick={() => openCreateFor(col.statuses[0])}
                         className="p-1 text-slate-400 hover:text-teal-800 hover:bg-white rounded-lg transition cursor-pointer"
@@ -491,9 +525,11 @@ export default function ProjectBoardPage({
                   ))}
 
                   {colTasks.length === 0 && (
-                    <div className="border border-dashed border-slate-200 rounded-xl py-8 text-center text-[10px] text-slate-400 font-semibold">
+                    <div className={`border border-dashed rounded-xl py-8 text-center text-[10px] font-semibold ${col.title === 'Completed / Cancelled' && completedBoardView === 'cancelled' ? 'border-rose-200 text-rose-400' : 'border-slate-200 text-slate-400'}`}>
                       {col.reviewStatus
-                        ? 'No tasks awaiting review'
+                        ? 'No tasks in review'
+                        : col.title === 'Completed / Cancelled'
+                          ? completedBoardView === 'cancelled' ? 'No cancelled tasks' : 'No completed tasks awaiting review'
                         : col.readOnly
                           ? 'No completed tasks'
                           : 'Drop tasks here'}
@@ -502,7 +538,8 @@ export default function ProjectBoardPage({
                 </div>
               </div>
             );
-          })}
+            })}
+          </div>
         </div>
       )}
 

@@ -14,6 +14,7 @@ router.get('/:id', requirePermission('rosters:view'), validate(rosterValidation.
 
 router.post('/', requirePermission('rosters:manage'), validate(rosterValidation.createRosterSchema), rosterController.createRoster);
 router.post('/copy', requirePermission('rosters:manage'), validate(rosterValidation.copyRostersSchema), rosterController.copyRosters);
+router.post('/copy-period', requirePermission('rosters:manage'), validate(rosterValidation.copyRosterPeriodSchema), rosterController.copyRosterPeriod);
 router.patch('/:id', requirePermission('rosters:manage'), validate(rosterValidation.updateRosterSchema), rosterController.updateRoster);
 router.delete('/:id', requirePermission('rosters:manage'), validate(rosterValidation.deleteRosterSchema), rosterController.deleteRoster);
 

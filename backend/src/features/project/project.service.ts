@@ -428,9 +428,6 @@ export async function updateTask(
     if (target.reviewStatus === 'PENDING') {
       throw ApiError.conflict('Task status cannot change while review is pending');
     }
-    if (nextData.status === 'Completed' && target.reviewStatus !== 'APPROVED') {
-      throw ApiError.conflict('Submit completed work for review before marking this task completed');
-    }
     if (target.reviewStatus === 'APPROVED' && nextData.status !== 'Completed') {
       Object.assign(nextData, {
         reviewStatus: 'NONE',
@@ -474,7 +471,18 @@ interface TaskReviewActor {
   permissions: string[];
 }
 
-const TASK_REVIEWER_ROLES = new Set(['Super Admin', 'Admin', 'HR', 'Manager', 'Project Manager', 'PM', 'Team Lead']);
+const TASK_REVIEWER_ROLES = new Set([
+  'Super Admin',
+  'Admin',
+  'HR',
+  'Manager',
+  'Project Manager',
+  'PM',
+  'Team Lead',
+  'QA',
+  'QA Lead',
+  'QA Analyst',
+]);
 
 function canReviewTask(actor: TaskReviewActor, projectManager: string): boolean {
   const isNamedProjectManager = projectManager.trim().toLowerCase() === actor.name.trim().toLowerCase();
@@ -508,7 +516,7 @@ export async function submitTaskForReview(
     { _id: id, 'tasks._id': taskId },
     {
       $set: {
-        'tasks.$.status': 'In Progress',
+        'tasks.$.status': target.status,
         'tasks.$.reviewStatus': 'PENDING',
         'tasks.$.completionSubmittedAt': new Date(),
         'tasks.$.completionSubmittedBy': actor.employeeId || actor.id,

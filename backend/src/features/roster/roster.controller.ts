@@ -41,3 +41,11 @@ export const copyRosters = catchAsync(async (req: Request, res: Response) => {
     .status(StatusCodes.CREATED)
     .json(new ApiResponse(StatusCodes.CREATED, 'Rosters cloned to target date', result));
 });
+
+export const copyRosterPeriod = catchAsync(async (req: Request, res: Response) => {
+  const { period } = req.body as { period: 'week' | 'month' };
+  const result = await rosterService.copyRosterPeriod(period);
+  res
+    .status(StatusCodes.CREATED)
+    .json(new ApiResponse(StatusCodes.CREATED, `Past ${period} rosters cloned`, result));
+});
