@@ -34,11 +34,13 @@ import CalendarAdminModule from './features/leave/CalendarAdminModule';
 import NotesModule from './features/notes/NotesModule';
 import ChatModule from './features/chat/ChatModule';
 import ToastHost from './components/ToastHost';
+import ConfirmHost from './components/ConfirmHost';
 import ChangePasswordModal from './components/ChangePasswordModal';
 import InviteModalWithRoles from './components/InviteModalWithRoles';
 import PermissionGate from './components/PermissionGate';
 import Sidebar from './components/layout/Sidebar';
 import Topbar from './components/layout/Topbar';
+import { SidebarProvider } from '@/src/components/ui/sidebar';
 
 import { clearSession, getStoredUser, logout as apiLogout, me, updateStoredUser } from './services/auth';
 import { getNotificationPreferences } from './services/notification';
@@ -282,10 +284,12 @@ export default function App() {
     <ProductionProvider user={currentUserNonNull} canManage={effectivePermissions.includes('production:manage')} enabled={effectivePermissions.includes('production:view')} active={activeTab === 'production'}>
     <div className="min-h-screen bg-[#FDFDFD] flex flex-col font-sans">
       {/* Primary Navigation Shell */}
-      <div className="flex-1 flex flex-col lg:flex-row lg:items-stretch">
+      <SidebarProvider
+        open={isSidebarExpanded}
+        onOpenChange={setIsSidebarExpanded}
+        className="flex-1 flex flex-col lg:flex-row lg:items-stretch"
+      >
         <Sidebar
-          expanded={isSidebarExpanded}
-          onToggle={() => setIsSidebarExpanded((prev) => !prev)}
           onNavigate={handleSidebarNav}
           activeTab={activeTab}
           permissions={effectivePermissions}
@@ -297,10 +301,9 @@ export default function App() {
         />
 
         {/* Content Panel Area - Pristine Light Theme Style */}
-        <div className="flex-1 bg-[#F9F9FB] px-0 lg:px-8 pt-0 lg:pt-8 pb-5 lg:pb-8 space-y-6 overflow-y-auto">
+        <div className="flex-1 bg-[#F9F9FB] px-0 lg:px-8 pt-0 pb-5 lg:pb-8 space-y-6 overflow-y-auto">
           <Topbar
             title={activeTabLabel}
-            onToggleSidebar={() => setIsSidebarExpanded((prev) => !prev)}
             notifications={workspace.notifications}
             onMarkAllRead={workspace.handleMarkAllNotsRead}
             onClearAll={workspace.handleClearAllNots}
@@ -673,7 +676,7 @@ export default function App() {
             </Routes>
           </div>
         </div>
-      </div>
+      </SidebarProvider>
 
       {/* Invite Member Modal (real API invitation with role assignment) */}
       {showInviteModal && (
@@ -690,6 +693,9 @@ export default function App() {
 
       {/* Global toast host (API errors, auth events, success confirmations) */}
       <ToastHost />
+
+      {/* Global confirmation dialog (replaces window.confirm for destructive actions) */}
+      <ConfirmHost />
 
       {/* Change Password Modal */}
       {showChangePassword && <ChangePasswordModal onClose={() => setShowChangePassword(false)} />}

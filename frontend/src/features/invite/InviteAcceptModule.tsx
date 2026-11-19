@@ -3,6 +3,7 @@ import { ArrowRight, Check, Loader2, MailCheck, Shield, X } from 'lucide-react';
 import { acceptInvitation, getInvitation, rejectInvitation } from '../../services/access';
 import type { Invitation } from '../../types';
 import { toast } from '../../services/toast';
+import { confirmDialog } from '../../services/confirm';
 
 interface InviteAcceptModuleProps {
   token: string;
@@ -69,7 +70,14 @@ export default function InviteAcceptModule({ token, onProceedToLogin }: InviteAc
   };
 
   const handleReject = async () => {
-    if (!window.confirm('Decline this invitation? You will not get another one for this email.')) return;
+    const confirmed = await confirmDialog({
+      title: 'Decline this invitation?',
+      description: 'You will not get another invitation for this email address.',
+      confirmLabel: 'Decline invitation',
+      tone: 'warning',
+    });
+    if (!confirmed) return;
+
     setRejecting(true);
     try {
       await rejectInvitation(token);

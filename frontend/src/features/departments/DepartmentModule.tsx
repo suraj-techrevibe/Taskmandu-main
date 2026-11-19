@@ -8,6 +8,7 @@ import {
 } from '../../services/department';
 import type { Department } from '../../types';
 import { toast } from '../../services/toast';
+import { confirmDialog } from '../../services/confirm';
 
 interface DepartmentModuleProps {
   canManage: boolean;
@@ -79,7 +80,14 @@ export default function DepartmentModule({ canManage }: DepartmentModuleProps) {
   };
 
   const handleDelete = async (dept: Department) => {
-    if (!window.confirm(`Delete department "${dept.name}"?`)) return;
+    const confirmed = await confirmDialog({
+      title: `Delete department "${dept.name}"?`,
+      description: 'The department will be removed and employees linked to it will no longer reference it.',
+      confirmLabel: 'Delete department',
+      tone: 'danger',
+    });
+    if (!confirmed) return;
+
     setDeletingId(dept.id);
     try {
       await deleteDepartment(dept.id);
