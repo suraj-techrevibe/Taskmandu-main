@@ -133,6 +133,67 @@ export async function copyRosters(
   return { copied: inserted.length };
 }
 
+export async function copyRosterPeriod(period: 'week' | 'month'): Promise<{ copied: number }> {
+  const today = new Date();
+  const toDateString = (date: Date) => date.toISOString().slice(0, 10);
+  const pairs: Array<{ sourceDate: string; targetDate: string }> = [];
+
+  if (period === 'week') {
+    const targetStart = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate()));
+    const dayIndex = (targetStart.getUTCDay() + 6) % 7;
+    targetStart.setUTCDate(targetStart.getUTCDate() - dayIndex);
+
+    for (let index = 0; index < 7; index += 1) {
+      const targetDate = new Date(targetStart);
+      targetDate.setUTCDate(targetStart.getUTCDate() + index);
+      const sourceDate = new Date(targetDate);
+      sourceDate.setUTCDate(targetDate.getUTCDate() - 7);
+      pairs.push({ sourceDate: toDateString(sourceDate), targetDate: toDateString(targetDate) });
+    }
+  } else {
+    const targetStart = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 1));
+    const sourceStart = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - 1, 1));
+    const sourceDays = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 0)).getUTCDate();
+    const targetDays = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() + 1, 0)).getUTCDate();
+    const daysToCopy = Math.min(sourceDays, targetDays);
+
+    for (let index = 0; index < daysToCopy; index += 1) {
+      const sourceDate = new Date(sourceStart);
+      sourceDate.setUTCDate(index + 1);
+      const targetDate = new Date(targetStart);
+      targetDate.setUTCDate(index + 1);
+      pairs.push({ sourceDate: toDateString(sourceDate), targetDate: toDateString(targetDate) });
+    }
+  }
+
+  const sourceDates = pairs.map(({ sourceDate }) => sourceDate);
+  const targetDates = pairs.map(({ targetDate }) => targetDate);
+  const sourceRosters = await Roster.find({ date: { $in: sourceDates } }).lean();
+  if (sourceRosters.length === 0) {
+    throw ApiError.notFound(`No rosters found in the past ${period}`);
+  }
+
+  const existing = await Roster.exists({ date: { $in: targetDates } });
+  if (existing) {
+    throw ApiError.conflict(`Rosters already exist in the current ${period}`);
+  }
+
+  const targetBySourceDate = new Map(pairs.map(({ sourceDate, targetDate }) => [sourceDate, targetDate]));
+  const clones = sourceRosters.map((roster) => ({
+    employeeIds: roster.employeeIds,
+    department: roster.department,
+    shiftType: roster.shiftType,
+    startTime: roster.startTime,
+    endTime: roster.endTime,
+    location: roster.location,
+    date: targetBySourceDate.get(roster.date)!,
+    recurring: roster.recurring,
+  }));
+
+  const inserted = await Roster.insertMany(clones);
+  return { copied: inserted.length };
+}
+
 export function buildListOptions(query: Record<string, unknown>): ListRostersOptions {
   const pagination = parsePagination(query as Record<string, string>);
   return {

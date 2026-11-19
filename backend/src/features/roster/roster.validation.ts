@@ -79,3 +79,12 @@ export const copyRostersSchema = {
   params: z.object({}),
   headers: commonHeadersSchema,
 };
+
+export const copyRosterPeriodSchema = {
+  body: z.object({
+    period: z.enum(['week', 'month']),
+  }),
+  query: z.object({}),
+  params: z.object({}),
+  headers: commonHeadersSchema,
+};

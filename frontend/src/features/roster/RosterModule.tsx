@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Roster, Employee, ShiftType, Role, Department } from '../../types';
-import { Calendar as CalendarIcon, Clock, MapPin, Copy, Plus, Filter, Check, ShieldAlert, Loader2 } from 'lucide-react';
+import { Calendar as CalendarIcon, Clock, MapPin, Copy, Plus, Filter, Check, ShieldAlert, Loader2, ChevronDown } from 'lucide-react';
 import { useServerList } from '../../hooks/useServerList';
 import { listRosterPage, type ListRosterPageParams } from '../../services/roster';
 
@@ -11,7 +11,7 @@ interface RosterModuleProps {
   currentEmployeeId?: string | null;
   departments?: Department[];
   onAddRoster: (roster: Omit<Roster, 'id'>) => Promise<void>;
-  onCopyRoster: () => void;
+  onCopyRoster: (period: 'week' | 'month') => void;
 }
 
 export default function RosterModule({
@@ -32,6 +32,7 @@ export default function RosterModule({
 
   const [selectedDate, setSelectedDate] = useState<string>(today);
   const [showAddForm, setShowAddForm] = useState(false);
+  const [showCloneMenu, setShowCloneMenu] = useState(false);
 
   // Form states
   const [formEmployeeIds, setFormEmployeeIds] = useState<string[]>([]);
@@ -190,14 +191,38 @@ export default function RosterModule({
 
         {canManageRoster && (
           <div className="flex items-center gap-2">
-            <button
-              id="copy-roster-btn"
-              onClick={onCopyRoster}
-              className="flex items-center gap-1.5 px-3 py-2 bg-white text-gray-700 border border-gray-200 rounded-lg text-xs font-semibold hover:bg-gray-50 transition cursor-pointer"
-            >
-              <Copy className="w-3.5 h-3.5" />
-              <span>Clone Past Week</span>
-            </button>
+            <div className="relative">
+              <button
+                id="copy-roster-btn"
+                type="button"
+                onClick={() => setShowCloneMenu((open) => !open)}
+                aria-haspopup="menu"
+                aria-expanded={showCloneMenu}
+                className="flex items-center gap-1.5 px-3 py-2 bg-white text-gray-700 border border-gray-200 rounded-lg text-xs font-semibold hover:bg-gray-50 transition cursor-pointer"
+              >
+                <Copy className="w-3.5 h-3.5" />
+                <span>Clone</span>
+                <ChevronDown className="w-3.5 h-3.5" />
+              </button>
+              {showCloneMenu && (
+                <div role="menu" className="absolute right-0 z-20 mt-1 w-40 overflow-hidden rounded-lg border border-gray-200 bg-white py-1 shadow-lg">
+                  {(['week', 'month'] as const).map((period) => (
+                    <button
+                      key={period}
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setShowCloneMenu(false);
+                        onCopyRoster(period);
+                      }}
+                      className="block w-full px-3 py-2 text-left text-xs font-semibold text-gray-700 hover:bg-gray-50"
+                    >
+                      Past {period === 'week' ? 'Week' : 'Month'}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
             <button
               id="add-shift-btn"
               onClick={() => setShowAddForm(!showAddForm)}

@@ -14,6 +14,7 @@ import {
   RotateCcw,
   Send,
   Trash2,
+  XCircle,
 } from 'lucide-react';
 import type { Employee, Role, Task } from '../../types';
 import * as projectApi from '../../services/project';
@@ -135,7 +136,7 @@ export default function TaskDetailPage({
       .catch(() => load());
   };
 
-  const canReviewTasks = ['Super Admin', 'Admin', 'HR', 'Manager', 'Project Manager', 'PM', 'Team Lead'].includes(currentRole) || project.manager.trim().toLowerCase() === currentUserName.trim().toLowerCase();
+  const canReviewTasks = ['Super Admin', 'Admin', 'HR', 'Manager', 'Project Manager', 'PM', 'Team Lead', 'QA', 'QA Lead', 'QA Analyst'].includes(currentRole) || project.manager.trim().toLowerCase() === currentUserName.trim().toLowerCase();
   const canSubmitForReview = (task.assignedToId || []).some((id) => [currentUserId, currentEmployeeId].filter(Boolean).includes(id));
 
   const submitForReview = async () => {
@@ -265,6 +266,30 @@ export default function TaskDetailPage({
                   <RotateCcw className="h-3.5 w-3.5" /> Return
                 </button>
               </>
+            )}
+            {task.status !== 'Cancelled' && task.reviewStatus !== 'PENDING' && (
+              <button
+                type="button"
+                onClick={() => {
+                  updateTask({ status: 'Cancelled' });
+                  toast.success('Task marked as cancelled.');
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-black text-rose-800 hover:bg-rose-100"
+              >
+                <XCircle className="h-3.5 w-3.5" /> Cancel task
+              </button>
+            )}
+            {task.status === 'Cancelled' && (
+              <button
+                type="button"
+                onClick={() => {
+                  updateTask({ status: 'In Progress' });
+                  toast.success('Task restored to In Progress.');
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-black text-blue-800 hover:bg-blue-100"
+              >
+                <RotateCcw className="h-3.5 w-3.5" /> Restore task
+              </button>
             )}
             <button
               onClick={() => setConfirmDeleteTask(true)}

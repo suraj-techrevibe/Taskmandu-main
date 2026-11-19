@@ -41,6 +41,10 @@ export async function copyRosters(
   return apiPost<{ copied: number }>('/rosters/copy', { sourceDate, targetDate, department });
 }
 
+export async function copyRosterPeriod(period: 'week' | 'month'): Promise<{ copied: number }> {
+  return apiPost<{ copied: number }>('/rosters/copy-period', { period });
+}
+
 export interface ListRosterPageParams {
   page?: number;
   limit?: number;

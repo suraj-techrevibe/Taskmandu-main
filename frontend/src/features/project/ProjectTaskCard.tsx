@@ -1,4 +1,4 @@
-import { Calendar, ClipboardCheck, Clock, MessageSquare, RotateCcw, Tag } from 'lucide-react';
+import { Calendar, ClipboardCheck, Clock, MessageSquare, RotateCcw, Tag, XCircle } from 'lucide-react';
 import type { Task } from '../../types';
 import {
   AssigneeAvatar,
@@ -43,16 +43,24 @@ export default function TaskCard({
       }}
       onDragEnd={onDragEnd}
       onClick={onOpen}
-      className="group bg-white border border-slate-150 rounded-xl p-3.5 shadow-xs hover:shadow-md hover:border-teal-200 hover:-translate-y-0.5 transition-all cursor-grab active:cursor-grabbing space-y-2.5"
+      className={`group border rounded-xl p-3.5 shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all cursor-grab active:cursor-grabbing space-y-2.5 ${task.status === 'Cancelled'
+        ? 'bg-rose-50 border-rose-200 hover:border-rose-300'
+        : 'bg-white border-slate-150 hover:border-teal-200'}`}
     >
       <div className="flex items-start justify-between gap-2">
         <PriorityBadge priority={task.priority} compact />
         <TaskStatusBadge status={task.status} compact />
       </div>
 
-      <p className="text-xs font-extrabold text-slate-900 leading-snug group-hover:text-teal-800 transition line-clamp-2">
+      <p className={`text-xs font-extrabold leading-snug transition line-clamp-2 ${task.status === 'Cancelled' ? 'text-rose-900 group-hover:text-rose-700' : 'text-slate-900 group-hover:text-teal-800'}`}>
         {task.title}
       </p>
+
+      {task.status === 'Cancelled' && (
+        <div className="flex items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-100 px-2 py-1.5 text-[9px] font-black text-rose-700">
+          <XCircle className="h-3 w-3" /> Cancelled task
+        </div>
+      )}
 
       {task.tags && task.tags.length > 0 && (
         <div className="flex flex-wrap gap-1">

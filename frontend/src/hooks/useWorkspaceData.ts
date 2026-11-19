@@ -24,7 +24,6 @@ import * as offboardingApi from '../services/offboarding';
 import * as recruitmentApi from '../services/recruitment';
 import * as taskApi from '../services/task';
 import { toast } from '../services/toast';
-import { addDaysStr, todayStr } from '../utils/date';
 
 /**
  * Owns every piece of workspace data (employees, rosters, attendance, onboarding,
@@ -186,13 +185,11 @@ export function useWorkspaceData(enabled: boolean, permissions: string[]) {
     toast.success('Shift assignment saved.');
   };
 
-  const handleCopyRoster = async () => {
+  const handleCopyRoster = async (period: 'week' | 'month') => {
     try {
-      const sourceDate = todayStr();
-      const targetDate = addDaysStr(7);
-      const result = await rosterApi.copyRosters(sourceDate, targetDate);
+      const result = await rosterApi.copyRosterPeriod(period);
       await refreshRosters();
-      toast.success(`Cloned ${result.copied} shifts to next week (${targetDate}).`);
+      toast.success(`Cloned ${result.copied} shifts from the past ${period}.`);
     } catch {
       // Error toast is already surfaced by the HTTP layer
     }

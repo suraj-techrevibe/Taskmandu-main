@@ -122,9 +122,9 @@ export const TASK_STATUS_META: Record<Task['status'], { label: string; badge: st
   },
   Cancelled: {
     label: 'Cancelled',
-    badge: 'bg-slate-400 text-white border-slate-400',
-    chip: 'bg-slate-300',
-    soft: 'bg-slate-100 text-slate-500 border-slate-200',
+    badge: 'bg-rose-500 text-white border-rose-500 shadow-md shadow-rose-500/30',
+    chip: 'bg-rose-500',
+    soft: 'bg-rose-50 text-rose-700 border-rose-200',
   },
 };
 
