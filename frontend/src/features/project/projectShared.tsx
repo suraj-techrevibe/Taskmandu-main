@@ -1,4 +1,3 @@
-import React from 'react';
 import type { Task, Employee } from '../../types';
 import type { ProjectDoc, ProjectMemberDoc } from '../../services/project';
 

@@ -474,8 +474,8 @@ export async function submitTaskForReview(
   if (!assignees.some((assigneeId) => actorIds.has(assigneeId))) {
     throw ApiError.forbidden('Only an assigned team member can submit this task for review');
   }
-  if (target.status === 'Completed' || target.status === 'Cancelled') {
-    throw ApiError.conflict('This task is already closed');
+  if (target.status !== 'Completed') {
+    throw ApiError.conflict('Only completed tasks can be submitted for review');
   }
   if (target.reviewStatus === 'PENDING') {
     throw ApiError.conflict('This task is already awaiting review');

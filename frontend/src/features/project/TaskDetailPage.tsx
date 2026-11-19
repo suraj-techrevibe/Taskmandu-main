@@ -10,18 +10,16 @@ import {
   Clock,
   FolderKanban,
   ListTodo,
-  Loader2,
   MessageSquare,
-  Plus,
   RotateCcw,
   Send,
-  Tag,
   Trash2,
-  X,
 } from 'lucide-react';
-import type { Employee, Role, SubTask, Task } from '../../types';
+import type { Employee, Role, Task } from '../../types';
 import * as projectApi from '../../services/project';
 import type { ProjectDoc } from '../../services/project';
+import SubTaskSection from './TaskSubTaskSection';
+import TaskDeleteDialog from './TaskDeleteDialog';
 import { toast } from '../../services/toast';
 import {
   PRIORITIES,
@@ -46,14 +44,6 @@ interface TaskDetailPageProps {
   currentUserName: string;
   onAddNotification: (title: string, message: string, type: 'attendance' | 'shift' | 'task' | 'hr' | 'leave') => void;
 }
-
-interface SubTaskSectionProps {
-  task: Task;
-  projectId: string;
-  employees: Employee[];
-  onProjectChange: (server: ProjectDoc) => void;
-}
-
 export default function TaskDetailPage({
   employees,
   currentRole,
@@ -246,7 +236,7 @@ export default function TaskDetailPage({
                 <ClipboardCheck className="h-3.5 w-3.5" /> Awaiting review
               </span>
             )}
-            {canSubmitForReview && task.status !== 'Completed' && task.status !== 'Cancelled' && task.reviewStatus !== 'PENDING' && (
+            {canSubmitForReview && task.status === 'Completed' && task.reviewStatus !== 'PENDING' && (
               <button
                 type="button"
                 onClick={() => void submitForReview()}
@@ -582,42 +572,14 @@ export default function TaskDetailPage({
         </div>
       </div>
 
-      {/* Delete task confirmation */}
-      {confirmDeleteTask && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm px-4">
-          <div className="w-full max-w-sm bg-white rounded-2xl shadow-xl p-5 animate-fadeIn">
-            <div className="flex items-start gap-3">
-              <div className="h-9 w-9 shrink-0 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center">
-                <Trash2 className="w-4 h-4" />
-              </div>
-              <div>
-                <h4 className="text-sm font-black text-slate-900">Delete task?</h4>
-                <p className="text-[11px] text-slate-500 font-semibold mt-1 leading-relaxed">
-                  <span className="text-slate-700">{task.title}</span> and all its comments and sub-tasks will be
-                  permanently removed from {project.name}.
-                </p>
-              </div>
-            </div>
-            <div className="pt-4 border-t border-slate-100 mt-4 flex items-center justify-end gap-2.5">
-              <button
-                onClick={() => setConfirmDeleteTask(false)}
-                disabled={deletingTask}
-                className="px-4 py-2.5 bg-slate-50 border border-slate-150 rounded-xl text-xs font-bold text-slate-600 hover:text-slate-800 transition cursor-pointer disabled:opacity-50"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={() => void handleDeleteTask()}
-                disabled={deletingTask}
-                className="px-4 py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-              >
-                {deletingTask && <Loader2 className="w-3 h-3 animate-spin" />}
-                Delete Task
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <TaskDeleteDialog
+        open={confirmDeleteTask}
+        deleting={deletingTask}
+        taskTitle={task.title}
+        projectName={project.name}
+        onCancel={() => setConfirmDeleteTask(false)}
+        onDelete={() => void handleDeleteTask()}
+      />
     </div>
   );
 }
@@ -627,301 +589,6 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
     <div className="space-y-1.5">
       <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">{label}</label>
       {children}
-    </div>
-  );
-}
-
-function SubTaskSection({ task, projectId, employees, onProjectChange }: SubTaskSectionProps) {
-  const [newTitle, setNewTitle] = useState('');
-  const [newAssigneeIds, setNewAssigneeIds] = useState<string[]>([]);
-  const [collapsedComments, setCollapsedComments] = useState<Set<string>>(new Set());
-  const [commentText, setCommentText] = useState('');
-  const [adding, setAdding] = useState(false);
-  const [deleteTarget, setDeleteTarget] = useState<SubTask | null>(null);
-  const [deleting, setDeleting] = useState(false);
-
-  const subtasks = task.subTasks ?? [];
-
-  const toggleComments = (subId: string) => {
-    setCollapsedComments((prev) => {
-      const next = new Set(prev);
-      if (next.has(subId)) {
-        next.delete(subId);
-      } else {
-        next.add(subId);
-      }
-      return next;
-    });
-  };
-
-  const handleAdd = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newTitle.trim()) return;
-    const assigneeNames = newAssigneeIds.map(id => {
-      const emp = findEmployee(employees, id);
-      return emp ? `${emp.firstName} ${emp.lastName}` : '';
-    }).filter(Boolean);
-    projectApi
-      .addSubTask(projectId, task.id, {
-        title: newTitle.trim(),
-        assignedToId: newAssigneeIds,
-        assignedByName: assigneeNames.join(', '),
-      })
-      .then((server) => {
-        onProjectChange(server);
-        setNewTitle('');
-        setNewAssigneeIds([]);
-        setAdding(false);
-      })
-      .catch(() => {});
-  };
-
-  const toggleStatus = (sub: SubTask) => {
-    const next = sub.status === 'Completed' ? 'In Progress' : 'Completed';
-    projectApi
-      .updateSubTask(projectId, task.id, sub.id, {
-        status: next,
-        completedAt: next === 'Completed' ? new Date().toISOString() : null,
-      })
-      .then(onProjectChange)
-      .catch(() => {});
-  };
-
-  const handleDelete = (sub: SubTask) => {
-    setDeleting(true);
-    projectApi
-      .deleteSubTask(projectId, task.id, sub.id)
-      .then(onProjectChange)
-      .catch(() => setDeleting(false))
-      .finally(() => {
-        setDeleting(false);
-        setDeleteTarget(null);
-      });
-  };
-
-  const handleComment = (e: React.FormEvent, subId: string) => {
-    e.preventDefault();
-    if (!commentText.trim()) return;
-    projectApi
-      .addSubTaskComment(projectId, task.id, subId, commentText.trim())
-      .then((server) => {
-        onProjectChange(server);
-        setCommentText('');
-        setCollapsedComments((prev) => {
-          const next = new Set(prev);
-          next.delete(subId);
-          return next;
-        });
-      })
-      .catch(() => {});
-  };
-
-  if (subtasks.length === 0 && !adding) {
-    return (
-      <div className="border border-dashed border-slate-200 rounded-xl py-6 text-center">
-        <p className="text-[11px] text-slate-400 font-semibold">No sub-tasks yet.</p>
-        <button
-          onClick={() => setAdding(true)}
-          className="mt-3 inline-flex items-center gap-1.5 px-3 py-2 bg-teal-800 hover:bg-teal-700 text-white rounded-xl text-[11px] font-bold transition cursor-pointer"
-        >
-          <Plus className="w-3.5 h-3.5" />
-          Add Sub-task
-        </button>
-      </div>
-    );
-  }
-
-  return (
-    <div className="space-y-2">
-      {subtasks.map((sub) => {
-        const isDone = sub.status === 'Completed';
-        const isCollapsed = collapsedComments.has(sub.id);
-        return (
-          <div key={sub.id} className="border border-slate-150 rounded-xl p-3 bg-slate-50/40 space-y-2">
-            <div className="flex items-center gap-2.5">
-              <button
-                onClick={() => toggleStatus(sub)}
-                className={`w-4 h-4 rounded border flex items-center justify-center transition shrink-0 cursor-pointer ${
-                  isDone
-                    ? 'bg-emerald-500 border-emerald-500 text-white'
-                    : 'bg-white border-slate-300 hover:border-teal-500'
-                }`}
-                title={isDone ? 'Mark as in progress' : 'Mark as done'}
-              >
-                {isDone && <CheckCircle2 className="w-3 h-3" />}
-              </button>
-
-              <span
-                className={`flex-1 text-xs font-semibold ${isDone ? 'line-through text-slate-400' : 'text-slate-700'}`}
-              >
-                {sub.title}
-              </span>
-
-              <div className="flex items-center gap-1 shrink-0">
-                <button
-                  onClick={() => toggleComments(sub.id)}
-                  className="inline-flex items-center gap-1 p-1 text-slate-400 hover:text-teal-700 rounded transition cursor-pointer"
-                  title={isCollapsed ? 'Show comments' : 'Hide comments'}
-                >
-                  <MessageSquare className="w-3.5 h-3.5" />
-                  <span className="text-[9px] font-bold">{sub.comments?.length ?? 0}</span>
-                </button>
-                <button
-                  onClick={() => setDeleteTarget(sub)}
-                  className="p-1 text-rose-500 hover:text-rose-700 hover:bg-rose-50 rounded transition cursor-pointer"
-                  title="Delete sub-task"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2 pl-6.5">
-              <AssigneeAvatar name={sub.assignedByName || (sub.assignedToId || []).map(id => employeeName(findEmployee(employees, id))).filter(Boolean)[0] || ''} size="h-5 w-5 text-[7px]" />
-              <span className="text-[9px] font-bold text-slate-400">
-                {sub.assignedByName || (sub.assignedToId || []).map(id => employeeName(findEmployee(employees, id))).filter(Boolean).join(', ') || 'Unassigned'}
-              </span>
-              <span className="text-[9px] font-bold text-slate-400 flex items-center gap-0.5 ml-auto">
-                <Clock className="w-2.5 h-2.5" />
-                Created {formatTimestamp(sub.createdAt)}
-              </span>
-              {isDone && (
-                <span className="text-[9px] font-bold text-emerald-600 flex items-center gap-0.5">
-                  <CheckCircle2 className="w-2.5 h-2.5" />
-                  {formatTimestamp(sub.completedAt)}
-                </span>
-              )}
-            </div>
-
-            {!isCollapsed && (
-              <div className="pl-6.5 space-y-2">
-                {(sub.comments ?? []).map((c) => (
-                  <div key={c.id} className="text-[10px] bg-white border border-slate-100 rounded-lg p-2">
-                    <div className="flex items-center justify-between text-[8px] font-black uppercase text-slate-400 mb-0.5">
-                      <span>{c.authorName}</span>
-                      <span>{formatTimestamp(c.createdAt)}</span>
-                    </div>
-                    <p className="font-semibold text-slate-700">{c.text}</p>
-                  </div>
-                ))}
-                <form onSubmit={(e) => handleComment(e, sub.id)} className="flex gap-1.5">
-                  <input
-                    type="text"
-                    value={commentText}
-                    onChange={(e) => setCommentText(e.target.value)}
-                    placeholder="Comment..."
-                    className="flex-1 bg-white border border-slate-150 px-2 py-1.5 rounded-lg text-[10px] font-semibold focus:outline-none"
-                  />
-                  <button
-                    type="submit"
-                    className="px-2.5 py-1.5 bg-teal-800 hover:bg-teal-700 text-white rounded-lg text-[10px] font-bold transition cursor-pointer"
-                  >
-                    Add
-                  </button>
-                </form>
-              </div>
-            )}
-          </div>
-        );
-      })}
-
-      {adding && (
-        <form onSubmit={handleAdd} className="border border-slate-150 rounded-xl p-3 bg-white space-y-2">
-          <input
-            type="text"
-            autoFocus
-            required
-            placeholder="Sub-task title..."
-            value={newTitle}
-            onChange={(e) => setNewTitle(e.target.value)}
-            className="w-full bg-slate-50 border border-slate-150 px-3 py-2 rounded-lg text-xs font-semibold focus:outline-none focus:border-teal-500"
-          />
-          <div className="max-h-24 overflow-y-auto border border-slate-150 rounded-lg bg-slate-50 p-1.5 space-y-0.5">
-            {employees.map((emp) => (
-              <label key={emp.id} className="flex items-center gap-1.5 cursor-pointer hover:bg-slate-100 rounded px-1 py-0.5">
-                <input
-                  type="checkbox"
-                  checked={newAssigneeIds.includes(emp.id)}
-                  onChange={(e) => {
-                    if (e.target.checked) {
-                      setNewAssigneeIds(prev => [...prev, emp.id]);
-                    } else {
-                      setNewAssigneeIds(prev => prev.filter(id => id !== emp.id));
-                    }
-                  }}
-                  className="w-2.5 h-2.5 rounded border-slate-300 text-teal-600 focus:ring-teal-500"
-                />
-                <span className="text-[9px] font-bold text-slate-700">{emp.firstName} {emp.lastName}</span>
-              </label>
-            ))}
-          </div>
-          {newAssigneeIds.length > 0 && (
-            <p className="text-[8px] text-slate-400 font-semibold">{newAssigneeIds.length} selected</p>
-          )}
-          <div className="flex items-center gap-2">
-            <button
-              type="submit"
-              className="px-3 py-1.5 bg-teal-800 hover:bg-teal-700 text-white rounded-lg text-[10px] font-bold transition cursor-pointer"
-            >
-              Add
-            </button>
-            <button
-              type="button"
-              onClick={() => setAdding(false)}
-              className="px-2.5 py-1.5 bg-slate-50 border border-slate-150 rounded-lg text-[10px] font-bold text-slate-500 transition cursor-pointer"
-            >
-              Cancel
-            </button>
-          </div>
-        </form>
-      )}
-
-      {!adding && subtasks.length > 0 && (
-        <button
-          onClick={() => setAdding(true)}
-          className="inline-flex items-center gap-1 text-[10px] font-bold text-teal-800 hover:text-teal-600 transition cursor-pointer"
-        >
-          <Plus className="w-3 h-3" />
-          Add Sub-task
-        </button>
-      )}
-
-      {/* Delete sub-task confirmation */}
-      {deleteTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm px-4">
-          <div className="w-full max-w-sm bg-white rounded-2xl shadow-xl p-5 animate-fadeIn">
-            <div className="flex items-start gap-3">
-              <div className="h-9 w-9 shrink-0 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center">
-                <Trash2 className="w-4 h-4" />
-              </div>
-              <div>
-                <h4 className="text-sm font-black text-slate-900">Delete sub-task?</h4>
-                <p className="text-[11px] text-slate-500 font-semibold mt-1 leading-relaxed">
-                  <span className="text-slate-700">{deleteTarget.title}</span> and all its comments will be
-                  permanently removed.
-                </p>
-              </div>
-            </div>
-            <div className="pt-4 border-t border-slate-100 mt-4 flex items-center justify-end gap-2.5">
-              <button
-                onClick={() => setDeleteTarget(null)}
-                disabled={deleting}
-                className="px-4 py-2.5 bg-slate-50 border border-slate-150 rounded-xl text-xs font-bold text-slate-600 hover:text-slate-800 transition cursor-pointer disabled:opacity-50"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={() => void handleDelete(deleteTarget)}
-                disabled={deleting}
-                className="px-4 py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-              >
-                {deleting && <Loader2 className="w-3 h-3 animate-spin" />}
-                Delete Sub-task
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

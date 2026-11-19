@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import type { Employee, Role } from '../../types';
 import * as projectApi from '../../services/project';
-import type { ProjectDoc, ProjectMemberDoc } from '../../services/project';
+import type { ProjectDoc } from '../../services/project';
 import { toast } from '../../services/toast';
 import {
   PROJECT_STATUSES,
@@ -38,8 +38,6 @@ function statusDot(project: ProjectDoc) {
 }
 
 export default function ProjectListPage({
-  employees,
-  currentRole,
   currentUserId,
   currentUserName,
   onAddNotification,
