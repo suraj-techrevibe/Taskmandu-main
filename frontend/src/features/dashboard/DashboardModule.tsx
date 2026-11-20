@@ -110,12 +110,6 @@ export default function DashboardModule({
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 space-y-6">
-          <RecruitmentPipeline
-            selectedTimeFilter={selectedTimeFilter}
-            setSelectedTimeFilter={setSelectedTimeFilter}
-            jobApplications={jobApplications}
-          />
-
           <TopPerformers
             employees={employees}
             tasks={tasks}
@@ -124,6 +118,12 @@ export default function DashboardModule({
             activePerformerId={activePerformerId}
             setActivePerformerId={setActivePerformerId}
             onNavigateTab={onNavigateTab}
+          />
+
+          <RecruitmentPipeline
+            selectedTimeFilter={selectedTimeFilter}
+            setSelectedTimeFilter={setSelectedTimeFilter}
+            jobApplications={jobApplications}
           />
         </div>
 

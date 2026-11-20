@@ -233,6 +233,7 @@ export interface Task {
   attachments: { name: string; size: string; url: string }[];
   tags: string[];
   createdAt?: string; // ISO string
+  completedAt?: string | null; // ISO string
   comments: {
     id: string;
     authorName: string;

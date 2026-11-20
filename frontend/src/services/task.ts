@@ -34,6 +34,8 @@ function mapTask(doc: Record<string, any>): Task {
     status: doc.status ?? 'Assigned',
     attachments: doc.attachments ?? [],
     tags: doc.tags ?? [],
+    createdAt: doc.createdAt,
+    completedAt: doc.completedAt ?? null,
     comments: (doc.comments ?? []).map(mapComment),
     subTasks: (doc.subTasks ?? []).map((st: Record<string, any>) => ({
       id: st._id ?? st.id,
@@ -55,7 +57,7 @@ function mapTask(doc: Record<string, any>): Task {
 
 export async function listTasks(limit = 100): Promise<Task[]> {
   const data = await apiGet<{ items: Record<string, any>[] }>(`/tasks?limit=${limit}`);
-  return unwrapItems(data).map(mapTask);
+  return unwrapItems<Record<string, any>>(data).map(mapTask);
 }
 
 export async function createTask(input: CreateTaskInput): Promise<Task> {
