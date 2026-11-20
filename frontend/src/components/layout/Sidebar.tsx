@@ -493,7 +493,7 @@ export default function Sidebar({
                                         selected={production.f.business}
                                         onSelect={(name) => {
                                           production.selectBusiness(name);
-                                          navigateTo('production');
+                                          if (isMobile) setOpenMobile(false);
                                         }}
                                         canManage={permissions.includes('production:manage')}
                                         isBoss={production.isBoss}

@@ -106,7 +106,11 @@ export function useProductionFilters(user: AuthUser, businessNames: string[]) {
   useEffect(() => {
     if (businessNames.length === 0 && business) setBusiness('');
     if (businessNames.length === 0) return;
-    const restoredBusiness = queryBusiness && businessNames.includes(queryBusiness) ? queryBusiness : businessNames[0];
+    const restoredBusiness = queryBusiness && businessNames.includes(queryBusiness)
+      ? queryBusiness
+      : businessNames.includes(business)
+        ? business
+        : businessNames[0];
     if (business !== restoredBusiness) setBusiness(restoredBusiness);
   }, [business, businessNames, queryBusiness]);
   return { business, setBusiness, lens, setLens, fCampaign, setFCampaign, fStatus, setFStatus, fDesigner, setFDesigner, search, setSearch, productionDate, setProductionDate, user };
