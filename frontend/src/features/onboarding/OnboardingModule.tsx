@@ -62,8 +62,8 @@ export default function OnboardingModule({
 
   const handleAddSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!firstName || !lastName || !email) {
-      alert('First Name, Last Name and Email are required.');
+    if (!firstName || !lastName || !email || !managerId) {
+      alert('First Name, Last Name, Email and Reporting Manager are required.');
       return;
     }
 
@@ -353,10 +353,11 @@ export default function OnboardingModule({
               </div>
 
               <div className="space-y-1">
-                <label className="text-[10px] font-semibold text-gray-700">Reporting Manager</label>
+                <label className="text-[10px] font-semibold text-gray-700">Reporting Manager <span className="text-red-500">*</span></label>
                 <select
                   value={managerId}
                   onChange={(e) => setManagerId(e.target.value)}
+                  required
                   className="w-full text-xs border border-gray-200 rounded-lg p-2 bg-gray-50"
                 >
                   <option value="">Select manager…</option>

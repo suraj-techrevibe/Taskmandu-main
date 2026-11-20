@@ -22,7 +22,7 @@ const employmentInfoSchema = new Schema(
     designation: { type: String, required: true, trim: true },
     employmentType: { type: String, enum: EMPLOYMENT_TYPES, required: true },
     joiningDate: { type: String, required: true },
-    reportingManagerId: { type: String, default: null },
+    reportingManagerId: { type: String, required: true, trim: true },
     salary: { type: Number, required: true, min: 0 },
   },
   { _id: false },

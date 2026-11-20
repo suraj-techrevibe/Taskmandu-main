@@ -29,7 +29,7 @@ const employmentInfoSchema = z.object({
   designation: z.string().trim().min(1, 'Designation is required').max(100),
   employmentType: z.enum(EMPLOYMENT_TYPES, { errorMap: () => ({ message: 'Invalid employment type' }) }),
   joiningDate: dateSchema,
-  reportingManagerId: z.string().trim().max(50).optional().nullable(),
+  reportingManagerId: z.string().trim().min(1, 'Reporting manager is required').max(50),
   salary: z.coerce.number().min(0, 'Salary cannot be negative'),
 });
 
