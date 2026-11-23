@@ -11,6 +11,7 @@ const badgeVariants = cva(
         secondary: 'border-transparent bg-slate-100 text-slate-700',
         success: 'border-transparent bg-emerald-50 text-emerald-700',
         warning: 'border-transparent bg-amber-50 text-amber-700',
+        info: 'border-transparent bg-sky-50 text-sky-700',
         destructive: 'border-transparent bg-rose-50 text-rose-700',
         outline: 'border-slate-200 bg-white text-slate-600',
       },

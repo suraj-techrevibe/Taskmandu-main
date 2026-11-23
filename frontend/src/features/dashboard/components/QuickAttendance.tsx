@@ -147,26 +147,26 @@ export default function QuickAttendance({
                 <button
                   type="button"
                   onClick={() => setQuickLocation('onsite')}
-                  className={`py-1.5 text-[10px] font-bold rounded-lg transition flex items-center justify-center gap-1 cursor-pointer ${
+                  className={`py-1.5 text-[10px] font-bold rounded-lg transition flex items-center justify-center gap-1.5 cursor-pointer ${
                     quickLocation === 'onsite'
                       ? 'bg-white text-slate-800 shadow-2xs font-extrabold'
                       : 'text-slate-500 hover:text-slate-800'
                   }`}
                 >
-                  <MapPin className={`w-3 h-3 ${quickLocation === 'onsite' ? 'text-teal-600' : 'text-slate-400'}`} />
-                  <span>🏢 Onsite</span>
+                  <Building className={`w-3 h-3 ${quickLocation === 'onsite' ? 'text-teal-600' : 'text-slate-400'}`} />
+                  <span>Onsite</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setQuickLocation('remote')}
-                  className={`py-1.5 text-[10px] font-bold rounded-lg transition flex items-center justify-center gap-1 cursor-pointer ${
+                  className={`py-1.5 text-[10px] font-bold rounded-lg transition flex items-center justify-center gap-1.5 cursor-pointer ${
                     quickLocation === 'remote'
                       ? 'bg-white text-slate-800 shadow-2xs font-extrabold'
                       : 'text-slate-500 hover:text-slate-800'
                   }`}
                 >
-                  <MapPin className={`w-3 h-3 ${quickLocation === 'remote' ? 'text-teal-600' : 'text-slate-400'}`} />
-                  <span>🏠 Remote</span>
+                  <Home className={`w-3 h-3 ${quickLocation === 'remote' ? 'text-teal-600' : 'text-slate-400'}`} />
+                  <span>Remote</span>
                 </button>
               </div>
 

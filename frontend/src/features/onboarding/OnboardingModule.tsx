@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { OnboardingProfile, Employee, Role, Department } from '../../types';
-import { FileText, UserPlus, Laptop, CheckSquare, Sparkles, UserCheck, ShieldAlert, Plus, Check, Trash2, ArrowRight, ArrowLeft, RefreshCw } from 'lucide-react';
+import { FileText, UserPlus, Laptop, CheckSquare, Sparkles, UserCheck, ShieldAlert, Plus, Check, Trash2, ArrowRight, ArrowLeft, RefreshCw, AlertTriangle } from 'lucide-react';
 
 interface OnboardingModuleProps {
   onboardings: OnboardingProfile[];
@@ -680,8 +680,9 @@ export default function OnboardingModule({
                     {Object.values(activeProfile.documents).some(v => !v) || 
                      Object.values(activeProfile.assetsAllocated).some(v => !v) || 
                      Object.values(activeProfile.checklist).some(v => !v) ? (
-                      <div className="bg-amber-50 border border-amber-200 text-amber-800 text-[10px] font-semibold max-w-md mx-auto p-3 rounded-lg">
-                        ⚠️ Warning: Some documents, assets or check-items have not been verified yet. It is recommended to complete all previous steps.
+                      <div className="bg-amber-50 border border-amber-200 text-amber-800 text-[10px] font-semibold max-w-md mx-auto p-3 rounded-lg flex items-center gap-2">
+                        <AlertTriangle className="w-4 h-4 shrink-0 text-amber-600" />
+                        <span>Warning: Some documents, assets or check-items have not been verified yet. It is recommended to complete all previous steps.</span>
                       </div>
                     ) : null}
 
