@@ -86,6 +86,7 @@ export default function ProjectTaskManagementSection({ context }: { context: Rec
                               >
                                 <option value="Assigned">Assigned</option>
                                 <option value="In Progress">In Progress</option>
+                                <option value="In Review">In Review</option>
                                 <option value="Blocked">Blocked</option>
                                 <option value="Cancelled">Cancelled</option>
                                 {task.status === 'Completed' && <option value="Completed">Completed</option>}

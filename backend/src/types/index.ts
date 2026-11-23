@@ -36,7 +36,7 @@ export type AttendanceStatus = (typeof ATTENDANCE_STATUSES)[number];
 export const TASK_PRIORITIES = ['Low', 'Medium', 'High', 'Critical'] as const;
 export type TaskPriority = (typeof TASK_PRIORITIES)[number];
 
-export const TASK_STATUSES = ['Assigned', 'Pending', 'In Progress', 'Blocked', 'Completed', 'Cancelled'] as const;
+export const TASK_STATUSES = ['Assigned', 'Pending', 'In Progress', 'In Review', 'Blocked', 'Completed', 'Cancelled'] as const;
 export type TaskStatus = (typeof TASK_STATUSES)[number];
 
 export const LEAVE_TYPES = [
