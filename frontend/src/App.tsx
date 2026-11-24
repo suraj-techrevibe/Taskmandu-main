@@ -29,6 +29,7 @@ import DashboardModule from './features/dashboard/DashboardModule';
 import RecruitmentModule from './features/recruitment/RecruitmentModule';
 import ReportsModule from './features/report/ReportsModule';
 import LeaveModule from './features/leave/LeaveModule';
+import InventoryModule from './features/inventory/InventoryModule';
 import CalendarModule from './features/leave/CalendarModule';
 import CalendarAdminModule from './features/leave/CalendarAdminModule';
 import NotesModule from './features/notes/NotesModule';
@@ -272,7 +273,14 @@ export default function App() {
   const currentUserNonNull = currentUser!;
 
   // Permission set driving sidebar visibility
-  const effectivePermissions: string[] = currentUserNonNull.permissions ?? [];
+  const effectivePermissions: string[] = [
+    ...(currentUserNonNull.permissions ?? []),
+    ...(currentUserNonNull.role === 'Super Admin'
+      ? ['inventory:view', 'inventory:create', 'inventory:update', 'inventory:delete']
+      : ['HR', 'Manager'].includes(currentUserNonNull.role)
+      ? ['inventory:view', 'inventory:create', 'inventory:update']
+      : []),
+  ];
 
   // Current route (tab) derived from the URL path
   const activeTab = APP_ROUTES.find(
@@ -437,6 +445,15 @@ export default function App() {
                     <DepartmentModule
                       canManage={effectivePermissions.includes('departments:manage')}
                     />
+                  </PermissionGate>
+                }
+              />
+
+              <Route
+                path="/inventory"
+                element={
+                  <PermissionGate permissions={['inventory:view']} effectivePermissions={effectivePermissions}>
+                    <InventoryModule effectivePermissions={effectivePermissions} />
                   </PermissionGate>
                 }
               />

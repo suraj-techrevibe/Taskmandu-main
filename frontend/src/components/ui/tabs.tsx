@@ -29,7 +29,7 @@ function TabsTrigger({ className, ...props }: React.ComponentProps<typeof TabsPr
         'data-[state=active]:bg-white data-[state=active]:text-slate-900 data-[state=active]:shadow-xs',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-1',
         'disabled:pointer-events-none disabled:opacity-50',
-        '[&_svg]:pointer-events-none [&_svg]:size-3.5 [&_svg]:shrink-0',
+        '[&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0',
         className,
       )}
       {...props}

@@ -59,6 +59,10 @@ export const PERMISSION_CATALOG: Permission[] = [
   { id: 'production:manage', label: 'Manage Production designs', module: 'Production' },
   { id: 'tasks:manage', label: 'Manage All Tasks (bypass ownership)', module: 'Tasks' },
   { id: 'mcp:manage', label: 'Manage MCP access keys', module: 'MCP Integrations' },
+  { id: 'inventory:view', label: 'View Inventory & Stats', module: 'Inventory' },
+  { id: 'inventory:create', label: 'Create Inventory Items', module: 'Inventory' },
+  { id: 'inventory:update', label: 'Update Inventory Items', module: 'Inventory' },
+  { id: 'inventory:delete', label: 'Delete Inventory Items', module: 'Inventory' },
 ];
 
 export const ALL_PERMISSIONS: string[] = PERMISSION_CATALOG.map((p) => p.id);

@@ -26,6 +26,7 @@ import mcpRoutes from '../features/mcp/mcp.route';
 import queueBoardRoutes from '../features/admin/queue-board.route';
 import holidayRoutes from '../features/holiday/holiday.route';
 import calendarRoutes from '../features/calendar/calendar.route';
+import inventoryRoutes from '../features/inventory/inventory.route';
 
 const router = Router();
 
@@ -63,6 +64,7 @@ router.use('/reports', reportRoutes);
 router.use('/roles', roleRoutes);
 router.use('/departments', departmentRoutes);
 router.use('/invitations', invitationRoutes);
+router.use('/inventory', inventoryRoutes);
 router.use('/mcp', mcpRoutes);
 router.use('/admin/queue-board', queueBoardRoutes);
 
