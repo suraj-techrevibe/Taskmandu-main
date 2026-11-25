@@ -211,7 +211,7 @@ export default function InventoryDetailSheet({
               <div className="p-3 rounded-lg border border-slate-200/80 bg-slate-50/70">
                 <span className="text-slate-400 block text-[11px] font-semibold">Asset Unit Cost</span>
                 <span className="font-black text-slate-900 mt-0.5 block text-sm">
-                  {item.unitPrice ? `$${item.unitPrice.toLocaleString()}` : 'Not Specified'}
+                  {item.unitPrice ? `NPR ${item.unitPrice.toLocaleString()}` : 'Not Specified'}
                 </span>
               </div>
 

@@ -208,7 +208,7 @@ export default function InventoryCardGrid({
                   onClick={(e) => e.stopPropagation()}
                 >
                   <span className="font-black text-slate-800 text-sm">
-                    {item.unitPrice ? `$${item.unitPrice.toLocaleString()}` : '—'}
+                    {item.unitPrice ? `NPR ${item.unitPrice.toLocaleString()}` : '—'}
                   </span>
 
                   <div className="flex items-center gap-1">

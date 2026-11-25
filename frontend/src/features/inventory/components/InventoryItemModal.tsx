@@ -519,7 +519,7 @@ export default function InventoryItemModal({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div className="space-y-1.5">
                   <Label className="text-xs font-bold text-slate-700">
-                    Unit Price / Asset Cost ($ USD)
+                    Unit Price / Asset Cost (NPR)
                   </Label>
                   <Input
                     type="number"
