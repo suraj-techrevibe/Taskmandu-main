@@ -245,12 +245,23 @@ export async function getProjectById(
   }
   const canViewAllTasks = canViewAllProjectTasks(userRole, permissions);
   const requestedAssigneeIds = assignedToId?.split(',').map((value) => value.trim()).filter(Boolean) ?? [];
+
+  // When no assignee filter is requested (e.g. "My tasks only" is OFF), return all project tasks
+  if (requestedAssigneeIds.length === 0) {
+    return project;
+  }
+
   const assigneeIds = canViewAllTasks
     ? requestedAssigneeIds
-    : (requestedAssigneeIds.length > 0
-      ? requestedAssigneeIds.filter((value) => [userId, employeeId].filter(Boolean).includes(value))
-      : [userId, employeeId].filter((value): value is string => Boolean(value)));
-  if (canViewAllTasks && assigneeIds.length === 0) return project;
+    : requestedAssigneeIds.filter((value) => [userId, employeeId].filter(Boolean).includes(value));
+
+  if (assigneeIds.length === 0) {
+    return {
+      ...project,
+      tasks: [],
+    } as unknown as Lean<Project>;
+  }
+
   return {
     ...project,
     tasks: project.tasks.filter((task: any) => {
