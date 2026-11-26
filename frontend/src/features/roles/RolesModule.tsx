@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   BadgeCheck,
+  Check,
   Eye,
   FileOutput,
   KeyRound,
@@ -342,7 +343,13 @@ export default function RolesModule({ canCreate, canUpdate, canDelete }: RolesMo
                         >
                           <span className="text-[10px] font-black uppercase tracking-wider">{moduleName}</span>
                           <span className="text-[9px] font-black px-1.5 py-0.5 rounded bg-slate-100 group-hover:bg-teal-100 text-slate-400 group-hover:text-teal-700 transition">
-                            {allSelected ? '✓ All' : 'Select all'}
+                            {allSelected ? (
+                              <span className="inline-flex items-center gap-0.5">
+                                <Check className="w-2.5 h-2.5" /> All
+                              </span>
+                            ) : (
+                              'Select all'
+                            )}
                           </span>
                         </button>
                         <div className="flex flex-wrap gap-1.5 mt-2">

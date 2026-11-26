@@ -200,7 +200,7 @@ export async function getHrReport(range: ReportRange): Promise<HrReport> {
       hired,
     },
     leave: {
-      pending: leave.find((x) => x._id === 'Pending')?.count ?? 0,
+      pending: leave.filter((x) => ['Pending', 'Pending Manager Approval', 'Pending HR Approval'].includes(x._id)).reduce((acc, x) => acc + x.count, 0),
       approved: leave.find((x) => x._id === 'Approved')?.count ?? 0,
       rejected: leave.find((x) => x._id === 'Rejected')?.count ?? 0,
     },

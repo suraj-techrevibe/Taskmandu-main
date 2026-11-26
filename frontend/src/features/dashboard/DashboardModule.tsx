@@ -62,7 +62,7 @@ export default function DashboardModule({
 
   const displayAttendance = presentCount;
   const displayAbsent = Math.max(0, uniqueRosteredCount - presentCount);
-  const displayLeaveApply = leaveRequests.filter(l => l.status === 'Pending').length;
+  const displayLeaveApply = leaveRequests.filter(l => ['Pending', 'Pending Manager Approval', 'Pending HR Approval'].includes(l.status)).length;
 
   const dayOfWeek = (realToday.getDay() + 6) % 7;
   const monday = new Date(realToday);

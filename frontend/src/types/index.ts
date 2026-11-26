@@ -253,6 +253,14 @@ export interface ProjectMember {
   joinedAt: string;
 }
 
+export interface StageApproval {
+  status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'SKIPPED';
+  actionedAt?: string | null;
+  actionedById?: string | null;
+  actionedByName?: string | null;
+  notes?: string;
+}
+
 export interface LeaveRequest {
   id: string;
   employeeId: string;
@@ -261,7 +269,11 @@ export interface LeaveRequest {
   endDate: string; // YYYY-MM-DD
   leaveType: 'Sick Leave' | 'Casual Leave' | 'Annual Leave' | 'Maternity/Paternity Leave' | 'Unpaid Leave';
   reason: string;
-  status: 'Pending' | 'Approved' | 'Rejected' | 'Cancelled';
+  status: 'Pending' | 'Pending Manager Approval' | 'Pending HR Approval' | 'Approved' | 'Rejected' | 'Cancelled';
+  stage?: 'STAGE_1_MANAGER' | 'STAGE_2_HR' | 'COMPLETED';
+  reportingManagerId?: string | null;
+  managerApproval?: StageApproval;
+  hrApproval?: StageApproval;
   createdAt: string; // ISO String
   actionedAt?: string; // ISO String
   managerNotes?: string;

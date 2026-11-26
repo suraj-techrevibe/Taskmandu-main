@@ -25,7 +25,7 @@ export async function listCalendarEvents(options: {
     options.employeeId
       ? Leave.find({
           employeeId: options.employeeId,
-          status: { $in: ['Pending', 'Approved'] },
+          status: { $in: ['Pending', 'Pending Manager Approval', 'Pending HR Approval', 'Approved'] },
           startDate: { $lte: options.to },
           endDate: { $gte: options.from },
         }).sort({ startDate: 1 }).lean()
@@ -68,18 +68,19 @@ export async function listCalendarEvents(options: {
       source: 'COMPANY_EVENT',
     })),
     ...leaves.map((leave) => {
+      const isPending = ['Pending', 'Pending Manager Approval', 'Pending HR Approval'].includes(leave.status);
       const start = adToBs(leave.startDate);
       const end = adToBs(leave.endDate);
       return {
         id: `leave-${leave._id}`,
-        title: `${leave.leaveType}${leave.status === 'Pending' ? ' (Pending)' : ''}`,
-        category: leave.status === 'Pending' ? 'PENDING_LEAVE' : 'APPROVED_LEAVE',
+        title: `${leave.leaveType}${isPending ? ' (Pending)' : ''}`,
+        category: isPending ? 'PENDING_LEAVE' : 'APPROVED_LEAVE',
         startDateAd: leave.startDate,
         endDateAd: leave.endDate,
         startDateBs: start.bsDate,
         endDateBs: end.bsDate,
         isAllDay: true,
-        color: leave.status === 'Pending' ? '#f59e0b' : '#10b981',
+        color: isPending ? '#f59e0b' : '#10b981',
         source: 'LEAVE',
         status: leave.status,
       };

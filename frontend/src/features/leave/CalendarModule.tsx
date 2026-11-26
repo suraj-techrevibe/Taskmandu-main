@@ -136,26 +136,26 @@ export default function CalendarModule({ onRequestLeave, enableLeaveSelection = 
     <div className="space-y-5">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-            <h2 className="text-xl font-bold text-slate-900">{compact ? 'Leave Calendar Overview' : 'Company Calendar'}</h2>
-          <p className="text-xs text-slate-500">Public holidays, company events, leave and attendance in AD and BS.</p>
+          <h2 className="text-base font-bold text-slate-900">{compact ? 'Leave Calendar' : 'Company Calendar'}</h2>
+          <p className="text-xs text-slate-500">Public holidays, company events, and leave schedule in AD and BS.</p>
         </div>
-        <div className="flex items-center gap-2">
-          <button type="button" onClick={() => setMonth(new Date(Date.UTC(month.getUTCFullYear(), month.getUTCMonth() - 1, 1)))} className="rounded-lg border border-slate-200 bg-white p-2 text-slate-600 hover:bg-slate-50" aria-label="Previous month"><ChevronLeft className="h-4 w-4" /></button>
-          <button type="button" onClick={() => setMonth(new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), 1)))} className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">Today</button>
-          <button type="button" onClick={() => setMonth(new Date(Date.UTC(month.getUTCFullYear(), month.getUTCMonth() + 1, 1)))} className="rounded-lg border border-slate-200 bg-white p-2 text-slate-600 hover:bg-slate-50" aria-label="Next month"><ChevronRight className="h-4 w-4" /></button>
-          <button type="button" onClick={() => void loadEvents()} className="rounded-lg border border-slate-200 bg-white p-2 text-slate-600 hover:bg-slate-50" aria-label="Refresh calendar"><RefreshCw className="h-4 w-4" /></button>
-          {onOpenFullCalendar && <button type="button" onClick={onOpenFullCalendar} className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-2 text-xs font-bold text-white hover:bg-indigo-700"><ExternalLink className="h-3.5 w-3.5" />Full view</button>}
+        <div className="flex items-center gap-1.5">
+          <button type="button" onClick={() => setMonth(new Date(Date.UTC(month.getUTCFullYear(), month.getUTCMonth() - 1, 1)))} className="rounded-[3px] border border-slate-200 bg-white p-1.5 text-slate-600 hover:bg-slate-50" aria-label="Previous month"><ChevronLeft className="h-4 w-4" /></button>
+          <button type="button" onClick={() => setMonth(new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), 1)))} className="rounded-[3px] border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50">Today</button>
+          <button type="button" onClick={() => setMonth(new Date(Date.UTC(month.getUTCFullYear(), month.getUTCMonth() + 1, 1)))} className="rounded-[3px] border border-slate-200 bg-white p-1.5 text-slate-600 hover:bg-slate-50" aria-label="Next month"><ChevronRight className="h-4 w-4" /></button>
+          <button type="button" onClick={() => void loadEvents()} className="rounded-[3px] border border-slate-200 bg-white p-1.5 text-slate-600 hover:bg-slate-50" aria-label="Refresh calendar"><RefreshCw className="h-4 w-4" /></button>
+          {onOpenFullCalendar && <button type="button" onClick={onOpenFullCalendar} className="inline-flex items-center gap-1.5 rounded-[3px] bg-indigo-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-indigo-700"><ExternalLink className="h-3.5 w-3.5" />Full view</button>}
         </div>
       </div>
 
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_280px]">
-        <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-          <div className="flex flex-col gap-1 border-b border-slate-100 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-            <div><h3 className="text-sm font-bold text-slate-900">{monthLabel}</h3><p className="text-[11px] text-slate-500">{bsMonthLabel}{enableLeaveSelection ? ' · Select a range for leave' : ' · Explore events'}</p></div>
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_260px]">
+        <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
+          <div className="flex flex-col gap-1 border-b border-slate-100 px-5 py-4 sm:flex-row sm:items-center sm:justify-between bg-slate-50/50">
+            <div><h3 className="text-sm font-bold text-slate-900">{monthLabel}</h3><p className="text-xs text-slate-500">{bsMonthLabel}{enableLeaveSelection ? ' · Select date range for leave' : ''}</p></div>
             {loading && <Loader2 className="h-4 w-4 animate-spin text-indigo-600" />}
           </div>
-          <div className="grid grid-cols-7 border-b border-slate-100 bg-slate-50 text-center text-[10px] font-bold uppercase tracking-wider text-slate-400">
-            {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((day) => <div key={day} className="py-2">{day}</div>)}
+          <div className="grid grid-cols-7 border-b border-slate-100 bg-slate-50 text-center text-[10px] font-bold uppercase tracking-wider text-slate-500">
+            {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((day) => <div key={day} className="py-2.5">{day}</div>)}
           </div>
           <div className="grid grid-cols-7">
             {days.map((day) => {
@@ -164,31 +164,30 @@ export default function CalendarModule({ onRequestLeave, enableLeaveSelection = 
               const dayEvents = eventsByDate.get(date) ?? [];
               const isOutside = day.getUTCMonth() !== month.getUTCMonth();
               const isToday = date === today;
-              return <button key={date} type="button" onClick={() => enableLeaveSelection ? selectDate(date) : setDetailDate(date)} onMouseEnter={() => setHoveredDate(date)} onMouseLeave={() => setHoveredDate(null)} className={`relative ${compact ? 'min-h-[86px]' : 'min-h-[112px]'} border-b border-r border-slate-100 p-2 text-left align-top transition hover:bg-indigo-50/50 ${isToday ? 'bg-indigo-50 ring-2 ring-inset ring-indigo-500' : day.getUTCDay() === 6 ? 'bg-rose-50/40' : 'bg-white'} ${isOutside ? 'opacity-40' : ''} ${isSelected(date) ? 'bg-indigo-100/70 ring-2 ring-inset ring-indigo-500' : ''}`}>
-                <div className={`flex items-start justify-between rounded-md px-1.5 py-1 ${isToday ? 'bg-indigo-600 text-white shadow-sm ring-2 ring-indigo-200' : ''}`}><span className={`text-sm font-bold ${isToday ? 'text-white' : day.getUTCDay() === 6 ? 'text-rose-600' : 'text-slate-800'}`}>{day.getUTCDate()}</span><span className={`text-[10px] font-semibold ${isToday ? 'text-indigo-100' : 'text-slate-500'}`}>{toNepaliDigits(String(bs.day))}</span></div>
-                <div className="mt-1 text-[10px] text-slate-400">{formatBs(bs, 'MMM')}</div>
-                <div className="mt-2 space-y-1">{dayEvents.slice(0, 2).map((event) => <div key={`${date}-${event.id}`} title={`${event.title}${event.titleNp ? ` · ${event.titleNp}` : ''}`} className={`truncate rounded border px-1.5 py-1 text-[10px] font-semibold ${categoryStyles[event.category] ?? 'border-slate-200 bg-slate-50 text-slate-600'}`}>{event.title}</div>)}{dayEvents.length > 2 && <div className="text-[10px] font-semibold text-slate-400">+{dayEvents.length - 2} more</div>}</div>
-                {hoveredDate === date && dayEvents.length > 0 && <div className="absolute left-2 top-full z-30 hidden w-64 rounded-xl border border-slate-200 bg-white p-3 text-left shadow-xl md:block"><p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-slate-400">{date} · {formatBs(bs, 'YYYY-MM-DD')}</p><EventDetails events={dayEvents} /></div>}
+              return <button key={date} type="button" onClick={() => enableLeaveSelection ? selectDate(date) : setDetailDate(date)} onMouseEnter={() => setHoveredDate(date)} onMouseLeave={() => setHoveredDate(null)} className={`relative ${compact ? 'min-h-[80px]' : 'min-h-[100px]'} border-b border-r border-slate-100 p-2 text-left align-top transition hover:bg-indigo-50/50 ${isToday ? 'bg-indigo-50 ring-1 ring-inset ring-indigo-500' : day.getUTCDay() === 6 ? 'bg-rose-50/40' : 'bg-white'} ${isOutside ? 'opacity-40' : ''} ${isSelected(date) ? 'bg-indigo-100/70 ring-1 ring-inset ring-indigo-500' : ''}`}>
+                <div className={`flex items-start justify-between rounded-md px-1.5 py-0.5 ${isToday ? 'bg-indigo-600 text-white' : ''}`}><span className={`text-xs font-bold ${isToday ? 'text-white' : day.getUTCDay() === 6 ? 'text-rose-600' : 'text-slate-800'}`}>{day.getUTCDate()}</span><span className={`text-[10px] font-semibold ${isToday ? 'text-indigo-100' : 'text-slate-500'}`}>{toNepaliDigits(String(bs.day))}</span></div>
+                <div className="mt-0.5 text-[9px] text-slate-400">{formatBs(bs, 'MMM')}</div>
+                <div className="mt-1.5 space-y-0.5">{dayEvents.slice(0, 2).map((event) => <div key={`${date}-${event.id}`} title={`${event.title}${event.titleNp ? ` · ${event.titleNp}` : ''}`} className={`truncate rounded-md border px-1.5 py-0.5 text-[9px] font-semibold ${categoryStyles[event.category] ?? 'border-slate-200 bg-slate-50 text-slate-600'}`}>{event.title}</div>)}{dayEvents.length > 2 && <div className="text-[9px] font-semibold text-slate-400">+{dayEvents.length - 2} more</div>}</div>
+                {hoveredDate === date && dayEvents.length > 0 && <div className="absolute left-2 top-full z-30 hidden w-64 rounded-xl border border-slate-200 bg-white p-3.5 text-left shadow-xl md:block"><p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-slate-400">{date} · {formatBs(bs, 'YYYY-MM-DD')}</p><EventDetails events={dayEvents} /></div>}
               </button>;
             })}
           </div>
         </section>
 
-        <aside className="space-y-4">
-          <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">Selected leave range</h3>
+        <aside className="space-y-3.5">
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">Selected leave range</h3>
             {enableLeaveSelection ? <>
-              <p className="mt-3 text-sm font-semibold text-slate-800">{selectedStart ? `${selectedStart}${selectedEnd ? ` → ${selectedEnd}` : ' → choose an end date'}` : 'Select a start date'}</p>
-              {calculating && <p className="mt-3 text-xs text-indigo-600">Calculating deductible days…</p>}
-              {calculation && <div className="mt-4 space-y-2 rounded-lg border border-slate-100 bg-slate-50 p-3 text-xs"><div className="flex justify-between"><span className="text-slate-500">Total selected</span><strong>{calculation.totalSelectedDays} days</strong></div><div className="flex justify-between"><span className="text-slate-500">Public holidays</span><strong>{calculation.excludedHolidays.length}</strong></div><div className="flex justify-between"><span className="text-slate-500">Saturdays</span><strong>{calculation.weeklyOffs}</strong></div><div className="flex justify-between border-t border-slate-200 pt-2 text-emerald-700"><span className="font-semibold">Net leave deducted</span><strong>{calculation.netDeductibleDays} days</strong></div>{calculation.conflicts.length > 0 && <p className="pt-1 text-orange-700">This range overlaps {calculation.conflicts.length} existing request(s).</p>}</div>}
-              {selectedStart && selectedEnd && onRequestLeave && <button type="button" onClick={() => onRequestLeave(selectedStart, selectedEnd)} className="mt-4 w-full rounded-lg bg-indigo-600 px-3 py-2 text-xs font-bold text-white hover:bg-indigo-700">Request leave for these dates</button>}
-            </> : <p className="mt-3 text-xs text-slate-500">Calendar exploration mode. Leave calculation is available from an employee-linked Leave page.</p>}
+              <p className="mt-2 text-xs font-semibold text-slate-800">{selectedStart ? `${selectedStart}${selectedEnd ? ` to ${selectedEnd}` : ' (select end date)'}` : 'Select start date'}</p>
+              {calculating && <p className="mt-2 text-[11px] text-indigo-600">Calculating deductible days…</p>}
+              {calculation && <div className="mt-3 space-y-1.5 rounded-xl border border-slate-100 bg-slate-50 p-3 text-xs"><div className="flex justify-between"><span className="text-slate-500">Total days</span><strong>{calculation.totalSelectedDays}</strong></div><div className="flex justify-between"><span className="text-slate-500">Holidays</span><strong>{calculation.excludedHolidays.length}</strong></div><div className="flex justify-between"><span className="text-slate-500">Weekends</span><strong>{calculation.weeklyOffs}</strong></div><div className="flex justify-between border-t border-slate-200 pt-1.5 text-emerald-700 font-bold"><span>Net deducted</span><span>{calculation.netDeductibleDays} days</span></div>{calculation.conflicts.length > 0 && <p className="pt-1 text-orange-700">Overlaps {calculation.conflicts.length} request(s).</p>}</div>}
+              {selectedStart && selectedEnd && onRequestLeave && <button type="button" onClick={() => onRequestLeave(selectedStart, selectedEnd)} className="mt-3.5 w-full rounded-xl bg-indigo-600 px-3 py-2 text-xs font-bold text-white hover:bg-indigo-700 shadow-xs">Request leave for dates</button>}
+            </> : <p className="mt-2 text-xs text-slate-500">Calendar exploration mode.</p>}
           </div>
-          <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">Legend</h3>
-            <div className="mt-3 space-y-2 text-xs text-slate-600"><div><span className="mr-2 inline-block h-2 w-2 rounded-full bg-rose-500" />Public holiday</div><div><span className="mr-2 inline-block h-2 w-2 rounded-full bg-amber-500" />Festival / restricted</div><div><span className="mr-2 inline-block h-2 w-2 rounded-full bg-indigo-500" />Company event</div><div><span className="mr-2 inline-block h-2 w-2 rounded-full bg-emerald-500" />Approved leave</div><div><span className="mr-2 inline-block h-2 w-2 rounded-full bg-teal-600" />Attendance check-in/out</div><div><Clock3 className="mr-2 inline-block h-3 w-3 text-rose-500" />Saturday weekly off</div></div>
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">Legend</h3>
+            <div className="mt-2.5 space-y-2 text-xs text-slate-600"><div><span className="mr-2 inline-block h-2 w-2 rounded-full bg-rose-500" />Public holiday</div><div><span className="mr-2 inline-block h-2 w-2 rounded-full bg-amber-500" />Festival</div><div><span className="mr-2 inline-block h-2 w-2 rounded-full bg-indigo-500" />Company event</div><div><span className="mr-2 inline-block h-2 w-2 rounded-full bg-emerald-500" />Approved leave</div><div><Clock3 className="mr-2 inline-block h-3 w-3 text-rose-500" />Saturday off</div></div>
           </div>
-          <div className="rounded-xl border border-indigo-100 bg-indigo-50 p-5 text-xs text-indigo-900"><span className="mr-2 inline-block h-3 w-3 rounded-sm bg-indigo-600 align-[-1px]" />Today is highlighted in indigo. Holiday data maintained by authorized HR/admin users automatically appears here and is used by the leave-day calculator.</div>
         </aside>
       </div>
       {detailDate && <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setDetailDate(null); }}>

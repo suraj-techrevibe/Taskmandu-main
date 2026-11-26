@@ -608,7 +608,30 @@ async function seed() {
       endDate: dateStr(4),
       leaveType: 'Annual Leave',
       reason: 'Family trip to Hawaii',
-      status: 'Pending',
+      status: 'Pending Manager Approval',
+      stage: 'STAGE_1_MANAGER',
+      reportingManagerId: idByKey.get('emp-103'),
+      managerApproval: { status: 'PENDING' },
+      hrApproval: { status: 'PENDING' },
+    },
+    {
+      employeeId: idByKey.get('emp-107'),
+      employeeName: 'Sarah Jenkins',
+      startDate: dateStr(5),
+      endDate: dateStr(6),
+      leaveType: 'Annual Leave',
+      reason: 'Conference attendance and travel',
+      status: 'Pending HR Approval',
+      stage: 'STAGE_2_HR',
+      reportingManagerId: idByKey.get('emp-105'),
+      managerApproval: {
+        status: 'APPROVED',
+        actionedAt: new Date(),
+        actionedByName: 'Michael Chang',
+        notes: 'Great opportunity for the team, recommended for approval.',
+      },
+      hrApproval: { status: 'PENDING' },
+      managerNotes: 'Great opportunity for the team, recommended for approval.',
     },
     {
       employeeId: idByKey.get('emp-105'),
@@ -618,6 +641,20 @@ async function seed() {
       leaveType: 'Sick Leave',
       reason: 'Dental procedure appointment',
       status: 'Approved',
+      stage: 'COMPLETED',
+      reportingManagerId: idByKey.get('emp-103'),
+      managerApproval: {
+        status: 'APPROVED',
+        actionedAt: new Date(isoStr(-1, '09:00:00')),
+        actionedByName: 'David Kim',
+        notes: 'Approved.',
+      },
+      hrApproval: {
+        status: 'APPROVED',
+        actionedAt: new Date(isoStr(-1, '09:15:00')),
+        actionedByName: 'Elena Rostova',
+        notes: 'Approved. Take care.',
+      },
       actionedAt: isoStr(-1, '09:15:00'),
       managerNotes: 'Approved. Take care.',
     },
@@ -629,11 +666,19 @@ async function seed() {
       leaveType: 'Casual Leave',
       reason: 'Personal matters',
       status: 'Rejected',
+      stage: 'COMPLETED',
+      reportingManagerId: idByKey.get('emp-102'),
+      managerApproval: {
+        status: 'REJECTED',
+        actionedAt: new Date(isoStr(-1, '11:00:00')),
+        actionedByName: 'Elena Rostova',
+        notes: 'Crucial server patching operations on those days.',
+      },
       actionedAt: isoStr(-1, '11:00:00'),
       managerNotes: 'We have crucial server patching operations on those days.',
     },
   ]);
-  logger.info('✅ Seeded 3 leave requests');
+  logger.info('✅ Seeded 4 leave requests');
 
   // ---------- Recruitment ----------
   const applications = await JobApplication.insertMany([
