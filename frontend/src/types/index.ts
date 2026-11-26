@@ -350,3 +350,70 @@ export interface UpcomingInterview {
   status: 'Scheduled' | 'Completed' | 'Cancelled' | 'No Show';
   notes?: string;
 }
+
+export type InventoryCategory =
+  | 'Laptop'
+  | 'Desktop'
+  | 'Monitor'
+  | 'Keyboard'
+  | 'Mouse'
+  | 'Audio'
+  | 'Networking'
+  | 'Storage & Drives'
+  | 'Accessories & Cables'
+  | 'Other';
+
+export type ItemCondition = 'New' | 'Good' | 'Used' | 'Damaged' | 'Under Maintenance';
+
+export type AvailabilityStatus = 'Available' | 'Unavailable' | 'Out of Stock';
+
+export interface InventoryItem {
+  id: string;
+  name: string;
+  sku: string;
+  serialNumber?: string;
+  category: InventoryCategory;
+  brand: string;
+  model: string;
+  quantity: number;
+  minStockAlert?: number;
+  condition: ItemCondition;
+  availability: AvailabilityStatus;
+  unitPrice?: number;
+  purchaseDate?: string | null;
+  image?: string;
+  location?: string;
+  notes?: string;
+  createdBy?: string | null;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface InventoryStats {
+  totalProducts: number;
+  totalStockQuantity: number;
+  totalEstimatedValue: number;
+  availableItems: number;
+  availableQuantity: number;
+  unavailableItems: number;
+  unavailableQuantity: number;
+  outOfStockItems: number;
+  damagedItems: number;
+  underMaintenanceItems: number;
+  newItems: number;
+  goodItems: number;
+  usedItems: number;
+  lowStockItems: number;
+  byCategory: Array<{
+    category: InventoryCategory;
+    count: number;
+    totalQuantity: number;
+    totalValue?: number;
+  }>;
+  byCondition: Array<{
+    condition: ItemCondition;
+    count: number;
+    totalQuantity: number;
+  }>;
+}
+
