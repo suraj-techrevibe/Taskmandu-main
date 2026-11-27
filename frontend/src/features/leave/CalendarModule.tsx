@@ -1,13 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   adToBs,
+  bsMonthName,
   formatBs,
-  getBsMonthCalendar,
   toNepaliDigits,
-  todayBs,
-  addBsMonths,
   BS_MONTHS_NE,
-  WEEKDAYS_NE,
+  WEEKDAYS_SHORT_NE,
 } from '@inicrea/bikram-sambat-core';
 import {
   Calendar as CalendarIcon,
@@ -37,14 +35,31 @@ interface CalendarModuleProps {
   onOpenFullCalendar?: () => void;
 }
 
+const pad = (value: number) => String(value).padStart(2, '0');
+const iso = (date: Date) =>
+  `${date.getUTCFullYear()}-${pad(date.getUTCMonth() + 1)}-${pad(date.getUTCDate())}`;
+const addDays = (date: Date, days: number) => {
+  const next = new Date(date);
+  next.setUTCDate(next.getUTCDate() + days);
+  return next;
+};
+
+function monthBounds(month: Date) {
+  const first = new Date(Date.UTC(month.getUTCFullYear(), month.getUTCMonth(), 1));
+  const start = addDays(first, -first.getUTCDay());
+  const last = new Date(Date.UTC(month.getUTCFullYear(), month.getUTCMonth() + 1, 0));
+  const end = addDays(last, 6 - last.getUTCDay());
+  return { start, end };
+}
+
 const WEEKDAY_HEADERS = [
-  { ne: 'आइतवार', en: 'Sun', isWeekend: true },
-  { ne: 'सोमवार', en: 'Mon', isWeekend: false },
-  { ne: 'मंगलवार', en: 'Tue', isWeekend: false },
-  { ne: 'बुधवार', en: 'Wed', isWeekend: false },
-  { ne: 'बिहिवार', en: 'Thu', isWeekend: false },
-  { ne: 'शुक्रवार', en: 'Fri', isWeekend: false },
-  { ne: 'शनिवार', en: 'Sat', isWeekend: true },
+  { en: 'Sun', ne: WEEKDAYS_SHORT_NE[0] ?? 'आइत', isWeeklyOff: false },
+  { en: 'Mon', ne: WEEKDAYS_SHORT_NE[1] ?? 'सोम', isWeeklyOff: false },
+  { en: 'Tue', ne: WEEKDAYS_SHORT_NE[2] ?? 'मङ्गल', isWeeklyOff: false },
+  { en: 'Wed', ne: WEEKDAYS_SHORT_NE[3] ?? 'बुध', isWeeklyOff: false },
+  { en: 'Thu', ne: WEEKDAYS_SHORT_NE[4] ?? 'बिहि', isWeeklyOff: false },
+  { en: 'Fri', ne: WEEKDAYS_SHORT_NE[5] ?? 'शुक्र', isWeeklyOff: false },
+  { en: 'Sat', ne: WEEKDAYS_SHORT_NE[6] ?? 'शनि', isWeeklyOff: true },
 ];
 
 export const categoryMeta: Record<
@@ -63,7 +78,7 @@ export const categoryMeta: Record<
     chip: 'bg-red-50 text-red-700 border-red-200 hover:bg-red-100',
     card: 'border-red-200 bg-red-50/70 text-red-900',
     dot: 'bg-red-500',
-    label: 'सार्वजनिक बिदा (Public Holiday)',
+    label: 'Public Holiday',
     badgeBg: 'bg-red-100 text-red-800',
     textColor: 'text-red-600',
     icon: CalendarDays,
@@ -72,7 +87,7 @@ export const categoryMeta: Record<
     chip: 'bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100',
     card: 'border-amber-200 bg-amber-50/70 text-amber-900',
     dot: 'bg-amber-500',
-    label: 'पर्व / उत्सव (Festival)',
+    label: 'Festival / Restricted',
     badgeBg: 'bg-amber-100 text-amber-800',
     textColor: 'text-amber-600',
     icon: CalendarDays,
@@ -81,7 +96,7 @@ export const categoryMeta: Record<
     chip: 'bg-indigo-50 text-indigo-700 border-indigo-200 hover:bg-indigo-100',
     card: 'border-indigo-200 bg-indigo-50/70 text-indigo-900',
     dot: 'bg-indigo-500',
-    label: 'कम्पनी कार्यक्रम (Company Event)',
+    label: 'Company Event',
     badgeBg: 'bg-indigo-100 text-indigo-800',
     textColor: 'text-indigo-600',
     icon: CalendarIcon,
@@ -90,7 +105,7 @@ export const categoryMeta: Record<
     chip: 'bg-sky-50 text-sky-700 border-sky-200 hover:bg-sky-100',
     card: 'border-sky-200 bg-sky-50/70 text-sky-900',
     dot: 'bg-sky-500',
-    label: 'बैठक (Meeting)',
+    label: 'Team Meeting',
     badgeBg: 'bg-sky-100 text-sky-800',
     textColor: 'text-sky-600',
     icon: Users,
@@ -99,7 +114,7 @@ export const categoryMeta: Record<
     chip: 'bg-teal-50 text-teal-700 border-teal-200 hover:bg-teal-100',
     card: 'border-teal-200 bg-teal-50/70 text-teal-900',
     dot: 'bg-teal-500',
-    label: 'हाजिरी (Attendance)',
+    label: 'Attendance',
     badgeBg: 'bg-teal-100 text-teal-800',
     textColor: 'text-teal-600',
     icon: Clock3,
@@ -108,7 +123,7 @@ export const categoryMeta: Record<
     chip: 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100',
     card: 'border-emerald-200 bg-emerald-50/70 text-emerald-900',
     dot: 'bg-emerald-500',
-    label: 'स्वीकृत बिदा (Approved Leave)',
+    label: 'Approved Leave',
     badgeBg: 'bg-emerald-100 text-emerald-800',
     textColor: 'text-emerald-600',
     icon: CheckCircle2,
@@ -117,7 +132,7 @@ export const categoryMeta: Record<
     chip: 'bg-orange-50 text-orange-700 border-orange-200 border-dashed hover:bg-orange-100',
     card: 'border-orange-200 bg-orange-50/70 text-orange-900 border-dashed',
     dot: 'bg-orange-500',
-    label: 'प्रक्रियाधीन बिदा (Pending Leave)',
+    label: 'Pending Leave',
     badgeBg: 'bg-orange-100 text-orange-800',
     textColor: 'text-orange-600',
     icon: Clock3,
@@ -126,7 +141,7 @@ export const categoryMeta: Record<
     chip: 'bg-purple-50 text-purple-700 border-purple-200 hover:bg-purple-100',
     card: 'border-purple-200 bg-purple-50/70 text-purple-900',
     dot: 'bg-purple-500',
-    label: 'कार्यालय बन्द (Office Closure)',
+    label: 'Office Closure',
     badgeBg: 'bg-purple-100 text-purple-800',
     textColor: 'text-purple-600',
     icon: CalendarIcon,
@@ -147,15 +162,64 @@ function getCategoryConfig(category: string) {
   );
 }
 
-const addDays = (date: Date, days: number) => {
-  const next = new Date(date);
-  next.setUTCDate(next.getUTCDate() + days);
-  return next;
-};
+function formatBsDual(bs: { year: number; month: number; day: number }) {
+  const enName = bsMonthName(bs.month);
+  const neName = BS_MONTHS_NE[bs.month - 1] ?? enName;
+  return {
+    en: `${enName} ${bs.day}, ${bs.year} BS`,
+    ne: `${toNepaliDigits(String(bs.day))} ${neName} ${toNepaliDigits(String(bs.year))}`,
+  };
+}
 
-const pad = (value: number) => String(value).padStart(2, '0');
-const iso = (date: Date) =>
-  `${date.getUTCFullYear()}-${pad(date.getUTCMonth() + 1)}-${pad(date.getUTCDate())}`;
+function EventCardList({
+  events,
+  emptyText = 'No events scheduled for this date.',
+}: {
+  events: CalendarEvent[];
+  emptyText?: string;
+}) {
+  if (events.length === 0) {
+    return <p className="text-xs text-slate-400 py-2">{emptyText}</p>;
+  }
+
+  return (
+    <div className="space-y-2">
+      {events.map((ev) => {
+        const cat = getCategoryConfig(ev.category);
+        const IconComp = cat.icon;
+        return (
+          <div key={ev.id} className={`rounded-lg border p-2.5 transition-colors ${cat.card}`}>
+            <div className="flex items-center justify-between gap-1.5">
+              <span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider">
+                <IconComp className="h-3 w-3" />
+                {cat.label}
+              </span>
+              {ev.isAllDay && (
+                <span className="rounded bg-white/70 px-1.5 py-0.5 text-[9px] font-semibold text-slate-600">
+                  All day
+                </span>
+              )}
+            </div>
+            <p className="mt-1 text-xs font-bold text-slate-900 leading-snug">{ev.title}</p>
+            {ev.titleNp && ev.titleNp !== ev.title && (
+              <p className="mt-0.5 text-[11px] text-slate-600 font-medium">{ev.titleNp}</p>
+            )}
+            {ev.description && (
+              <p className="mt-1 text-[11px] text-slate-600 leading-relaxed">{ev.description}</p>
+            )}
+            {(ev.startTime || ev.endTime) && (
+              <p className="mt-1.5 flex items-center gap-1 text-[10px] text-slate-600 font-medium">
+                <Clock3 className="h-3 w-3 text-slate-400" />
+                {ev.startTime}
+                {ev.endTime ? ` – ${ev.endTime}` : ''}
+              </p>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
 
 export default function CalendarModule({
   onRequestLeave,
@@ -163,12 +227,10 @@ export default function CalendarModule({
   compact = false,
   onOpenFullCalendar,
 }: CalendarModuleProps) {
-  // Primary navigation is Bikram Sambat (BS Month & Year, e.g. 2083 Mangsir)
-  const [bsDate, setBsDate] = useState(() => {
-    const nowBs = todayBs();
-    return { year: nowBs.year, month: nowBs.month };
-  });
-
+  // Primary navigation is Gregorian (AD Month & Year, e.g. November 2026)
+  const [month, setMonth] = useState(
+    () => new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), 1)),
+  );
   const [activeTab, setActiveTab] = useState<'events' | 'leave'>(
     enableLeaveSelection ? 'leave' : 'events',
   );
@@ -181,40 +243,52 @@ export default function CalendarModule({
   const [calculation, setCalculation] = useState<LeaveCalculation | null>(null);
   const [calculating, setCalculating] = useState(false);
 
-  // Hamro Patro calendar grid data for the selected BS month
-  const calendar = useMemo(
-    () => getBsMonthCalendar(bsDate.year, bsDate.month),
-    [bsDate.year, bsDate.month],
-  );
+  const bounds = useMemo(() => monthBounds(month), [month]);
 
-  // Flattened array of all 35 or 42 grid cells (Sunday to Saturday)
-  const allGridDays = useMemo(() => calendar.weeks.flat(), [calendar]);
+  const today = useMemo(() => {
+    const now = new Date();
+    return iso(new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())));
+  }, []);
 
-  const startAd = allGridDays[0]?.ad ?? '';
-  const endAd = allGridDays[allGridDays.length - 1]?.ad ?? '';
-
-  // English month range label (e.g. Nov / Dec 2026)
-  const adMonthRangeLabel = useMemo(() => {
-    const firstDay = calendar.days.find((d) => d.day === 1);
-    const lastDay = calendar.days.find((d) => d.day === calendar.daysInMonth);
-    if (!firstDay || !lastDay) return '';
-    const d1 = new Date(`${firstDay.ad}T00:00:00.000Z`);
-    const d2 = new Date(`${lastDay.ad}T00:00:00.000Z`);
-    const m1 = d1.toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' });
-    const m2 = d2.toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' });
-    const y1 = d1.getUTCFullYear();
-    const y2 = d2.getUTCFullYear();
-    if (m1 === m2 && y1 === y2) {
-      return `${m1} ${y1}`;
+  const days = useMemo(() => {
+    const output: Date[] = [];
+    for (let cursor = bounds.start; cursor <= bounds.end; cursor = addDays(cursor, 1)) {
+      output.push(cursor);
     }
-    if (y1 === y2) {
-      return `${m1}/${m2} ${y1}`;
+    return output;
+  }, [bounds]);
+
+  const startAd = iso(bounds.start);
+  const endAd = iso(bounds.end);
+
+  // Primary AD month label (e.g. November 2026)
+  const adMonthLabel = month.toLocaleDateString('en-US', {
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
+
+  // Secondary BS month span covering the active AD month
+  const bsMonthRangeLabel = useMemo(() => {
+    const firstOfMonth = new Date(Date.UTC(month.getUTCFullYear(), month.getUTCMonth(), 1));
+    const lastOfMonth = new Date(Date.UTC(month.getUTCFullYear(), month.getUTCMonth() + 1, 0));
+    const bsFirst = adToBs(iso(firstOfMonth));
+    const bsLast = adToBs(iso(lastOfMonth));
+    const m1En = bsMonthName(bsFirst.month);
+    const m2En = bsMonthName(bsLast.month);
+    const m1Ne = BS_MONTHS_NE[bsFirst.month - 1] ?? m1En;
+    const m2Ne = BS_MONTHS_NE[bsLast.month - 1] ?? m2En;
+
+    if (bsFirst.month === bsLast.month && bsFirst.year === bsLast.year) {
+      return `${m1En} ${bsFirst.year} BS (${m1Ne} ${toNepaliDigits(String(bsFirst.year))})`;
     }
-    return `${m1} ${y1} / ${m2} ${y2}`;
-  }, [calendar]);
+    if (bsFirst.year === bsLast.year) {
+      return `${m1En} / ${m2En} ${bsFirst.year} BS (${m1Ne} / ${m2Ne} ${toNepaliDigits(String(bsFirst.year))})`;
+    }
+    return `${m1En} ${bsFirst.year} / ${m2En} ${bsLast.year} BS`;
+  }, [month]);
 
   const loadEvents = async () => {
-    if (!startAd || !endAd) return;
     setLoading(true);
     try {
       setEvents(await getCalendarEvents(startAd, endAd));
@@ -251,7 +325,6 @@ export default function CalendarModule({
     };
   }, [enableLeaveSelection, selectedStart, selectedEnd]);
 
-  // Index events by AD Date (YYYY-MM-DD)
   const eventsByDate = useMemo(() => {
     const map = new Map<string, CalendarEvent[]>();
     events.forEach((event) => {
@@ -286,118 +359,108 @@ export default function CalendarModule({
   const isSelected = (adDate: string) =>
     Boolean(selectedStart && adDate >= selectedStart && (!selectedEnd || adDate <= selectedEnd));
 
-  // Current BS month events for sidebar feed (chronologically ordered)
+  // Chronological events within the active AD month for sidebar feed
   const currentMonthEvents = useMemo(() => {
+    const activeMonth = month.getUTCMonth();
+    const activeYear = month.getUTCFullYear();
+    const seen = new Set<string>();
     const list: Array<{
       event: CalendarEvent;
       adDate: string;
-      bsDay: number;
-      bsMonth: number;
-      weekday: number;
+      dayObj: Date;
+      bs: { year: number; month: number; day: number };
     }> = [];
-    const seen = new Set<string>();
 
-    calendar.days.forEach((d) => {
-      const dayEvs = eventsByDate.get(d.ad) ?? [];
+    days.forEach((d) => {
+      if (d.getUTCMonth() !== activeMonth || d.getUTCFullYear() !== activeYear) return;
+      const adDate = iso(d);
+      const dayEvs = eventsByDate.get(adDate) ?? [];
+      if (dayEvs.length === 0) return;
+      const bs = adToBs(adDate);
       dayEvs.forEach((ev) => {
-        const key = `${d.ad}-${ev.id}`;
+        const key = `${adDate}-${ev.id}`;
         if (!seen.has(key)) {
           seen.add(key);
-          list.push({
-            event: ev,
-            adDate: d.ad,
-            bsDay: d.day,
-            bsMonth: d.month,
-            weekday: d.weekday,
-          });
+          list.push({ event: ev, adDate, dayObj: d, bs });
         }
       });
     });
 
     return list;
-  }, [calendar, eventsByDate]);
+  }, [days, month, eventsByDate]);
 
-  // Today details for sidebar banner
+  // Today card data (AD primary, BS secondary)
   const todayInfo = useMemo(() => {
-    const nowBs = todayBs();
-    const nowAd = new Date();
-    const todayAdIso = `${nowAd.getFullYear()}-${pad(nowAd.getMonth() + 1)}-${pad(nowAd.getDate())}`;
-    const todayEvents = eventsByDate.get(todayAdIso) ?? [];
+    const now = new Date();
+    const todayUtc = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
+    const todayBsDate = adToBs(today);
+    const bsDual = formatBsDual(todayBsDate);
     return {
-      bsFormatted: `${toNepaliDigits(String(nowBs.day))} ${BS_MONTHS_NE[nowBs.month - 1]} ${toNepaliDigits(String(nowBs.year))}`,
-      adFormatted: nowAd.toLocaleDateString('en-US', {
+      adFormatted: todayUtc.toLocaleDateString('en-US', {
         weekday: 'short',
         month: 'short',
         day: 'numeric',
         year: 'numeric',
+        timeZone: 'UTC',
       }),
-      weekdayNe: WEEKDAY_HEADERS[nowAd.getDay()]?.ne ?? '',
-      events: todayEvents,
+      bsFormatted: `${bsDual.en} (${bsDual.ne})`,
+      events: eventsByDate.get(today) ?? [],
     };
-  }, [eventsByDate]);
+  }, [today, eventsByDate]);
 
   const detailEvents = detailDate ? eventsByDate.get(detailDate) ?? [] : [];
   const detailBs = detailDate ? adToBs(detailDate) : null;
+  const detailBsDual = detailBs ? formatBsDual(detailBs) : null;
   const detailDateObj = detailDate ? new Date(`${detailDate}T00:00:00.000Z`) : null;
 
   return (
     <div className="space-y-4">
-      {/* Hamro Patro Style Header */}
+      {/* Header Bar (AD Primary, BS Secondary) */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between bg-white rounded-xl border border-slate-200 p-4 shadow-2xs">
-        {/* Month & Year Title */}
-        <div className="flex items-center gap-3">
-          <div>
-            <div className="flex items-center gap-2">
-              <h2 className="text-2xl font-black text-slate-900 tracking-tight">
-                {BS_MONTHS_NE[bsDate.month - 1]} {toNepaliDigits(String(bsDate.year))}
-              </h2>
-              <span className="text-sm font-medium text-slate-500">
-                {calendar.monthName} · {adMonthRangeLabel}
-              </span>
-            </div>
-            <p className="text-xs text-slate-500 mt-0.5">
-              नेपाली पात्रो (Bikram Sambat) र इस्वी संवत् (Gregorian AD) · सार्वजनिक बिदा तथा पर्वहरू
-            </p>
+        <div>
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <h2 className="text-2xl font-black text-slate-900 tracking-tight">{adMonthLabel}</h2>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-xs font-semibold text-slate-600">
+              {bsMonthRangeLabel}
+            </span>
           </div>
+          <p className="text-xs text-slate-500 mt-0.5">
+            {compact ? 'Leave Calendar · ' : ''}Gregorian (AD) & Bikram Sambat (BS) dual calendar · Public holidays, festivals, and leave sync.
+          </p>
         </div>
 
         {/* Navigation & Controls */}
         <div className="flex items-center gap-2">
-          {/* "आज" (Today) Red Button */}
           <button
             type="button"
-            onClick={() => {
-              const now = todayBs();
-              setBsDate({ year: now.year, month: now.month });
-            }}
+            onClick={() =>
+              setMonth(new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), 1)))
+            }
             className="rounded-md bg-red-700 px-3.5 py-1.5 text-xs font-bold text-white shadow-2xs hover:bg-red-800 transition active:scale-95"
           >
-            आज
+            Today
           </button>
 
-          {/* Navigation Arrows */}
           <button
             type="button"
-            onClick={() => {
-              const prev = addBsMonths({ year: bsDate.year, month: bsDate.month, day: 1 }, -1);
-              setBsDate({ year: prev.year, month: prev.month });
-            }}
+            onClick={() =>
+              setMonth(new Date(Date.UTC(month.getUTCFullYear(), month.getUTCMonth() - 1, 1)))
+            }
             className="h-8 w-8 rounded-full border border-slate-300 bg-white flex items-center justify-center text-slate-700 hover:bg-slate-100 hover:border-slate-400 transition"
-            aria-label="Previous BS Month"
-            title="Previous BS Month"
+            aria-label="Previous month"
+            title="Previous month"
           >
             <ChevronLeft className="h-4 w-4" />
           </button>
 
           <button
             type="button"
-            onClick={() => {
-              const next = addBsMonths({ year: bsDate.year, month: bsDate.month, day: 1 }, 1);
-              setBsDate({ year: next.year, month: next.month });
-            }}
+            onClick={() =>
+              setMonth(new Date(Date.UTC(month.getUTCFullYear(), month.getUTCMonth() + 1, 1)))
+            }
             className="h-8 w-8 rounded-full border border-slate-300 bg-white flex items-center justify-center text-slate-700 hover:bg-slate-100 hover:border-slate-400 transition"
-            aria-label="Next BS Month"
-            title="Next BS Month"
+            aria-label="Next month"
+            title="Next month"
           >
             <ChevronRight className="h-4 w-4" />
           </button>
@@ -427,33 +490,38 @@ export default function CalendarModule({
 
       {/* Main Calendar + Right Sidebar Layout */}
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
-        {/* Calendar Section */}
+        {/* Calendar Grid Container */}
         <section className="relative rounded-xl border border-slate-200 bg-white shadow-2xs overflow-visible">
-          {/* Weekday Labels Header (Hamro Patro Style with Red Sunday & Saturday) */}
+          {/* Weekday Labels Header (AD Primary, BS Secondary, Saturday Weekly Off Highlighted) */}
           <div className="grid grid-cols-7 border-b border-slate-200 bg-slate-50 text-center text-xs py-2">
             {WEEKDAY_HEADERS.map((day) => (
               <div
-                key={day.ne}
+                key={day.en}
                 className={`flex flex-col items-center justify-center py-1 ${
-                  day.isWeekend ? 'text-red-600 font-black' : 'text-slate-800 font-bold'
+                  day.isWeeklyOff ? 'text-red-600 font-black' : 'text-slate-800 font-bold'
                 }`}
               >
-                <span className="text-sm tracking-tight">{day.ne}</span>
-                <span className="text-[10px] font-medium opacity-65 uppercase">{day.en}</span>
+                <span className="text-sm uppercase tracking-wide">{day.en}</span>
+                <span className="text-[10px] font-medium opacity-65">{day.ne}</span>
               </div>
             ))}
           </div>
 
-          {/* Calendar Grid (35 or 42 cells) */}
+          {/* Calendar Grid */}
           <div className="grid grid-cols-7 relative">
-            {allGridDays.map((day, index) => {
-              const dayEvents = eventsByDate.get(day.ad) ?? [];
+            {days.map((day, index) => {
+              const adDate = iso(day);
+              const bs = adToBs(adDate);
+              const dayEvents = eventsByDate.get(adDate) ?? [];
               const hasHoliday = dayEvents.some(
                 (e) => e.category === 'PUBLIC_HOLIDAY' || e.category === 'NATIONAL_FESTIVAL',
               );
-              const isDateSelected = isSelected(day.ad);
-              const isRangeStart = day.ad === selectedStart;
-              const isRangeEnd = day.ad === selectedEnd;
+              const isOutside = day.getUTCMonth() !== month.getUTCMonth();
+              const isTodayCell = adDate === today;
+              const isSaturday = day.getUTCDay() === 6;
+              const isDateSelected = isSelected(adDate);
+              const isRangeStart = adDate === selectedStart;
+              const isRangeEnd = adDate === selectedEnd;
 
               // Grid Coordinates for Smart Popover (Prevents lower rows & right columns from cutting off)
               const rowIndex = Math.floor(index / 7);
@@ -464,23 +532,21 @@ export default function CalendarModule({
               const popoverVerticalPos = isBottomHalf ? 'bottom-full mb-2' : 'top-full mt-2';
               const popoverHorizontalPos = isRightHalf ? 'right-0' : 'left-0';
 
-              const isHovered = hoveredDate === day.ad;
-
-              // Today Styling (Iconic Hamro Patro Solid Green Cell)
-              const isTodayCell = day.today;
+              const isHovered = hoveredDate === adDate;
+              const bsDual = formatBsDual(bs);
 
               return (
                 <button
-                  key={`${day.year}-${day.month}-${day.day}-${index}`}
+                  key={adDate}
                   type="button"
                   onClick={() => {
                     if (enableLeaveSelection) {
-                      selectDate(day.ad);
+                      selectDate(adDate);
                     } else {
-                      setDetailDate(day.ad);
+                      setDetailDate(adDate);
                     }
                   }}
-                  onMouseEnter={() => setHoveredDate(day.ad)}
+                  onMouseEnter={() => setHoveredDate(adDate)}
                   onMouseLeave={() => setHoveredDate(null)}
                   className={`group relative flex flex-col text-left transition-colors border-b border-r border-slate-200 p-2 ${
                     compact ? 'min-h-[104px]' : 'min-h-[124px]'
@@ -493,29 +559,33 @@ export default function CalendarModule({
                       ? 'z-10 bg-indigo-50/70'
                       : isHovered
                       ? 'z-30 bg-slate-100/80 shadow-xs'
-                      : day.outside
+                      : isOutside
                       ? 'opacity-40 bg-slate-50/50'
-                      : day.weekend
+                      : isSaturday
                       ? 'bg-rose-50/25 hover:bg-rose-50/60'
                       : 'bg-white hover:bg-slate-50'
                   }`}
                 >
-                  {/* Top Row: Optional Today / Month tag (Left) + Gregorian AD Day (Right) */}
+                  {/* Top Row: Optional Today / BS Month Transition Tag (Left) + Secondary BS Day (Right) */}
                   <div className="flex items-center justify-between gap-1 leading-none w-full">
                     <div className="min-w-0">
                       {isTodayCell ? (
                         <span className="inline-block rounded bg-white/20 px-1.5 py-0.5 text-[9px] font-extrabold uppercase tracking-wider text-white">
-                          आज
+                          Today
                         </span>
-                      ) : day.day === 1 ? (
-                        <span className="inline-block rounded bg-slate-100 px-1.5 py-0.5 text-[9px] font-bold text-slate-600">
-                          {BS_MONTHS_NE[day.month - 1]}
+                      ) : bs.day === 1 ? (
+                        <span
+                          className="inline-block rounded bg-slate-100 px-1.5 py-0.5 text-[9px] font-bold text-slate-600"
+                          title={bsDual.en}
+                        >
+                          {bsMonthName(bs.month)} 1
                         </span>
                       ) : null}
                     </div>
 
-                    {/* AD Date in top right */}
+                    {/* Secondary BS Day in top right */}
                     <span
+                      title={bsDual.en}
                       className={`text-xs font-semibold shrink-0 ${
                         isTodayCell
                           ? 'text-white/90'
@@ -524,35 +594,34 @@ export default function CalendarModule({
                           : 'text-slate-400 group-hover:text-slate-600'
                       }`}
                     >
-                      {new Date(day.ad).getUTCDate()}
+                      {toNepaliDigits(String(bs.day))}
                     </span>
                   </div>
 
-                  {/* Center: Large Devanagari Bikram Sambat Day Number */}
+                  {/* Center: Large Primary Gregorian AD Day Number */}
                   <div className="my-1 flex items-baseline justify-center w-full">
                     <span
                       className={`text-2xl font-black tracking-tight ${
                         isTodayCell
                           ? 'text-white'
-                          : day.outside
+                          : isOutside
                           ? 'text-slate-400'
-                          : hasHoliday || day.weekend
+                          : hasHoliday || isSaturday
                           ? 'text-red-600'
                           : 'text-slate-800'
                       }`}
                     >
-                      {toNepaliDigits(String(day.day))}
+                      {day.getUTCDate()}
                     </span>
                   </div>
 
-                  {/* Bottom Area: Event & Leave Pills directly below date */}
+                  {/* Bottom Area: English-First Event & Leave Pills directly below date */}
                   <div className="mt-auto w-full space-y-1 pt-1">
                     {dayEvents.slice(0, 2).map((ev) => {
                       const cat = getCategoryConfig(ev.category);
-                      const pillLabel = ev.titleNp || ev.title;
                       return (
                         <div
-                          key={`${day.ad}-${ev.id}`}
+                          key={`${adDate}-${ev.id}`}
                           title={`${ev.title}${ev.titleNp ? ` · ${ev.titleNp}` : ''}`}
                           className={`flex items-center gap-1 truncate rounded-md border px-1.5 py-0.5 text-[10px] font-semibold leading-tight ${
                             isTodayCell
@@ -565,7 +634,7 @@ export default function CalendarModule({
                               isTodayCell ? 'bg-white' : cat.dot
                             }`}
                           />
-                          <span className="truncate">{pillLabel}</span>
+                          <span className="truncate">{ev.title}</span>
                         </div>
                       );
                     })}
@@ -574,7 +643,7 @@ export default function CalendarModule({
                       <div
                         onClick={(e) => {
                           e.stopPropagation();
-                          setDetailDate(day.ad);
+                          setDetailDate(adDate);
                         }}
                         className={`inline-flex items-center rounded px-1.5 py-0.5 text-[9px] font-bold cursor-pointer transition ${
                           isTodayCell
@@ -587,20 +656,15 @@ export default function CalendarModule({
                     )}
                   </div>
 
-                  {/* Smart Directional Hover Popover (Zero Clipping on Lower Rows & Right Columns) */}
+                  {/* Smart Directional Hover Popover (AD Primary, BS Secondary) */}
                   {isHovered && dayEvents.length > 0 && (
                     <div
                       className={`absolute ${popoverVerticalPos} ${popoverHorizontalPos} z-40 hidden w-76 rounded-xl border border-slate-200 bg-white p-3.5 text-left shadow-2xl pointer-events-none md:block animate-in fade-in zoom-in-95 duration-100`}
                     >
-                      {/* Popover Header with dual dates */}
                       <div className="mb-2.5 pb-2 border-b border-slate-100 flex items-start justify-between gap-2">
                         <div>
                           <p className="text-xs font-black text-slate-900">
-                            {toNepaliDigits(String(day.day))} {BS_MONTHS_NE[day.month - 1]}{' '}
-                            {toNepaliDigits(String(day.year))} BS
-                          </p>
-                          <p className="text-[11px] font-semibold text-slate-500">
-                            {new Date(day.ad).toLocaleDateString('en-US', {
+                            {day.toLocaleDateString('en-US', {
                               weekday: 'long',
                               month: 'short',
                               day: 'numeric',
@@ -608,45 +672,16 @@ export default function CalendarModule({
                               timeZone: 'UTC',
                             })}
                           </p>
+                          <p className="text-[11px] font-semibold text-slate-500">
+                            {bsDual.en} · {bsDual.ne}
+                          </p>
                         </div>
                         <span className="rounded-full bg-red-50 text-red-700 px-2 py-0.5 text-[10px] font-bold shrink-0">
-                          {dayEvents.length} {dayEvents.length === 1 ? 'पर्व/बिदा' : 'पर्व/बिदाहरू'}
+                          {dayEvents.length} {dayEvents.length === 1 ? 'event' : 'events'}
                         </span>
                       </div>
 
-                      {/* Event details list */}
-                      <div className="space-y-2">
-                        {dayEvents.map((ev) => {
-                          const cat = getCategoryConfig(ev.category);
-                          const IconComp = cat.icon;
-                          return (
-                            <div
-                              key={ev.id}
-                              className={`rounded-lg border p-2.5 transition-colors ${cat.card}`}
-                            >
-                              <div className="flex items-center justify-between gap-1.5">
-                                <span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider">
-                                  <IconComp className="h-3 w-3" />
-                                  {cat.label}
-                                </span>
-                              </div>
-                              <p className="mt-1 text-xs font-bold text-slate-900 leading-snug">
-                                {ev.titleNp || ev.title}
-                              </p>
-                              {ev.titleNp && ev.title !== ev.titleNp && (
-                                <p className="text-[11px] text-slate-600 font-medium">
-                                  {ev.title}
-                                </p>
-                              )}
-                              {ev.description && (
-                                <p className="mt-1 text-[11px] text-slate-600 leading-relaxed">
-                                  {ev.description}
-                                </p>
-                              )}
-                            </div>
-                          );
-                        })}
-                      </div>
+                      <EventCardList events={dayEvents} />
                     </div>
                   )}
                 </button>
@@ -655,7 +690,7 @@ export default function CalendarModule({
           </div>
         </section>
 
-        {/* Hamro Patro Style Right Sidebar */}
+        {/* Right Sidebar (AD Primary, BS Secondary) */}
         <aside className="space-y-4">
           {/* Top Tabs */}
           <div className="flex items-center rounded-xl bg-slate-100 p-1 border border-slate-200">
@@ -668,7 +703,7 @@ export default function CalendarModule({
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              पर्व तथा बिदाहरू ({currentMonthEvents.length})
+              Events & Holidays ({currentMonthEvents.length})
             </button>
             {enableLeaveSelection && (
               <button
@@ -680,52 +715,53 @@ export default function CalendarModule({
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                बिदा क्यालकुलेटर
+                Leave Calculator
               </button>
             )}
           </div>
 
-          {/* Today Banner (Iconic Hamro Patro Today Card) */}
+          {/* Today Banner */}
           <div className="rounded-xl border border-red-200 bg-red-50/70 p-3.5 shadow-2xs">
             <div className="flex items-center justify-between">
               <span className="inline-flex items-center gap-1 rounded bg-red-700 px-2 py-0.5 text-[10px] font-bold text-white">
-                आज (Today)
+                Today
               </span>
-              <span className="text-[11px] font-bold text-slate-600">
-                {todayInfo.adFormatted}
+              <span className="text-[11px] font-semibold text-slate-600">
+                {todayInfo.bsFormatted}
               </span>
             </div>
-            <p className="mt-2 text-sm font-black text-slate-900">
-              {todayInfo.bsFormatted}, {todayInfo.weekdayNe}
-            </p>
+            <p className="mt-2 text-sm font-black text-slate-900">{todayInfo.adFormatted}</p>
             {todayInfo.events.length > 0 ? (
               <div className="mt-1.5 space-y-1">
                 {todayInfo.events.map((e) => (
                   <p key={e.id} className="text-xs font-bold text-red-700">
-                    • {e.titleNp || e.title}
+                    • {e.title}
                   </p>
                 ))}
               </div>
             ) : (
-              <p className="mt-1 text-xs text-slate-500">आज कुनै सार्वजनिक बिदा वा पर्व छैन।</p>
+              <p className="mt-1 text-xs text-slate-500">
+                No public holidays or events scheduled for today.
+              </p>
             )}
           </div>
 
-          {/* Tab 1: Chronological Events List (Hamro Patro Right Rail) */}
+          {/* Tab 1: Chronological Events List for Active AD Month */}
           {activeTab === 'events' && (
             <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs">
               <h3 className="text-xs font-black uppercase tracking-wider text-slate-800">
-                यस महिनाका पर्व तथा बिदाहरू
+                This Month&apos;s Events
               </h3>
 
               {currentMonthEvents.length === 0 ? (
                 <p className="mt-3 text-xs text-slate-400">
-                  यो महिनामा कुनै सार्वजनिक बिदा वा कार्यक्रम तालिकाबद्ध छैन।
+                  No public holidays or events scheduled for {adMonthLabel}.
                 </p>
               ) : (
                 <div className="mt-3 space-y-2.5 max-h-[460px] overflow-y-auto pr-1">
-                  {currentMonthEvents.map(({ event, adDate, bsDay, bsMonth }) => {
+                  {currentMonthEvents.map(({ event, adDate, dayObj, bs }) => {
                     const cat = getCategoryConfig(event.category);
+                    const bsNeMonth = BS_MONTHS_NE[bs.month - 1] ?? bsMonthName(bs.month);
                     return (
                       <div
                         key={`sidebar-${adDate}-${event.id}`}
@@ -734,16 +770,14 @@ export default function CalendarModule({
                       >
                         <div className="flex items-center justify-between gap-2">
                           <div className="flex items-center gap-2.5 min-w-0">
-                            <span
-                              className={`h-2.5 w-2.5 rounded-full shrink-0 ${cat.dot}`}
-                            />
+                            <span className={`h-2.5 w-2.5 rounded-full shrink-0 ${cat.dot}`} />
                             <div className="min-w-0">
                               <p className="text-xs font-bold text-slate-900 truncate group-hover:text-red-700 transition">
-                                {event.titleNp || event.title}
+                                {event.title}
                               </p>
-                              {event.titleNp && event.title !== event.titleNp && (
+                              {event.titleNp && event.titleNp !== event.title && (
                                 <p className="text-[10px] text-slate-500 truncate">
-                                  {event.title}
+                                  {event.titleNp}
                                 </p>
                               )}
                             </div>
@@ -751,11 +785,14 @@ export default function CalendarModule({
 
                           <div className="text-right shrink-0">
                             <p className="text-xs font-black text-slate-800">
-                              {toNepaliDigits(String(bsDay))} {BS_MONTHS_NE[bsMonth - 1]}
+                              {dayObj.getUTCDate()}{' '}
+                              {dayObj.toLocaleDateString('en-US', {
+                                month: 'short',
+                                timeZone: 'UTC',
+                              })}
                             </p>
                             <p className="text-[10px] text-slate-400">
-                              {new Date(adDate).getUTCDate()}{' '}
-                              {new Date(adDate).toLocaleDateString('en-US', { month: 'short' })}
+                              {toNepaliDigits(String(bs.day))} {bsNeMonth}
                             </p>
                           </div>
                         </div>
@@ -773,22 +810,22 @@ export default function CalendarModule({
               <div className="flex items-center gap-2">
                 <CalendarDays className="h-4 w-4 text-indigo-600" />
                 <h3 className="text-xs font-bold uppercase tracking-wider text-slate-800">
-                  बिदा छनोट तथा हिसाब
+                  Leave Range Calculator
                 </h3>
               </div>
 
               <div className="rounded-lg border border-slate-200 bg-slate-50 p-2.5">
-                <p className="text-[11px] font-semibold text-slate-500">छानिएको मिति (Selected Range)</p>
+                <p className="text-[11px] font-semibold text-slate-500">Selected Range</p>
                 <p className="text-xs font-bold text-slate-900 mt-0.5">
                   {selectedStart ? (
                     selectedEnd ? (
                       `${selectedStart} → ${selectedEnd}`
                     ) : (
-                      `${selectedStart} → अन्तिम मिति छान्नुहोस्`
+                      `${selectedStart} → Select end date`
                     )
                   ) : (
                     <span className="font-normal text-slate-400">
-                      पात्रोमा मिति क्लिक गरी सुरु र अन्त्य छान्नुहोस्
+                      Click calendar dates to choose start & end
                     </span>
                   )}
                 </p>
@@ -797,36 +834,36 @@ export default function CalendarModule({
               {calculating && (
                 <p className="flex items-center gap-1.5 text-xs text-indigo-600 font-medium">
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  हिसाब गरिँदैछ...
+                  Calculating deductible days...
                 </p>
               )}
 
               {calculation && (
                 <div className="space-y-2 rounded-lg border border-slate-200 bg-white p-3 text-xs shadow-2xs">
                   <div className="flex justify-between text-slate-600">
-                    <span>कुल छानिएको दिन</span>
-                    <strong className="text-slate-800">{calculation.totalSelectedDays} दिन</strong>
+                    <span>Total calendar days</span>
+                    <strong className="text-slate-800">{calculation.totalSelectedDays} days</strong>
                   </div>
                   <div className="flex justify-between text-slate-600">
-                    <span>सार्वजनिक बिदा (कट्टा)</span>
+                    <span>Public holidays (excluded)</span>
                     <strong className="text-red-600">
-                      -{calculation.excludedHolidays.length} दिन
+                      -{calculation.excludedHolidays.length} days
                     </strong>
                   </div>
                   <div className="flex justify-between text-slate-600">
-                    <span>शनिवार (साप्ताहिक बिदा)</span>
-                    <strong className="text-amber-600">-{calculation.weeklyOffs} दिन</strong>
+                    <span>Saturdays (weekly off)</span>
+                    <strong className="text-amber-600">-{calculation.weeklyOffs} days</strong>
                   </div>
                   <div className="flex justify-between border-t border-slate-200 pt-2 text-emerald-700">
-                    <span className="font-bold">जम्मा कट्टा हुने बिदा</span>
+                    <span className="font-bold">Net deductible days</span>
                     <strong className="text-sm font-extrabold">
-                      {calculation.netDeductibleDays} दिन
+                      {calculation.netDeductibleDays} days
                     </strong>
                   </div>
 
                   {calculation.conflicts.length > 0 && (
                     <div className="mt-2 rounded-md bg-amber-50 border border-amber-200 p-2 text-[11px] text-amber-800">
-                      पहिलेका {calculation.conflicts.length} वटा बिदा अनुरोधसँग मिति जुधेको छ।
+                      Overlaps {calculation.conflicts.length} existing leave request(s).
                     </div>
                   )}
                 </div>
@@ -843,7 +880,7 @@ export default function CalendarModule({
                     }}
                     className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-100 transition"
                   >
-                    खाली गर्नुहोस्
+                    Clear
                   </button>
                   {selectedEnd && onRequestLeave && (
                     <button
@@ -851,7 +888,7 @@ export default function CalendarModule({
                       onClick={() => onRequestLeave(selectedStart, selectedEnd)}
                       className="flex-1 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-indigo-700 shadow-2xs transition"
                     >
-                      बिदा अनुरोध गर्नुहोस्
+                      Request leave
                     </button>
                   )}
                 </div>
@@ -859,14 +896,15 @@ export default function CalendarModule({
             </div>
           )}
 
-          {/* Bikram Sambat Information Notice */}
+          {/* Nepal Gazette Information Notice */}
           <div className="rounded-xl border border-red-100 bg-red-50/50 p-3 text-xs text-red-950">
             <div className="flex items-start gap-2">
               <Info className="h-4 w-4 text-red-600 shrink-0 mt-0.5" />
               <div>
-                <p className="font-bold text-red-900">नेपाल सरकार राजपत्र अनुसार</p>
+                <p className="font-bold text-red-900">Nepal Gazette Holiday Sync</p>
                 <p className="mt-0.5 text-[11px] text-red-800 leading-relaxed">
-                  नेपाल सरकारको आधिकारिक राजपत्रमा प्रकाशित सार्वजनिक बिदाहरू र शनिवार स्वतः बिदा गणनाबाट कट्टा हुन्छन्।
+                  Official Nepal Rajpatra public holidays and Saturdays are automatically excluded
+                  from employee leave deductions.
                 </p>
               </div>
             </div>
@@ -893,17 +931,12 @@ export default function CalendarModule({
               <div>
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-red-50 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-red-700">
                   <CalendarDays className="h-3 w-3" />
-                  मिति विवरण (Date Details)
+                  Date Details
                 </span>
                 <h2
                   id="calendar-event-details-title"
                   className="mt-1.5 text-lg font-black text-slate-900"
                 >
-                  {detailBs
-                    ? `${toNepaliDigits(String(detailBs.day))} ${BS_MONTHS_NE[detailBs.month - 1]} ${toNepaliDigits(String(detailBs.year))} BS`
-                    : ''}
-                </h2>
-                <p className="text-xs font-semibold text-slate-500">
                   {detailDateObj?.toLocaleDateString('en-US', {
                     weekday: 'long',
                     year: 'numeric',
@@ -911,7 +944,13 @@ export default function CalendarModule({
                     day: 'numeric',
                     timeZone: 'UTC',
                   })}
-                </p>
+                </h2>
+                {detailBsDual && (
+                  <p className="text-xs font-semibold text-slate-500">
+                    Bikram Sambat: {detailBsDual.en} · {detailBsDual.ne} (
+                    {detailBs ? formatBs(detailBs, 'YYYY-MM-DD') : ''})
+                  </p>
+                )}
               </div>
               <button
                 type="button"
@@ -925,49 +964,9 @@ export default function CalendarModule({
 
             <div className="mt-4">
               <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2.5">
-                पर्व तथा कार्यक्रमहरू ({detailEvents.length})
+                Events &amp; Observations ({detailEvents.length})
               </h3>
-              {detailEvents.length === 0 ? (
-                <p className="text-xs text-slate-400 py-2">यस मितिमा कुनै विशेष पर्व वा बिदा छैन।</p>
-              ) : (
-                <div className="space-y-2">
-                  {detailEvents.map((ev) => {
-                    const cat = getCategoryConfig(ev.category);
-                    const IconComp = cat.icon;
-                    return (
-                      <div
-                        key={ev.id}
-                        className={`rounded-lg border p-3 transition-colors ${cat.card}`}
-                      >
-                        <div className="flex items-center justify-between gap-1.5">
-                          <span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider">
-                            <IconComp className="h-3.5 w-3.5" />
-                            {cat.label}
-                          </span>
-                        </div>
-                        <p className="mt-1 text-sm font-bold text-slate-900 leading-snug">
-                          {ev.titleNp || ev.title}
-                        </p>
-                        {ev.titleNp && ev.title !== ev.titleNp && (
-                          <p className="text-xs text-slate-600 font-medium">{ev.title}</p>
-                        )}
-                        {ev.description && (
-                          <p className="mt-1 text-xs text-slate-600 leading-relaxed">
-                            {ev.description}
-                          </p>
-                        )}
-                        {(ev.startTime || ev.endTime) && (
-                          <p className="mt-1.5 flex items-center gap-1 text-[11px] text-slate-600 font-medium">
-                            <Clock3 className="h-3 w-3 text-slate-400" />
-                            {ev.startTime}
-                            {ev.endTime ? ` – ${ev.endTime}` : ''}
-                          </p>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
+              <EventCardList events={detailEvents} />
             </div>
 
             {enableLeaveSelection && (
@@ -980,7 +979,7 @@ export default function CalendarModule({
                   }}
                   className="rounded-lg bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-indigo-700 transition shadow-2xs"
                 >
-                  यस मितिलाई बिदाको लागि छान्नुहोस्
+                  Select this date for leave
                 </button>
               </div>
             )}
