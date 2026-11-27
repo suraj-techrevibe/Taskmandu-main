@@ -438,9 +438,11 @@ export async function updateTask(
     const allowedTransition =
       (target.status === 'Assigned' && nextData.status === 'In Progress')
       || (target.status === 'Pending' && nextData.status === 'In Progress')
+      || (target.status === 'In Progress' && nextData.status === 'In Review')
+      || (target.status === 'In Review' && nextData.status === 'Completed')
       || (target.status === 'In Progress' && nextData.status === 'Completed');
     if (!allowedTransition) {
-      throw ApiError.conflict('Tasks must move from backlog to in progress, then from in progress to completed');
+      throw ApiError.conflict('Tasks must move from backlog to in progress, then through review before completion');
     }
     if (target.reviewStatus === 'APPROVED' && nextData.status !== 'Completed') {
       Object.assign(nextData, {

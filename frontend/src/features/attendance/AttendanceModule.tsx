@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Attendance, Employee, Role } from '../../types';
-import { Clock, AlertCircle, CheckCircle2, UserCheck, Play, Power, Calendar, Loader2, Building, Home, ChevronDown, ChevronUp } from 'lucide-react';
+import { Clock, AlertCircle, CheckCircle2, UserCheck, Play, Power, Calendar, Loader2, Building, Home, ChevronDown, ChevronUp, X } from 'lucide-react';
 import { useServerList } from '../../hooks/useServerList';
 import Pager from '../../components/list/Pager';
 import { listAttendancePage, getMyStats, getMyHistory, MyStats } from '../../services/attendance';
@@ -671,9 +671,10 @@ export default function AttendanceModule({
               </h3>
               <button
                 onClick={() => setPendingAction(null)}
-                className="text-xs font-bold text-slate-400 hover:text-slate-600 px-2 py-1 rounded-lg hover:bg-slate-50 transition cursor-pointer"
+                className="text-slate-400 hover:text-slate-600 p-1 rounded-lg hover:bg-slate-50 transition cursor-pointer"
+                aria-label="Close"
               >
-                ✕
+                <X className="w-4 h-4" />
               </button>
             </div>
 

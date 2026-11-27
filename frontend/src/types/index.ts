@@ -203,7 +203,7 @@ export interface SubTask {
   title: string;
   assignedToId: string[];
   assignedByName: string;
-  status: 'Assigned' | 'Pending' | 'In Progress' | 'Blocked' | 'Completed' | 'Cancelled';
+  status: 'Assigned' | 'Pending' | 'In Progress' | 'In Review' | 'Blocked' | 'Completed' | 'Cancelled';
   createdAt?: string; // ISO string
   completedAt?: string | null;
   comments: {
@@ -223,7 +223,7 @@ export interface Task {
   priority: 'Low' | 'Medium' | 'High' | 'Critical';
   dueDate: string; // YYYY-MM-DD
   estimatedHours: number;
-  status: 'Assigned' | 'Pending' | 'In Progress' | 'Blocked' | 'Completed' | 'Cancelled';
+  status: 'Assigned' | 'Pending' | 'In Progress' | 'In Review' | 'Blocked' | 'Completed' | 'Cancelled';
   reviewStatus?: 'NONE' | 'PENDING' | 'APPROVED' | 'CHANGES_REQUESTED';
   completionSubmittedAt?: string | null;
   completionSubmittedBy?: string;
@@ -253,6 +253,14 @@ export interface ProjectMember {
   joinedAt: string;
 }
 
+export interface StageApproval {
+  status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'SKIPPED';
+  actionedAt?: string | null;
+  actionedById?: string | null;
+  actionedByName?: string | null;
+  notes?: string;
+}
+
 export interface LeaveRequest {
   id: string;
   employeeId: string;
@@ -261,7 +269,11 @@ export interface LeaveRequest {
   endDate: string; // YYYY-MM-DD
   leaveType: 'Sick Leave' | 'Casual Leave' | 'Annual Leave' | 'Maternity/Paternity Leave' | 'Unpaid Leave';
   reason: string;
-  status: 'Pending' | 'Approved' | 'Rejected' | 'Cancelled';
+  status: 'Pending' | 'Pending Manager Approval' | 'Pending HR Approval' | 'Approved' | 'Rejected' | 'Cancelled';
+  stage?: 'STAGE_1_MANAGER' | 'STAGE_2_HR' | 'COMPLETED';
+  reportingManagerId?: string | null;
+  managerApproval?: StageApproval;
+  hrApproval?: StageApproval;
   createdAt: string; // ISO String
   actionedAt?: string; // ISO String
   managerNotes?: string;
@@ -338,3 +350,70 @@ export interface UpcomingInterview {
   status: 'Scheduled' | 'Completed' | 'Cancelled' | 'No Show';
   notes?: string;
 }
+
+export type InventoryCategory =
+  | 'Laptop'
+  | 'Desktop'
+  | 'Monitor'
+  | 'Keyboard'
+  | 'Mouse'
+  | 'Audio'
+  | 'Networking'
+  | 'Storage & Drives'
+  | 'Accessories & Cables'
+  | 'Other';
+
+export type ItemCondition = 'New' | 'Good' | 'Used' | 'Damaged' | 'Under Maintenance';
+
+export type AvailabilityStatus = 'Available' | 'Unavailable' | 'Out of Stock';
+
+export interface InventoryItem {
+  id: string;
+  name: string;
+  sku: string;
+  serialNumber?: string;
+  category: InventoryCategory;
+  brand: string;
+  model: string;
+  quantity: number;
+  minStockAlert?: number;
+  condition: ItemCondition;
+  availability: AvailabilityStatus;
+  unitPrice?: number;
+  purchaseDate?: string | null;
+  image?: string;
+  location?: string;
+  notes?: string;
+  createdBy?: string | null;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface InventoryStats {
+  totalProducts: number;
+  totalStockQuantity: number;
+  totalEstimatedValue: number;
+  availableItems: number;
+  availableQuantity: number;
+  unavailableItems: number;
+  unavailableQuantity: number;
+  outOfStockItems: number;
+  damagedItems: number;
+  underMaintenanceItems: number;
+  newItems: number;
+  goodItems: number;
+  usedItems: number;
+  lowStockItems: number;
+  byCategory: Array<{
+    category: InventoryCategory;
+    count: number;
+    totalQuantity: number;
+    totalValue?: number;
+  }>;
+  byCondition: Array<{
+    condition: ItemCondition;
+    count: number;
+    totalQuantity: number;
+  }>;
+}
+

@@ -13,6 +13,7 @@ import logger from '../../config/logger';
 import { dispatchNotification } from '../../services/notification-dispatch.service';
 import {
   getUsersByRoles,
+  resolveRecipientById,
   resolveUsersByEmployeeIds,
 } from '../../services/recipient-resolver.service';
 import { calculateLeaveDays } from './leave-calendar.service';
@@ -41,6 +42,78 @@ async function notifyLeaveRequested(
     }
   } catch (err) {
     logger.warn({ err }, 'Failed to notify HR about leave request');
+  }
+}
+
+/**
+ * Notify line manager that an employee submitted a leave request awaiting Stage 1 approval.
+ */
+async function notifyLeavePendingManager(
+  leave: { employeeName: string; leaveType: string; startDate: string; endDate: string },
+  managerEmployeeId: string,
+  actor: { id: string },
+): Promise<void> {
+  try {
+    const recipient = await resolveRecipientById(managerEmployeeId);
+    if (recipient && recipient.userId !== actor.id) {
+      await dispatchNotification({
+        title: 'Leave request pending your approval',
+        message: `${leave.employeeName} requested ${leave.leaveType} from ${leave.startDate} to ${leave.endDate}. Please review.`,
+        type: 'leave',
+        recipientId: recipient.userId,
+        link: LEAVE_LINK,
+        emailData: { email: recipient.email, name: recipient.name },
+      });
+    }
+  } catch (err) {
+    logger.warn({ err }, 'Failed to notify manager about leave request');
+  }
+}
+
+/**
+ * Notify employee and HR that a leave request was approved by the line manager (Stage 1).
+ */
+async function notifyLeaveManagerApproved(
+  leave: {
+    employeeId: string;
+    employeeName: string;
+    leaveType: string;
+    startDate: string;
+    endDate: string;
+    managerNotes?: string;
+  },
+  actor: { id: string; name: string },
+): Promise<void> {
+  try {
+    // 1. Notify HR / Super Admin
+    const hrRecipients = await getUsersByRoles(['HR', 'Super Admin']);
+    for (const recipient of hrRecipients) {
+      if (recipient.userId === actor.id) continue;
+      await dispatchNotification({
+        title: 'Leave request ready for HR sign-off',
+        message: `${leave.employeeName}'s ${leave.leaveType} (${leave.startDate} to ${leave.endDate}) was approved by manager ${actor.name} and awaits HR approval.`,
+        type: 'leave',
+        recipientId: recipient.userId,
+        link: LEAVE_LINK,
+        emailData: { email: recipient.email, name: recipient.name },
+      });
+    }
+
+    // 2. Notify Employee
+    const empRecipients = await resolveUsersByEmployeeIds([leave.employeeId]);
+    for (const recipient of empRecipients) {
+      if (recipient.userId === actor.id) continue;
+      await dispatchNotification({
+        title: 'Leave request approved by manager',
+        message: `Your ${leave.leaveType} (${leave.startDate} to ${leave.endDate}) was approved by your manager and forwarded to HR for final sign-off.`,
+        type: 'leave',
+        recipientId: recipient.userId,
+        link: LEAVE_LINK,
+        emailData: { email: recipient.email, name: recipient.name },
+      });
+    }
+  } catch (err) {
+    logger.warn({ err }, 'Failed to dispatch manager approval notification');
   }
 }
 
@@ -87,6 +160,7 @@ export interface ListLeavesOptions {
   sortOrder: 1 | -1;
   status?: string;
   employeeId?: string;
+  allowedEmployeeIds?: string[];
   leaveType?: string;
   from?: string;
   to?: string;
@@ -96,10 +170,16 @@ function buildFilter(options: ListLeavesOptions): FilterQuery<LeaveDoc> {
   const filter: FilterQuery<LeaveDoc> = {};
 
   if (options.status) {
-    filter.status = options.status;
+    if (options.status === 'Pending') {
+      filter.status = { $in: ['Pending', 'Pending Manager Approval', 'Pending HR Approval'] };
+    } else {
+      filter.status = options.status;
+    }
   }
   if (options.employeeId) {
     filter.employeeId = options.employeeId;
+  } else if (options.allowedEmployeeIds && options.allowedEmployeeIds.length > 0) {
+    filter.employeeId = { $in: options.allowedEmployeeIds };
   }
   if (options.leaveType) {
     filter.leaveType = options.leaveType;
@@ -261,13 +341,14 @@ export async function createLeave(
 ): Promise<Lean<Leave>> {
   let employeeId = data.employeeId ?? actor.employeeId ?? actor.id;
   let employeeName = actor.name;
+  let reportingManagerId: string | null = null;
 
-  if (data.employeeId) {
-    const employee = await Employee.findById(data.employeeId).lean();
-    if (!employee) {
-      throw ApiError.badRequest('Referenced employee does not exist');
-    }
+  const employee = await Employee.findById(employeeId).lean();
+  if (employee) {
     employeeName = `${employee.firstName} ${employee.lastName}`;
+    reportingManagerId = employee.reportingManagerId ?? null;
+  } else if (data.employeeId) {
+    throw ApiError.badRequest('Referenced employee does not exist');
   }
 
   const calculation = await calculateLeaveDays(data.startDate, data.endDate, employeeId);
@@ -275,7 +356,7 @@ export async function createLeave(
 
   const overlapping = await Leave.findOne({
     employeeId,
-    status: { $in: ['Pending', 'Approved'] },
+    status: { $in: ['Pending', 'Pending Manager Approval', 'Pending HR Approval', 'Approved'] },
     $and: [
       { startDate: { $lte: data.endDate } },
       { endDate: { $gte: data.startDate } },
@@ -285,6 +366,10 @@ export async function createLeave(
     throw ApiError.conflict('This employee already has a leave request overlapping these dates');
   }
 
+  const hasManager = Boolean(reportingManagerId);
+  const initialStatus = hasManager ? 'Pending Manager Approval' : 'Pending HR Approval';
+  const initialStage = hasManager ? 'STAGE_1_MANAGER' : 'STAGE_2_HR';
+
   const leave = await Leave.create({
     employeeId,
     employeeName,
@@ -292,7 +377,13 @@ export async function createLeave(
     endDate: data.endDate,
     leaveType: data.leaveType,
     reason: data.reason ?? '',
-    status: 'Pending',
+    status: initialStatus,
+    stage: initialStage,
+    reportingManagerId,
+    managerApproval: hasManager
+      ? { status: 'PENDING' }
+      : { status: 'SKIPPED', notes: 'No reporting manager assigned' },
+    hrApproval: { status: 'PENDING' },
     requestedDays: calculation.totalSelectedDays,
     netDeductibleDays: calculation.netDeductibleDays,
     excludedDays: calculation.days.filter((day) => day.reason).map((day) => ({
@@ -304,7 +395,11 @@ export async function createLeave(
   });
 
   const doc = leave.toObject();
-  void notifyLeaveRequested(doc, actor);
+  if (hasManager && reportingManagerId) {
+    void notifyLeavePendingManager(doc, reportingManagerId, actor);
+  } else {
+    void notifyLeaveRequested(doc, actor);
+  }
   return doc;
 }
 
@@ -312,82 +407,202 @@ export async function actionLeave(
   id: string,
   status: 'Approved' | 'Rejected',
   notes: string,
-  actor: { id: string; name: string },
+  actor: { id: string; name: string; employeeId?: string | null; permissions?: string[] },
 ): Promise<Lean<Leave>> {
   const leave = await Leave.findById(id);
   if (!leave) {
     throw ApiError.notFound('Leave request not found');
   }
-  if (leave.status !== 'Pending') {
+  if (leave.status === 'Approved' || leave.status === 'Rejected' || leave.status === 'Cancelled') {
     throw ApiError.conflict(`This request has already been ${leave.status.toLowerCase()}`);
   }
 
-  let approvalCalculation: Awaited<ReturnType<typeof calculateLeaveDays>> | null = null;
-  if (status === 'Approved') {
-    approvalCalculation = await calculateLeaveDays(leave.startDate, leave.endDate, leave.employeeId);
-    await assertLeaveBalance(leave.employeeId, leave.leaveType, approvalCalculation.netDeductibleDays);
-    leave.requestedDays = approvalCalculation.totalSelectedDays;
-    leave.netDeductibleDays = approvalCalculation.netDeductibleDays;
-    leave.set('excludedDays', approvalCalculation.days.filter((day) => day.reason).map((day) => ({
-      adDate: day.adDate,
-      reason: day.reason as 'WEEKLY_OFF' | 'HOLIDAY',
-      holidayId: day.holiday?.id,
-    })));
-  }
-
-  leave.status = status;
-  leave.managerNotes = notes;
-  leave.actionedAt = new Date();
-  leave.actionedById = actor.id;
-
-  if (approvalCalculation) {
-    const deductibleDates = approvalCalculation.days.filter((day) => day.deducted).map((day) => day.adDate);
-
-    // 1. Mark attendance as Leave for the affected dates
-    for (const date of deductibleDates) {
-      const existing = await Attendance.findOne({ employeeId: leave.employeeId, date });
-      if (existing) {
-        if (existing.status !== 'Leave') {
-          existing.status = 'Leave';
-        }
-        existing.leaveRequestId = String(leave._id);
-        await existing.save();
-      } else {
-        await Attendance.create({
-          employeeId: leave.employeeId,
-          checkInTime: new Date(`${date}T09:00:00Z`),
-          date,
-          status: 'Leave',
-          workingHours: 0,
-          leaveRequestId: String(leave._id),
-        });
-      }
-    }
-
-    // 2. Remove employee from rosters during those dates
-    const affectedRosters = await Roster.find({ date: { $in: deductibleDates }, employeeIds: leave.employeeId }).select('_id').lean();
-    leave.affectedRosterIds = affectedRosters.map((roster) => String(roster._id));
-    await Roster.updateMany(
-      { date: { $in: deductibleDates }, employeeIds: leave.employeeId },
-      { $pull: { employeeIds: leave.employeeId } },
-    );
-  }
-
-  await leave.save();
-
-  void notifyLeaveActioned(
-    {
-      employeeId: leave.employeeId,
-      leaveType: leave.leaveType,
-      startDate: leave.startDate,
-      endDate: leave.endDate,
-      status: leave.status,
-      managerNotes: leave.managerNotes,
-    },
-    actor,
+  const isHrOrAdmin = actor.permissions?.includes('leaves:approve') ?? false;
+  const isLineManager = Boolean(
+    leave.reportingManagerId && actor.employeeId && leave.reportingManagerId === actor.employeeId,
   );
 
-  return leave.toObject();
+  // Determine stage
+  const isStage1 = leave.status === 'Pending Manager Approval' || (leave.status === 'Pending' && leave.stage === 'STAGE_1_MANAGER');
+  const isStage2 = leave.status === 'Pending HR Approval' || leave.stage === 'STAGE_2_HR';
+
+  if (isStage1) {
+    if (!isLineManager && !isHrOrAdmin) {
+      throw ApiError.forbidden('Only the assigned reporting manager or an authorized administrator can review this stage');
+    }
+
+    if (status === 'Approved') {
+      leave.status = 'Pending HR Approval';
+      leave.stage = 'STAGE_2_HR';
+      leave.managerApproval = {
+        status: 'APPROVED',
+        actionedAt: new Date(),
+        actionedById: actor.id,
+        actionedByName: actor.name,
+        notes,
+      };
+      leave.managerNotes = notes;
+      await leave.save();
+
+      void notifyLeaveManagerApproved(
+        {
+          employeeId: leave.employeeId,
+          employeeName: leave.employeeName ?? '',
+          leaveType: leave.leaveType,
+          startDate: leave.startDate,
+          endDate: leave.endDate,
+          managerNotes: notes,
+        },
+        actor,
+      );
+
+      return leave.toObject();
+    } else {
+      leave.status = 'Rejected';
+      leave.stage = 'COMPLETED';
+      leave.managerApproval = {
+        status: 'REJECTED',
+        actionedAt: new Date(),
+        actionedById: actor.id,
+        actionedByName: actor.name,
+        notes,
+      };
+      leave.actionedAt = new Date();
+      leave.actionedById = actor.id;
+      leave.managerNotes = notes;
+      await leave.save();
+
+      void notifyLeaveActioned(
+        {
+          employeeId: leave.employeeId,
+          leaveType: leave.leaveType,
+          startDate: leave.startDate,
+          endDate: leave.endDate,
+          status: 'Rejected',
+          managerNotes: notes,
+        },
+        actor,
+      );
+
+      return leave.toObject();
+    }
+  }
+
+  if (isStage2) {
+    if (!isHrOrAdmin) {
+      throw ApiError.forbidden('Only authorized HR or administrators can give final leave approval');
+    }
+
+    if (status === 'Approved') {
+      const approvalCalculation = await calculateLeaveDays(leave.startDate, leave.endDate, leave.employeeId);
+      await assertLeaveBalance(leave.employeeId, leave.leaveType, approvalCalculation.netDeductibleDays);
+      leave.requestedDays = approvalCalculation.totalSelectedDays;
+      leave.netDeductibleDays = approvalCalculation.netDeductibleDays;
+      leave.set('excludedDays', approvalCalculation.days.filter((day) => day.reason).map((day) => ({
+        adDate: day.adDate,
+        reason: day.reason as 'WEEKLY_OFF' | 'HOLIDAY',
+        holidayId: day.holiday?.id,
+      })));
+
+      leave.status = 'Approved';
+      leave.stage = 'COMPLETED';
+      leave.hrApproval = {
+        status: 'APPROVED',
+        actionedAt: new Date(),
+        actionedById: actor.id,
+        actionedByName: actor.name,
+        notes,
+      };
+      leave.actionedAt = new Date();
+      leave.actionedById = actor.id;
+      if (notes) {
+        leave.managerNotes = leave.managerNotes
+          ? `${leave.managerNotes} | HR: ${notes}`
+          : `HR: ${notes}`;
+      }
+
+      const deductibleDates = approvalCalculation.days.filter((day) => day.deducted).map((day) => day.adDate);
+
+      // 1. Mark attendance as Leave for the affected dates
+      for (const date of deductibleDates) {
+        const existing = await Attendance.findOne({ employeeId: leave.employeeId, date });
+        if (existing) {
+          if (existing.status !== 'Leave') {
+            existing.status = 'Leave';
+          }
+          existing.leaveRequestId = String(leave._id);
+          await existing.save();
+        } else {
+          await Attendance.create({
+            employeeId: leave.employeeId,
+            checkInTime: new Date(`${date}T09:00:00Z`),
+            date,
+            status: 'Leave',
+            workingHours: 0,
+            leaveRequestId: String(leave._id),
+          });
+        }
+      }
+
+      // 2. Remove employee from rosters during those dates
+      const affectedRosters = await Roster.find({ date: { $in: deductibleDates }, employeeIds: leave.employeeId }).select('_id').lean();
+      leave.affectedRosterIds = affectedRosters.map((roster) => String(roster._id));
+      await Roster.updateMany(
+        { date: { $in: deductibleDates }, employeeIds: leave.employeeId },
+        { $pull: { employeeIds: leave.employeeId } },
+      );
+
+      await leave.save();
+
+      void notifyLeaveActioned(
+        {
+          employeeId: leave.employeeId,
+          leaveType: leave.leaveType,
+          startDate: leave.startDate,
+          endDate: leave.endDate,
+          status: 'Approved',
+          managerNotes: leave.managerNotes,
+        },
+        actor,
+      );
+
+      return leave.toObject();
+    } else {
+      leave.status = 'Rejected';
+      leave.stage = 'COMPLETED';
+      leave.hrApproval = {
+        status: 'REJECTED',
+        actionedAt: new Date(),
+        actionedById: actor.id,
+        actionedByName: actor.name,
+        notes,
+      };
+      leave.actionedAt = new Date();
+      leave.actionedById = actor.id;
+      if (notes) {
+        leave.managerNotes = leave.managerNotes
+          ? `${leave.managerNotes} | HR: ${notes}`
+          : `HR: ${notes}`;
+      }
+      await leave.save();
+
+      void notifyLeaveActioned(
+        {
+          employeeId: leave.employeeId,
+          leaveType: leave.leaveType,
+          startDate: leave.startDate,
+          endDate: leave.endDate,
+          status: 'Rejected',
+          managerNotes: leave.managerNotes,
+        },
+        actor,
+      );
+
+      return leave.toObject();
+    }
+  }
+
+  throw ApiError.badRequest('Unable to determine approval stage for this leave request');
 }
 
 export async function requestLeaveCorrection(id: string, employeeId: string, reason: string): Promise<Lean<Leave>> {

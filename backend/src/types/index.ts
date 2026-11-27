@@ -36,7 +36,7 @@ export type AttendanceStatus = (typeof ATTENDANCE_STATUSES)[number];
 export const TASK_PRIORITIES = ['Low', 'Medium', 'High', 'Critical'] as const;
 export type TaskPriority = (typeof TASK_PRIORITIES)[number];
 
-export const TASK_STATUSES = ['Assigned', 'Pending', 'In Progress', 'Blocked', 'Completed', 'Cancelled'] as const;
+export const TASK_STATUSES = ['Assigned', 'Pending', 'In Progress', 'In Review', 'Blocked', 'Completed', 'Cancelled'] as const;
 export type TaskStatus = (typeof TASK_STATUSES)[number];
 
 export const LEAVE_TYPES = [
@@ -48,8 +48,29 @@ export const LEAVE_TYPES = [
 ] as const;
 export type LeaveType = (typeof LEAVE_TYPES)[number];
 
-export const LEAVE_STATUSES = ['Pending', 'Approved', 'Rejected', 'Cancelled'] as const;
+export const LEAVE_STATUSES = [
+  'Pending',
+  'Pending Manager Approval',
+  'Pending HR Approval',
+  'Approved',
+  'Rejected',
+  'Cancelled',
+] as const;
 export type LeaveStatus = (typeof LEAVE_STATUSES)[number];
+
+export const LEAVE_STAGES = ['STAGE_1_MANAGER', 'STAGE_2_HR', 'COMPLETED'] as const;
+export type LeaveStage = (typeof LEAVE_STAGES)[number];
+
+export const STAGE_APPROVAL_STATUSES = ['PENDING', 'APPROVED', 'REJECTED', 'SKIPPED'] as const;
+export type StageApprovalStatus = (typeof STAGE_APPROVAL_STATUSES)[number];
+
+export interface StageApproval {
+  status: StageApprovalStatus;
+  actionedAt?: Date | string | null;
+  actionedById?: string | null;
+  actionedByName?: string | null;
+  notes?: string;
+}
 
 export const HOLIDAY_CATEGORIES = ['NATIONAL', 'REGIONAL', 'RELIGIOUS', 'GENDER_SPECIFIC', 'OPTIONAL'] as const;
 export type HolidayCategory = (typeof HOLIDAY_CATEGORIES)[number];

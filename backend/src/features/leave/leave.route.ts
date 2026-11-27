@@ -23,7 +23,7 @@ router.get('/my', validate(leaveValidation.getMyLeavesSchema), leaveController.g
 router.get('/', requirePermission('leaves:view'), validate(leaveValidation.getLeavesSchema), leaveController.getLeaves);
 router.get('/:id', requirePermission('leaves:view'), validate(leaveValidation.getLeaveSchema), leaveController.getLeave);
 router.patch('/:id', requirePermission('leaves:approve'), validate(leaveValidation.updateLeaveSchema), leaveController.updateLeave);
-router.patch('/:id/action', requirePermission('leaves:approve'), validate(leaveValidation.actionLeaveSchema), leaveController.actionLeave);
+router.patch('/:id/action', validate(leaveValidation.actionLeaveSchema), leaveController.actionLeave);
 router.post('/:id/correction-request', validate(leaveValidation.requestLeaveCorrectionSchema), leaveController.requestLeaveCorrection);
 router.patch('/:id/correction-action', requirePermission('leaves:approve'), validate(leaveValidation.actionLeaveCorrectionSchema), leaveController.actionLeaveCorrection);
 router.delete('/:id', requirePermission('leaves:approve'), validate(leaveValidation.deleteLeaveSchema), leaveController.deleteLeave);

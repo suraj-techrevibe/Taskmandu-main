@@ -4,6 +4,7 @@ import type { AuthUser, Employee } from '../../types';
 import {
   BarChart3,
   Bookmark,
+  Boxes,
   Briefcase,
   Building2,
   Calendar,
@@ -84,6 +85,7 @@ const NAV_GROUPS: {
       { id: 'dashboard', label: 'Dashboard', icon: <BarChart3 />, permissions: ['dashboard:view'] },
       { id: 'projects', label: 'Projects', icon: <Layers />, permissions: ['projects:view'] },
       { id: 'production', label: 'Production', icon: <Layers />, permissions: ['production:view'] },
+      { id: 'inventory', label: 'Inventory', icon: <Boxes />, permissions: ['inventory:view'] },
       { id: 'notes', label: 'Notes', icon: <Bookmark />, permissions: ['notes:view'] },
       { id: 'chat', label: 'Group Chat', icon: <MessageSquare />, permissions: ['chat:manage'] },
     ],
@@ -217,6 +219,7 @@ export default function Sidebar({
     { name: 'Recruitment & Job Apps', type: 'Page', tab: 'recruitment' },
     { name: 'Projects', type: 'Page', tab: 'projects' },
     { name: 'Production', type: 'Page', tab: 'production' },
+    { name: 'Inventory Management', type: 'Page', tab: 'inventory' },
     { name: 'Notes', type: 'Page', tab: 'notes' },
     { name: 'Group Chat', type: 'Page', tab: 'chat' },
     { name: 'User Management', type: 'Page', tab: 'team' },
@@ -431,6 +434,8 @@ export default function Sidebar({
                         (tab) =>
                           (!tab.roles || tab.roles.includes(user.role)) &&
                           (tab.permissions.length === 0 ||
+                            user.role === 'Super Admin' ||
+                            (tab.id === 'inventory' && ['Super Admin', 'HR', 'Manager'].includes(user.role)) ||
                             tab.permissions.some((p) => permissions.includes(p))),
                       )
                       .map((tab) => {

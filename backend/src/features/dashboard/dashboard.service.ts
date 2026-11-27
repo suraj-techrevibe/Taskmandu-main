@@ -160,7 +160,7 @@ export async function getDashboardSummary(): Promise<DashboardSummary> {
       completionRate: totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : 0,
     },
     leave: {
-      pending: l.find((x) => x._id === 'Pending')?.count ?? 0,
+      pending: l.filter((x) => ['Pending', 'Pending Manager Approval', 'Pending HR Approval'].includes(x._id)).reduce((acc, x) => acc + x.count, 0),
       approved: l.find((x) => x._id === 'Approved')?.count ?? 0,
       rejected: l.find((x) => x._id === 'Rejected')?.count ?? 0,
     },

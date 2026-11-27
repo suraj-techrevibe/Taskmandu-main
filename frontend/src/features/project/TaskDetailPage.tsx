@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useCallback, useMemo } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
+  AlertTriangle,
   ArrowLeft,
   Calendar,
   CheckCircle2,
@@ -472,7 +473,8 @@ export default function TaskDetailPage({
                 </div>
                 {task.status === 'Blocked' && (
                   <p className="text-[10px] font-bold text-rose-600 flex items-center gap-1">
-                    ⚠ This task is blocked — resolve blockers to move forward.
+                    <AlertTriangle className="w-3 h-3 shrink-0" />
+                    <span>This task is blocked — resolve blockers to move forward.</span>
                   </p>
                 )}
                 {task.reviewStatus === 'PENDING' && (

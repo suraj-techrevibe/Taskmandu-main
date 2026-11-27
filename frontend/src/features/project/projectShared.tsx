@@ -5,6 +5,7 @@ export const TASK_STATUSES: Task['status'][] = [
   'Assigned',
   'Pending',
   'In Progress',
+  'In Review',
   'Blocked',
   'Completed',
   'Cancelled',
@@ -118,6 +119,12 @@ export const TASK_STATUS_META: Record<Task['status'], { label: string; badge: st
     badge: 'bg-blue-500 text-white border-blue-500 shadow-md shadow-blue-500/30',
     chip: 'bg-blue-500',
     soft: 'bg-blue-50 text-blue-700 border-blue-200',
+  },
+  'In Review': {
+    label: 'In Review',
+    badge: 'bg-amber-500 text-white border-amber-500 shadow-md shadow-amber-500/30',
+    chip: 'bg-amber-500',
+    soft: 'bg-amber-50 text-amber-700 border-amber-200',
   },
   Blocked: {
     label: 'Blocked',

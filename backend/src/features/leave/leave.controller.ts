@@ -3,11 +3,13 @@ import { StatusCodes } from 'http-status-codes';
 import { ApiResponse } from '../../utils/ApiResponse';
 import { ApiError } from '../../utils/ApiError';
 import { catchAsync } from '../../utils/catchAsync';
+import { Employee } from '../employee/employee.model';
 import * as leaveService from './leave.service';
 import { calculateLeaveDays } from './leave-calendar.service';
 
 // Viewers with `leaves:approve` (HR / Super Admin) see every request;
-// everyone else only sees and manages their own.
+// line managers see their own and their direct reports' requests;
+// everyone else only sees their own.
 const canViewAllLeaves = (req: Request): boolean =>
   req.user?.permissions?.includes('leaves:approve') ?? false;
 
@@ -62,7 +64,24 @@ export const createLeave = catchAsync(async (req: Request, res: Response) => {
 export const getLeaves = catchAsync(async (req: Request, res: Response) => {
   const options = leaveService.buildListOptions(req.query);
   if (!canViewAllLeaves(req)) {
-    options.employeeId = callerEmployeeId(req);
+    const callerEmpId = req.user?.employeeId;
+    if (callerEmpId) {
+      const directReports = await Employee.find({ reportingManagerId: callerEmpId }).select('_id').lean();
+      if (directReports.length > 0) {
+        const allowedIds = [callerEmpId, ...directReports.map((d) => String(d._id))];
+        if (options.employeeId) {
+          if (!allowedIds.includes(options.employeeId)) {
+            throw ApiError.forbidden('You do not have permission to view this employee\'s leave requests');
+          }
+        } else {
+          options.allowedEmployeeIds = allowedIds;
+        }
+      } else {
+        options.employeeId = callerEmpId;
+      }
+    } else {
+      options.employeeId = callerEmployeeId(req);
+    }
   }
   const result = await leaveService.listLeaves(options);
   res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Leave requests fetched', result.items, result));
@@ -70,7 +89,10 @@ export const getLeaves = catchAsync(async (req: Request, res: Response) => {
 
 export const getLeave = catchAsync(async (req: Request, res: Response) => {
   const leave = await leaveService.getLeaveById(req.params.id);
-  if (!canViewAllLeaves(req) && String(leave.employeeId ?? '') !== callerEmployeeId(req)) {
+  const callerEmpId = req.user?.employeeId ?? req.user!.id;
+  const isOwner = String(leave.employeeId ?? '') === callerEmpId;
+  const isManager = Boolean(leave.reportingManagerId && req.user?.employeeId && leave.reportingManagerId === req.user.employeeId);
+  if (!canViewAllLeaves(req) && !isOwner && !isManager) {
     throw ApiError.forbidden('You do not have permission to view this leave request');
   }
   res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Leave request fetched', leave));
@@ -96,6 +118,8 @@ export const actionLeave = catchAsync(async (req: Request, res: Response) => {
   const leave = await leaveService.actionLeave(req.params.id, status, notes ?? '', {
     id: req.user!.id,
     name: req.user!.name,
+    employeeId: req.user!.employeeId,
+    permissions: req.user!.permissions ?? [],
   });
   res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, `Leave request ${status.toLowerCase()}`, leave));
 });
