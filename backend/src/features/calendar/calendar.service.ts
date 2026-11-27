@@ -4,6 +4,8 @@ import { Attendance } from '../attendance/attendance.model';
 import { getDatesInRange, adToBs } from '../../lib/nepali-date';
 import { listApplicableHolidays } from '../holiday/holiday.service';
 
+const PENDING_LEAVE_STATUSES = ['Pending', 'Pending Manager Approval', 'Pending HR Approval'] as const;
+
 export async function listCalendarEvents(options: {
   from: string;
   to: string;
@@ -24,12 +26,18 @@ export async function listCalendarEvents(options: {
     }).sort({ startDateAd: 1 }).lean(),
     options.employeeId
       ? Leave.find({
-          employeeId: options.employeeId,
-          status: { $in: ['Pending', 'Pending Manager Approval', 'Pending HR Approval', 'Approved'] },
+          $or: [
+            { employeeId: options.employeeId, status: { $in: [...PENDING_LEAVE_STATUSES, 'Approved'] } },
+            { status: 'Approved' },
+          ],
           startDate: { $lte: options.to },
           endDate: { $gte: options.from },
         }).sort({ startDate: 1 }).lean()
-      : Promise.resolve([]),
+      : Leave.find({
+          status: 'Approved',
+          startDate: { $lte: options.to },
+          endDate: { $gte: options.from },
+        }).sort({ startDate: 1 }).lean(),
     options.employeeId
       ? Attendance.find({
           employeeId: options.employeeId,
@@ -68,12 +76,17 @@ export async function listCalendarEvents(options: {
       source: 'COMPANY_EVENT',
     })),
     ...leaves.map((leave) => {
-      const isPending = ['Pending', 'Pending Manager Approval', 'Pending HR Approval'].includes(leave.status);
+      const isPending = (PENDING_LEAVE_STATUSES as readonly string[]).includes(leave.status);
       const start = adToBs(leave.startDate);
       const end = adToBs(leave.endDate);
+      const isOwn = options.employeeId && String(leave.employeeId) === String(options.employeeId);
+      const label = isOwn
+        ? `${leave.leaveType}${isPending ? ' (Pending)' : ''}`
+        : `${leave.employeeName ? `${leave.employeeName} · ` : ''}${leave.leaveType}`;
       return {
         id: `leave-${leave._id}`,
-        title: `${leave.leaveType}${isPending ? ' (Pending)' : ''}`,
+        title: label,
+        description: leave.reason ? `Reason: ${leave.reason}` : undefined,
         category: isPending ? 'PENDING_LEAVE' : 'APPROVED_LEAVE',
         startDateAd: leave.startDate,
         endDateAd: leave.endDate,
