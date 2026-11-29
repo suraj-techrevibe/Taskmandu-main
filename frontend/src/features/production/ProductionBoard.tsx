@@ -42,7 +42,7 @@ export default function ProductionBoard({ loading, business, groups, businessCou
     return (
       <div className="bg-white border border-slate-200 rounded-2xl shadow-sm p-12 text-center text-xs font-semibold text-slate-400">
         {isArchivedView
-          ? 'No archived campaigns for this business yet.'
+          ? 'No archived designs or campaigns for this business yet.'
           : productionDate
             ? `No design entry found for ${productionDate}.`
             : businessCount === 0

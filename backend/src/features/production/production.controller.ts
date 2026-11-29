@@ -87,6 +87,14 @@ export const archiveCampaign = catchAsync(async (req: Request, res: Response) =>
   );
 });
 
+export const archiveDesign = catchAsync(async (req: Request, res: Response) => {
+  const isArchived = Boolean(req.body.isArchived);
+  const design = await productionService.archiveDesign(req.params.id, isArchived, req.user!.id);
+  res.status(StatusCodes.OK).json(
+    new ApiResponse(StatusCodes.OK, isArchived ? 'Design archived' : 'Design restored', design),
+  );
+});
+
 export const transitionDesign = catchAsync(async (req: Request, res: Response) => {
   if (['Approved', 'Changes requested', 'Final uploaded'].includes(req.body.status)) throw ApiError.badRequest('Use the review or final upload action for this status');
   const existing = await productionService.getDesignById(req.params.id);

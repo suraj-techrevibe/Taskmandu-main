@@ -225,6 +225,14 @@ export async function archiveProductionCampaign(
   return data.updatedCount;
 }
 
+export async function archiveProductionDesign(
+  id: string,
+  isArchived: boolean,
+): Promise<ProductionDesignDoc> {
+  const data = await apiPatch<Record<string, any>>(`/production/${id}/archive`, { isArchived });
+  return mapDesign(data);
+}
+
 export async function transitionProductionDesign(
   id: string,
   status: ProductionStatus,

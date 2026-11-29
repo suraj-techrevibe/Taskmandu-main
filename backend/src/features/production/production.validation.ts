@@ -151,6 +151,13 @@ export const archiveCampaignSchema = {
   headers: commonHeadersSchema,
 };
 
+export const archiveDesignSchema = {
+  body: z.object({ isArchived: z.boolean() }),
+  query: z.object({}),
+  params: idParamsSchema,
+  headers: commonHeadersSchema,
+};
+
 export const transitionDesignSchema = {
   body: transitionSchema,
   query: z.object({}),
