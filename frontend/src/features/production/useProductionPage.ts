@@ -32,6 +32,7 @@ export function useProductionPage({ user, canManage, enabled, active }: Props) {
   const [archivingCampaign, setArchivingCampaign] = useState<string | null>(null);
   const [dialog, setDialog] = useState<null | { mode: 'add' } | { mode: 'rename'; business: ProductionBusinessDoc }>(null);
   const [pendingDelete, setPendingDelete] = useState<null | { kind: 'business'; business: ProductionBusinessDoc } | { kind: 'campaign'; businessId: string; campaign: string; count: number } | { kind: 'design'; design: ProductionDesignDoc }>(null);
+  const [pendingArchive, setPendingArchive] = useState<null | { kind: 'campaign'; campaign: string; count: number } | { kind: 'design'; design: ProductionDesignDoc }>(null);
   const [deleting, setDeleting] = useState(false);
   const deleteInFlight = useRef(false);
   const editQueues = useRef(new Map<string, Promise<void>>());
@@ -118,6 +119,13 @@ export function useProductionPage({ user, canManage, enabled, active }: Props) {
     onDelete: (design) => setPendingDelete({ kind: 'design', design }),
     onEdit: (design) => setEditingDesign(design),
     onMove: (design) => setMovingDesign(design),
+    onArchive: (design) => {
+      if (design.isArchived) {
+        void archiveDesign(design, false);
+        return;
+      }
+      setPendingArchive({ kind: 'design', design });
+    },
   });
   const saveDesign = async (id: string, patch: Partial<productionApi.CreateProductionDesignInput>): Promise<boolean> => {
     if (!guard()) return false;
@@ -177,12 +185,46 @@ export function useProductionPage({ user, canManage, enabled, active }: Props) {
       return true;
     } catch { return false; } finally { setArchivingCampaign(null); }
   };
+  const archiveDesign = async (design: ProductionDesignDoc, isArchived: boolean): Promise<boolean> => {
+    if (!guard() || !isBoss || savingId === design.id) return false;
+    setSavingId(design.id);
+    try {
+      await productionApi.archiveProductionDesign(design.id, isArchived);
+      const remainingInCampaign = designs.filter(
+        (row) => row.businessId === design.businessId && row.campaign === design.campaign && row.id !== design.id,
+      ).length;
+      setDesigns((prev) => prev.filter((row) => row.id !== design.id));
+      setBusinesses((prev) => prev.map((b) => (b.id === design.businessId
+        ? { ...b, designCount: isArchived ? Math.max(0, b.designCount - 1) : b.designCount + 1 }
+        : b)));
+      if (f.fCampaign === design.campaign && remainingInCampaign === 0) f.setFCampaign('All');
+      toast.success(isArchived ? 'Design archived' : 'Design restored');
+      return true;
+    } catch { return false; } finally { setSavingId(null); }
+  };
+  const requestCampaignArchive = (campaign: string, nextArchived: boolean) => {
+    if (!nextArchived) {
+      void archiveCampaign(campaign, false);
+      return;
+    }
+    if (!selectedBusinessId) return;
+    const count = designs.filter((row) => row.businessId === selectedBusinessId && row.campaign === campaign).length;
+    setPendingArchive({ kind: 'campaign', campaign, count });
+  };
+  const confirmArchive = async () => {
+    if (!pendingArchive) return;
+    const ok = pendingArchive.kind === 'campaign'
+      ? await archiveCampaign(pendingArchive.campaign, true)
+      : await archiveDesign(pendingArchive.design, true);
+    if (ok) setPendingArchive(null);
+  };
+  const archiveBusy = Boolean(archivingCampaign) || (pendingArchive?.kind === 'design' && savingId === pendingArchive.design.id);
   const selectBusiness = (name: string) => {
     f.setBusiness(name);
     f.setFCampaign('All'); f.setFStatus('All'); f.setFDesigner('All');
     navigate(`/production?tab=${encodeURIComponent(name)}`);
   };
-  return { f, isArchivedView, businesses, setBusinesses, loadingBusinesses, designers, loadingDesigners, businessRows, campaigns, groups, designs, setDesigns, loading, adding, showCreateDesign, setShowCreateDesign, createDesignCampaign, openCreateDesign, editingCampaign, setEditingCampaign, renamingCampaign, renameCampaign, archivingCampaign, archiveCampaign, editingDesign, setEditingDesign, editingDesignBusy, saveDesign, movingDesign, setMovingDesign, movingDesignBusy, moveDesign, dialog, setDialog, pendingDelete, setPendingDelete, deleting, confirmDelete, isBoss, actionFor, handleAdd, requestCampaignDelete, selectBusiness };
+  return { f, isArchivedView, businesses, setBusinesses, loadingBusinesses, designers, loadingDesigners, businessRows, campaigns, groups, designs, setDesigns, loading, adding, showCreateDesign, setShowCreateDesign, createDesignCampaign, openCreateDesign, editingCampaign, setEditingCampaign, renamingCampaign, renameCampaign, archivingCampaign, archiveCampaign, pendingArchive, setPendingArchive, archiveBusy, confirmArchive, requestCampaignArchive, editingDesign, setEditingDesign, editingDesignBusy, saveDesign, movingDesign, setMovingDesign, movingDesignBusy, moveDesign, dialog, setDialog, pendingDelete, setPendingDelete, deleting, confirmDelete, isBoss, actionFor, handleAdd, requestCampaignDelete, selectBusiness };
 }
 
 export type ProductionPage = ReturnType<typeof useProductionPage>;

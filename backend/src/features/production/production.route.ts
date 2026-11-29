@@ -23,6 +23,7 @@ router.patch('/campaign/archive', requirePermission('production:manage'), valida
 router.patch('/campaign', requirePermission('production:manage'), validate(productionValidation.renameCampaignSchema), productionController.renameCampaign);
 router.patch('/:id', requirePermission('production:manage'), validate(productionValidation.updateDesignSchema), productionController.updateDesign);
 router.patch('/:id/move', requirePermission('production:manage'), validate(productionValidation.moveDesignSchema), productionController.moveDesign);
+router.patch('/:id/archive', requirePermission('production:manage'), validate(productionValidation.archiveDesignSchema), productionController.archiveDesign);
 router.delete('/campaign', requirePermission('production:manage'), validate(productionValidation.deleteCampaignSchema), productionController.deleteCampaign);
 router.delete('/:id', requirePermission('production:manage'), validate(productionValidation.deleteDesignSchema), productionController.deleteDesign);
 

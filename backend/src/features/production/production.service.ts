@@ -231,6 +231,29 @@ export async function archiveCampaign(
   return result.modifiedCount;
 }
 
+export async function archiveDesign(
+  id: string,
+  isArchived: boolean,
+  actorId: string,
+): Promise<Lean<ProductionDesign>> {
+  const existing = await ProductionDesign.findById(id).lean();
+  if (!existing) throw ApiError.notFound('Production design not found');
+
+  const updated = await ProductionDesign.findByIdAndUpdate(
+    id,
+    {
+      $set: {
+        isArchived,
+        archivedAt: isArchived ? new Date() : null,
+        archivedBy: isArchived ? actorId : null,
+      },
+    },
+    { new: true },
+  ).lean();
+  if (!updated) throw ApiError.notFound('Production design not found');
+  return updated;
+}
+
 export async function attachScreenshot(id: string, filePath: string): Promise<Lean<ProductionDesign>> {
   const existing = await ProductionDesign.findById(id).lean();
   if (!existing) throw ApiError.notFound('Production design not found');

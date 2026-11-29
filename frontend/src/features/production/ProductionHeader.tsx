@@ -34,7 +34,7 @@ export default function ProductionHeader({ f, campaigns, designers, businessCoun
           <div className="min-w-0 flex-1">
             <h2 className="truncate text-xl font-black tracking-tight text-slate-900 sm:text-2xl">{f.business || 'Production'}</h2>
             <p className="mt-0.5 text-xs font-semibold text-slate-500">
-              {f.archiveView === 'archived' ? 'Archived campaigns' : 'Production sheet'} · {businessCount} {businessCount === 1 ? 'design' : 'designs'} · {campaigns.length} {campaigns.length === 1 ? 'campaign' : 'campaigns'}
+              {f.archiveView === 'archived' ? 'Archived designs' : 'Production sheet'} · {businessCount} {businessCount === 1 ? 'design' : 'designs'} · {campaigns.length} {campaigns.length === 1 ? 'campaign' : 'campaigns'}
             </p>
           </div>
           <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100 p-1">
