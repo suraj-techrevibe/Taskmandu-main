@@ -548,6 +548,39 @@ export function useWorkspaceData(enabled: boolean, permissions: string[]) {
     }
   };
 
+  const notificationTabFor = (notification: SystemNotification): string | null => {
+    const link = notification.link ?? '';
+    if (link.startsWith('/chat')) return 'chat';
+    if (link.startsWith('/leave')) return 'leave';
+    if (link.startsWith('/attendance')) return 'attendance';
+    if (link.startsWith('/roster')) return 'roster';
+    if (link.startsWith('/projects')) return 'projects';
+    if (link.startsWith('/onboarding')) return 'onboarding';
+    if (link.startsWith('/offboarding')) return 'offboarding';
+    if (link.startsWith('/recruitment')) return 'recruitment';
+    if (notification.type === 'leave') return 'leave';
+    if (notification.type === 'attendance') return 'attendance';
+    if (notification.type === 'shift') return 'roster';
+    if (notification.type === 'task') return 'projects';
+    if (notification.type === 'hr') return 'team';
+    return null;
+  };
+
+  const handleMarkNotificationsReadForTab = async (tabId: string) => {
+    const unreadForTab = notifications.filter(
+      (notification) => !notification.read && notificationTabFor(notification) === tabId,
+    );
+    if (unreadForTab.length === 0) return;
+
+    setNotifications((prev) => prev.map((notification) => (
+      unreadForTab.some((item) => item.id === notification.id)
+        ? { ...notification, read: true }
+        : notification
+    )));
+
+    await Promise.all(unreadForTab.map((notification) => notificationApi.markAsRead(notification.id).catch(() => undefined)));
+  };
+
   const handleDeleteNotification = async (id: string) => {
     try {
       await notificationApi.deleteNotification(id);
@@ -630,6 +663,7 @@ export function useWorkspaceData(enabled: boolean, permissions: string[]) {
     handleMarkAllNotsRead,
     handleClearAllNots,
     handleMarkNotAsRead,
+    handleMarkNotificationsReadForTab,
     handleDeleteNotification,
     addNotification,
     addNotificationFromWs,

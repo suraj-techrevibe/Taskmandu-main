@@ -104,6 +104,9 @@ export default function App() {
       else if (link.startsWith('/attendance')) add('attendance');
       else if (link.startsWith('/roster')) add('roster');
       else if (link.startsWith('/projects')) add('projects');
+      else if (link.startsWith('/onboarding')) add('onboarding');
+      else if (link.startsWith('/offboarding')) add('offboarding');
+      else if (link.startsWith('/recruitment')) add('recruitment');
       else if (notification.type === 'leave') add('leave');
       else if (notification.type === 'attendance') add('attendance');
       else if (notification.type === 'shift') add('roster');
@@ -140,6 +143,7 @@ export default function App() {
 
   const handleSidebarNav = (tabId: string) => {
     if (window.innerWidth < 1024) setIsSidebarExpanded(false);
+    void workspace.handleMarkNotificationsReadForTab(tabId);
     if (tabId === 'queues') {
       void openQueueBoard();
       return;
