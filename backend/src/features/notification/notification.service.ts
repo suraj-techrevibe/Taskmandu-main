@@ -82,7 +82,7 @@ export async function createNotification(data: {
 export async function markAsRead(id: string, recipientId?: string): Promise<Lean<SystemNotification>> {
   const filter: FilterQuery<SystemNotification> = { _id: id };
   if (recipientId !== undefined) filter.$or = [{ recipientId: null }, { recipientId }];
-  const notification = await Notification.findByIdAndUpdate(
+  const notification = await Notification.findOneAndUpdate(
     filter,
     { read: true, readAt: new Date() },
     { new: true },
