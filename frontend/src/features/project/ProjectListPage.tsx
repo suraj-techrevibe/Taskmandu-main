@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   ArrowRight,
   Calendar,
@@ -25,6 +25,7 @@ import {
   formatDue,
   isOverdue,
 } from './projectShared';
+import GlobalTasksView from './GlobalTasksView';
 
 interface ProjectListPageProps {
   employees: Employee[];
@@ -39,11 +40,14 @@ function statusDot(project: ProjectDoc) {
 }
 
 export default function ProjectListPage({
+  employees,
   currentUserId,
   currentUserName,
   onAddNotification,
 }: ProjectListPageProps) {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const activeTab = searchParams.get('tab') === 'tasks' ? 'tasks' : 'projects';
 
   const [projects, setProjects] = useState<ProjectDoc[]>([]);
   const [loading, setLoading] = useState(true);
@@ -92,6 +96,13 @@ export default function ProjectListPage({
     0,
   );
 
+  const selectTab = (tab: 'projects' | 'tasks') => {
+    const next = new URLSearchParams(searchParams);
+    if (tab === 'projects') next.delete('tab');
+    else next.set('tab', tab);
+    setSearchParams(next);
+  };
+
   const handleCreate = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newName.trim() || !newDesc.trim()) return;
@@ -133,13 +144,11 @@ export default function ProjectListPage({
             <Layers className="w-5 h-5 text-teal-800" />
             Projects
           </h2>
-          <p className="text-sm text-gray-500 mt-1">
-            Manage your project portfolio, boards and tasks — Jira-style workspace.
-          </p>
+          <p className="text-sm text-gray-500 mt-1">Projects, tasks, members and documents</p>
         </div>
 
         <div className="flex items-center gap-3">
-          <div className="relative bg-slate-50 rounded-xl border border-slate-200/60 overflow-hidden flex items-center pr-3">
+          <div className="relative bg-white rounded-xl border border-slate-200 overflow-hidden flex items-center pr-3">
             <input
               type="text"
               placeholder="Search projects..."
@@ -159,6 +168,14 @@ export default function ProjectListPage({
           </button>
         </div>
       </div>
+
+      <div className="flex items-center gap-8 border-b border-slate-200 px-1">
+        {(['projects', 'tasks'] as const).map((tab) => <button key={tab} type="button" onClick={() => selectTab(tab)} className={`border-b-2 px-3 pb-4 text-sm font-semibold capitalize transition ${activeTab === tab ? 'border-indigo-600 text-indigo-700' : 'border-transparent text-slate-500 hover:text-slate-800'}`}>{tab}</button>)}
+      </div>
+
+      {activeTab === 'tasks' && <GlobalTasksView projects={projects} employees={employees} currentUserName={currentUserName} onOpenTask={(projectId, taskId) => { if (projectId) navigate(`/projects/${projectId}/tasks/${taskId}`); }} />}
+
+      {activeTab === 'projects' && <>
 
       {/* Summary strip */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
@@ -466,6 +483,7 @@ export default function ProjectListPage({
           </div>
         </div>
       )}
+      </>}
     </div>
   );
 }

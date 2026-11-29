@@ -3,6 +3,7 @@ import { Roster, type Roster as RosterDoc } from './roster.model';
 import { ApiError } from '../../utils/ApiError';
 import { parsePagination, type PaginatedResult } from '../../types/pagination';
 import type { Lean } from '../../types/lean';
+import { notifyRoles } from '../../services/notification-events';
 
 export interface ListRostersOptions {
   page: number;
@@ -73,6 +74,7 @@ export async function getRosterById(id: string): Promise<Lean<Roster>> {
 
 export async function createRoster(data: Record<string, unknown>): Promise<Lean<Roster>> {
   const roster = await Roster.create(data);
+  void notifyRoles({ roles: ['Super Admin', 'HR', 'Manager', 'Team Lead'], title: 'Roster published', message: `A ${String(data.shiftType ?? 'work')} roster was published for ${String(data.date ?? 'an upcoming date')}.`, type: 'shift', link: '/roster' });
   return roster.toObject();
 }
 
@@ -88,6 +90,7 @@ export async function updateRoster(
   if (!roster) {
     throw ApiError.notFound('Roster not found');
   }
+  void notifyRoles({ roles: ['Super Admin', 'HR', 'Manager', 'Team Lead'], title: 'Roster updated', message: `A roster for ${String(roster.date)} was updated.`, type: 'shift', link: '/roster' });
   return roster;
 }
 

@@ -172,7 +172,6 @@ async function notifyOfficeHolidayStatus(
           title,
           message,
           type: 'hr',
-          category: 'holiday',
           recipientId: recipient.userId,
           link: '/calendar',
         }),

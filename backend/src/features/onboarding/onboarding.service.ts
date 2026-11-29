@@ -8,6 +8,7 @@ import { isEmailEnabled, sendOnboardingActivationEmail } from '../../services/em
 import { ApiError } from '../../utils/ApiError';
 import { parsePagination, type PaginatedResult } from '../../types/pagination';
 import type { Lean } from '../../types/lean';
+import { notifyRoles } from '../../services/notification-events';
 import { User } from '../auth/auth.model';
 
 export interface ListOnboardingsOptions {
@@ -87,6 +88,7 @@ export async function createOnboarding(
   }
 
   const onboarding = await Onboarding.create(data);
+  void notifyRoles({ roles: ['Super Admin', 'HR'], title: 'Onboarding profile created', message: 'A new employee onboarding profile was created.', type: 'hr', link: '/onboarding' });
   return onboarding.toObject();
 }
 
@@ -102,6 +104,8 @@ export async function updateOnboarding(
   if (!onboarding) {
     throw ApiError.notFound('Onboarding profile not found');
   }
+
+  void notifyRoles({ roles: ['Super Admin', 'HR'], title: 'Onboarding updated', message: 'An employee onboarding profile was updated.', type: 'hr', link: '/onboarding' });
 
   // Auto-complete once all 4 checklist items are done and step 4 is reached
   if (
@@ -130,6 +134,8 @@ export async function advanceOnboardingStep(id: string, step: number): Promise<L
     onboarding.isCompleted = true;
   }
   await onboarding.save();
+
+  void notifyRoles({ roles: ['Super Admin', 'HR'], title: 'Onboarding step advanced', message: `An onboarding profile advanced to step ${step}.`, type: 'hr', link: '/onboarding' });
 
   return onboarding.toObject();
 }

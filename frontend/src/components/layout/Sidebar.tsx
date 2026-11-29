@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { AuthUser, Employee } from '../../types';
-import type { UnreadChannelSummary } from '../../services/chat';
 import {
   Activity,
   Bell,
@@ -17,7 +16,6 @@ import {
   ChevronsUpDown,
   ContactRound,
   FolderKanban,
-  Hash,
   Layers,
   LayoutDashboard,
   Loader2,
@@ -64,26 +62,21 @@ import { cn } from '@/src/lib/utils';
 
 interface SidebarProps {
   onNavigate: (tabId: string) => void;
-  onNavigateChatGroup?: (groupId: string) => void;
   onOpenNotificationPrefs?: () => void;
   activeTab: string;
-  activeChatGroupId?: string;
   permissions: string[];
   user: AuthUser;
   employees: Employee[];
-  chatChannels?: UnreadChannelSummary[];
-  chatTotalUnread?: number;
-  badgesByTab?: Record<string, number>;
   onLogout: () => void;
   onChangePassword: () => void;
   onToast: (message: string) => void;
+  unreadByTab?: Record<string, number>;
 }
 
 interface SearchItem {
   name: string;
   type: string;
   tab: string;
-  groupId?: string;
   unreadCount?: number;
 }
 
@@ -156,19 +149,15 @@ function formatUnreadBadge(count: number): string {
 
 export default function Sidebar({
   onNavigate,
-  onNavigateChatGroup,
   onOpenNotificationPrefs,
   activeTab,
-  activeChatGroupId,
   permissions,
   user,
   employees,
-  chatChannels = [],
-  chatTotalUnread = 0,
-  badgesByTab,
   onLogout,
   onChangePassword,
   onToast,
+  unreadByTab = {},
 }: SidebarProps) {
   const { open, setOpen, isMobile, openMobile, setOpenMobile, toggleSidebar } = useSidebar();
   const isExpanded = isMobile ? openMobile : open;
@@ -178,9 +167,6 @@ export default function Sidebar({
   const [highlightedIndex, setHighlightedIndex] = useState<number | null>(null);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [productionOpen, setProductionOpen] = useState(activeTab === 'production');
-  const [chatChannelsOpen, setChatChannelsOpen] = useState(
-    activeTab === 'chat' || chatTotalUnread > 0,
-  );
   const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>(() => {
     try {
       return JSON.parse(localStorage.getItem(SECTION_STORAGE_KEY) ?? '{}') as Record<
@@ -197,12 +183,6 @@ export default function Sidebar({
   useEffect(() => {
     if (activeTab === 'production') setProductionOpen(true);
   }, [activeTab]);
-
-  useEffect(() => {
-    if (activeTab === 'chat' || chatTotalUnread > 0) {
-      setChatChannelsOpen(true);
-    }
-  }, [activeTab, chatTotalUnread]);
 
   useEffect(() => {
     try {
@@ -268,28 +248,27 @@ export default function Sidebar({
     resultRefs.current[highlightedIndex]?.scrollIntoView({ block: 'nearest' });
   }, [highlightedIndex]);
 
-  const getTabBadge = (tabId: string) =>
-    badgesByTab?.[tabId] ?? (tabId === 'chat' ? chatTotalUnread : 0);
+  const getTabBadge = (tabId: string) => unreadByTab[tabId] ?? 0;
 
-  // Dynamic search data matching pages, channels, and employees
+  // Dynamic search data matching pages and employees
   const searchItems: SearchItem[] = useMemo(
     () => [
       { name: 'My Profile', type: 'Page', tab: 'profile' },
       { name: 'Dashboard', type: 'Page', tab: 'dashboard' },
-      { name: 'Employee Roster', type: 'Page', tab: 'roster', unreadCount: badgesByTab?.roster },
-      { name: 'Attendance Check-In', type: 'Page', tab: 'attendance', unreadCount: badgesByTab?.attendance },
-      { name: 'Leave Management', type: 'Page', tab: 'leave', unreadCount: badgesByTab?.leave },
+      { name: 'Employee Roster', type: 'Page', tab: 'roster', unreadCount: unreadByTab.roster },
+      { name: 'Attendance Check-In', type: 'Page', tab: 'attendance', unreadCount: unreadByTab.attendance },
+      { name: 'Leave Management', type: 'Page', tab: 'leave', unreadCount: unreadByTab.leave },
       { name: 'Company Calendar', type: 'Page', tab: 'calendar' },
       { name: 'Calendar Administration', type: 'Page', tab: 'calendar-admin' },
-      { name: 'Employee Onboarding', type: 'Page', tab: 'onboarding', unreadCount: badgesByTab?.onboarding },
-      { name: 'Exit / Offboarding', type: 'Page', tab: 'offboarding', unreadCount: badgesByTab?.offboarding },
-      { name: 'Recruitment & Job Apps', type: 'Page', tab: 'recruitment', unreadCount: badgesByTab?.recruitment },
-      { name: 'Projects', type: 'Page', tab: 'projects', unreadCount: badgesByTab?.projects },
+      { name: 'Employee Onboarding', type: 'Page', tab: 'onboarding', unreadCount: unreadByTab.onboarding },
+      { name: 'Exit / Offboarding', type: 'Page', tab: 'offboarding', unreadCount: unreadByTab.offboarding },
+      { name: 'Recruitment & Job Apps', type: 'Page', tab: 'recruitment', unreadCount: unreadByTab.recruitment },
+      { name: 'Projects', type: 'Page', tab: 'projects', unreadCount: unreadByTab.projects },
       { name: 'Production', type: 'Page', tab: 'production' },
       { name: 'Inventory Management', type: 'Page', tab: 'inventory' },
-      { name: 'Notes', type: 'Page', tab: 'notes', unreadCount: badgesByTab?.notes },
-      { name: 'Group Chat', type: 'Page', tab: 'chat', unreadCount: badgesByTab?.chat ?? chatTotalUnread },
-      { name: 'User Management', type: 'Page', tab: 'team', unreadCount: badgesByTab?.team },
+      { name: 'Notes', type: 'Page', tab: 'notes', unreadCount: unreadByTab.notes },
+      { name: 'Group Chat', type: 'Page', tab: 'chat', unreadCount: unreadByTab.chat },
+      { name: 'User Management', type: 'Page', tab: 'team', unreadCount: unreadByTab.team },
       { name: 'Roles & Permissions', type: 'Page', tab: 'roles' },
       { name: 'Permission Catalog', type: 'Page', tab: 'permissions' },
       { name: 'MCP Integrations', type: 'Page', tab: 'mcp' },
@@ -297,20 +276,13 @@ export default function Sidebar({
       ...(QUEUE_BOARD_ROLES.includes(user.role)
         ? [{ name: 'Queue Dashboard', type: 'Page', tab: 'queues' }]
         : []),
-      ...chatChannels.map((ch) => ({
-        name: `# ${ch.name}`,
-        type: 'Channel',
-        tab: 'chat',
-        groupId: ch.id,
-        unreadCount: ch.unreadCount,
-      })),
       ...employees.map((e) => ({
         name: `${e.firstName} ${e.lastName} (${e.designation})`,
         type: 'Employee',
         tab: 'roster',
       })),
     ],
-    [badgesByTab, chatTotalUnread, user.role, chatChannels, employees],
+    [unreadByTab, user.role, employees],
   );
 
   const filteredSearch = searchItems.filter(
@@ -324,37 +296,13 @@ export default function Sidebar({
     if (isMobile) setOpenMobile(false);
   };
 
-  const handleSelectChannel = (groupId: string) => {
-    if (onNavigateChatGroup) {
-      onNavigateChatGroup(groupId);
-    } else {
-      onNavigate('chat');
-    }
-    if (isMobile) setOpenMobile(false);
-  };
-
   const handleSelectItem = (item: SearchItem) => {
-    if (item.groupId) {
-      handleSelectChannel(item.groupId);
-    } else {
-      navigateTo(item.tab);
-    }
+    navigateTo(item.tab);
     setSearchQuery('');
     setShowSearchDropdown(false);
     setHighlightedIndex(null);
     onToast(`Navigated to ${item.name}`);
   };
-
-  const sortedSidebarChannels = useMemo(
-    () =>
-      [...chatChannels].sort((a, b) => {
-        if ((b.unreadCount > 0 ? 1 : 0) !== (a.unreadCount > 0 ? 1 : 0)) {
-          return (b.unreadCount > 0 ? 1 : 0) - (a.unreadCount > 0 ? 1 : 0);
-        }
-        return b.unreadCount - a.unreadCount;
-      }),
-    [chatChannels],
-  );
 
   const userInitials = user.name
     .split(' ')
@@ -631,10 +579,7 @@ export default function Sidebar({
                       <SidebarMenu className="gap-0.5 group-data-[collapsible=icon]:gap-1 group-data-[collapsible=icon]:pt-1">
                         {visibleItems.map((tab) => {
                           const isActive = activeTab === tab.id;
-                          const isChatItem = tab.id === 'chat';
                           const isProdItem = tab.id === 'production';
-                          const hasSubToggle =
-                            isProdItem || (isChatItem && sortedSidebarChannels.length > 0);
                           const tabBadge = getTabBadge(tab.id);
                           const hasUnread = tabBadge > 0;
 
@@ -650,15 +595,12 @@ export default function Sidebar({
                                   }
                                   onClick={() => {
                                     if (isProdItem) setProductionOpen(true);
-                                    if (isChatItem && sortedSidebarChannels.length > 0) {
-                                      setChatChannelsOpen(true);
-                                    }
                                     navigateTo(tab.id);
                                   }}
                                   aria-current={isActive ? 'page' : undefined}
                                   className={cn(
                                     MENU_ITEM_CLASS,
-                                    hasSubToggle && 'pr-8 group-data-[collapsible=icon]:pr-0!',
+                                    isProdItem && 'pr-8 group-data-[collapsible=icon]:pr-0!',
                                     hasUnread && !isActive && 'text-[#1E293B]',
                                   )}
                                 >
@@ -711,29 +653,6 @@ export default function Sidebar({
                                   </SidebarMenuAction>
                                 )}
 
-                                {isChatItem && sortedSidebarChannels.length > 0 && (
-                                  <SidebarMenuAction
-                                    type="button"
-                                    onClick={(event) => {
-                                      event.stopPropagation();
-                                      setChatChannelsOpen((value) => !value);
-                                    }}
-                                    aria-label={`${
-                                      chatChannelsOpen ? 'Collapse' : 'Expand'
-                                    } Chat channels`}
-                                    aria-expanded={chatChannelsOpen}
-                                    aria-controls="sidebar-chat-channel-list"
-                                    className="right-1.5 top-[7px] h-6 w-6 rounded-[6px] text-[#94A3B8] hover:bg-[#E8EDF2]/60 hover:text-[#253247]"
-                                  >
-                                    <ChevronDown
-                                      className={cn(
-                                        'h-3.5 w-3.5 transition-transform duration-200',
-                                        chatChannelsOpen ? '' : '-rotate-90',
-                                      )}
-                                    />
-                                  </SidebarMenuAction>
-                                )}
-
                                 {isProdItem && (
                                   <div
                                     id="production-business-list"
@@ -773,57 +692,6 @@ export default function Sidebar({
                                             }
                                           />
                                         )}
-                                      </div>
-                                    </div>
-                                  </div>
-                                )}
-
-                                {isChatItem && sortedSidebarChannels.length > 0 && (
-                                  <div
-                                    id="sidebar-chat-channel-list"
-                                    className={cn(
-                                      'grid transition-[grid-template-rows,opacity] duration-200 ease-out group-data-[collapsible=icon]:hidden',
-                                      chatChannelsOpen
-                                        ? 'grid-rows-[1fr] opacity-100'
-                                        : 'pointer-events-none grid-rows-[0fr] opacity-0',
-                                    )}
-                                  >
-                                    <div className="overflow-hidden">
-                                      <div className="ml-[19px] mt-1 space-y-0.5 border-l border-[#E8EDF2] pb-1 pl-2.5">
-                                        {sortedSidebarChannels.map((ch) => {
-                                          const isChannelActive =
-                                            activeTab === 'chat' && activeChatGroupId === ch.id;
-                                          return (
-                                            <button
-                                              key={ch.id}
-                                              type="button"
-                                              onClick={() => handleSelectChannel(ch.id)}
-                                              className={cn(
-                                                'flex h-8 w-full items-center justify-between gap-2 rounded-[7px] px-2 text-[12.5px] font-medium tracking-[-0.01em] transition-colors duration-150',
-                                                isChannelActive
-                                                  ? 'bg-[#E8F6F3] text-[#087E78]'
-                                                  : ch.unreadCount > 0
-                                                  ? 'text-[#1E293B] hover:bg-[#F5F7FA]'
-                                                  : 'text-[#64748B] hover:bg-[#F5F7FA] hover:text-[#253247]',
-                                              )}
-                                            >
-                                              <span className="flex min-w-0 items-center gap-2">
-                                                <Hash
-                                                  className={cn(
-                                                    'h-3.5 w-3.5 shrink-0 stroke-[1.75]',
-                                                    isChannelActive ? 'text-[#087E78]' : 'text-[#94A3B8]',
-                                                  )}
-                                                />
-                                                <span className="truncate">{ch.name}</span>
-                                              </span>
-                                              {ch.unreadCount > 0 && (
-                                                <span className="inline-flex h-[17px] min-w-[17px] shrink-0 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-semibold leading-none text-white tabular-nums">
-                                                  {formatUnreadBadge(ch.unreadCount)}
-                                                </span>
-                                              )}
-                                            </button>
-                                          );
-                                        })}
                                       </div>
                                     </div>
                                   </div>

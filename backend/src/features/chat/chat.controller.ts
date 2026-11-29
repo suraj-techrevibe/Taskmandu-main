@@ -15,6 +15,11 @@ export const getGroups = catchAsync(async (req: Request, res: Response) => {
   res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Groups fetched', result.items, result));
 });
 
+export const getUnreadCounts = catchAsync(async (req: Request, res: Response) => {
+  const counts = await chatService.getUnreadCounts(req.user!.id);
+  res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Chat unread counts fetched', counts));
+});
+
 export const getGroup = catchAsync(async (req: Request, res: Response) => {
   const group = await chatService.getGroupById(req.params.id);
   res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Group fetched', group));
@@ -38,6 +43,11 @@ export const joinGroup = catchAsync(async (req: Request, res: Response) => {
 export const leaveGroup = catchAsync(async (req: Request, res: Response) => {
   const group = await chatService.leaveGroup(req.params.id, req.user!.id);
   res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Left group', group));
+});
+
+export const markGroupRead = catchAsync(async (req: Request, res: Response) => {
+  await chatService.markGroupRead(req.params.id, req.user!.id);
+  res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Chat group marked as read'));
 });
 
 export const getMessages = catchAsync(async (req: Request, res: Response) => {

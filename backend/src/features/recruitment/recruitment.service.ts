@@ -10,6 +10,7 @@ import {
 import { ApiError } from '../../utils/ApiError';
 import { parsePagination, type PaginatedResult } from '../../types/pagination';
 import type { Lean } from '../../types/lean';
+import { notifyRoles } from '../../services/notification-events';
 
 // ---------- Jobs ----------
 
@@ -70,6 +71,7 @@ export async function getJobById(id: string): Promise<Lean<JobDoc>> {
 
 export async function createJob(data: Record<string, unknown>): Promise<Lean<JobDoc>> {
   const job = await Job.create(data);
+  void notifyRoles({ roles: ['Super Admin', 'HR'], title: 'Job posting created', message: `A new job posting was created: ${String(job.title)}.`, type: 'hr', link: '/recruitment' });
   return job.toObject();
 }
 
@@ -78,6 +80,7 @@ export async function updateJob(id: string, data: Record<string, unknown>): Prom
   if (!job) {
     throw ApiError.notFound('Job not found');
   }
+  void notifyRoles({ roles: ['Super Admin', 'HR'], title: 'Job posting updated', message: `The job posting ${String(job.title)} was updated.`, type: 'hr', link: '/recruitment' });
   return job;
 }
 
@@ -188,6 +191,7 @@ export async function createApplication(
     if (role) data.roleApplied = role;
   }
   const application = await JobApplication.create(data);
+  void notifyRoles({ roles: ['Super Admin', 'HR'], title: 'New job application', message: 'A new job application was submitted.', type: 'hr', link: '/recruitment' });
   return application.toObject();
 }
 
@@ -208,6 +212,7 @@ export async function updateApplication(
   if (!application) {
     throw ApiError.notFound('Job application not found');
   }
+  void notifyRoles({ roles: ['Super Admin', 'HR'], title: 'Job application updated', message: 'A job application was updated.', type: 'hr', link: '/recruitment' });
   return application;
 }
 
@@ -311,6 +316,7 @@ export async function createInterview(
 
   data.jobId = application.jobId ?? null;
   const interview = await UpcomingInterview.create(data);
+  void notifyRoles({ roles: ['Super Admin', 'HR'], title: 'Interview scheduled', message: 'A recruitment interview was scheduled.', type: 'hr', link: '/recruitment' });
   return interview.toObject();
 }
 
@@ -326,6 +332,7 @@ export async function updateInterview(
   if (!interview) {
     throw ApiError.notFound('Interview not found');
   }
+  void notifyRoles({ roles: ['Super Admin', 'HR'], title: 'Interview updated', message: 'A recruitment interview was updated.', type: 'hr', link: '/recruitment' });
   return interview;
 }
 

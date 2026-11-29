@@ -31,14 +31,13 @@ import * as chatApi from '../../services/chat';
 import { confirmDialog } from '../../services/confirm';
 import { mapChatMessage } from '../../services/chat';
 import { createChatSocket } from '../../services/chatSocket';
+import { CHAT_UNREAD_STORAGE_KEY, getStoredChatUnreadCount } from '../../services/chatUnread';
 import type { ChatGroupDoc, ChatMessageDoc } from '../../services/chat';
 import ReactQuill from 'react-quill-new';
 import 'react-quill-new/dist/quill.snow.css';
 
 type ChatGroup = ChatGroupDoc;
 type ChatMessage = ChatMessageDoc;
-
-const UNREAD_STORAGE_KEY = 'taskmandu_chat_unread_v1';
 
 interface ChatModuleProps {
   employees: Employee[];
@@ -77,7 +76,7 @@ export default function ChatModule({ employees, currentRole, currentUserId, curr
 
   // Realtime presence + unread tracking
   const [isSocketConnected, setIsSocketConnected] = useState(false);
-  const unreadStorageKey = `${UNREAD_STORAGE_KEY}:${currentUserId}`;
+  const unreadStorageKey = `${CHAT_UNREAD_STORAGE_KEY}:${currentUserId}`;
   const [unread, setUnread] = useState<Record<string, number>>(() => {
     try {
       return JSON.parse(localStorage.getItem(unreadStorageKey) ?? '{}') as Record<string, number>;
@@ -106,9 +105,19 @@ export default function ChatModule({ employees, currentRole, currentUserId, curr
       .catch(() => {});
   }, []);
 
+  useEffect(() => {
+    if (!currentUserId) return;
+    chatApi.getUnreadCounts()
+      .then((counts) => setUnread(counts))
+      .catch(() => {});
+  }, [currentUserId]);
+
   // Persist unread counts locally
   useEffect(() => {
     localStorage.setItem(unreadStorageKey, JSON.stringify(unread));
+    window.dispatchEvent(new CustomEvent('taskmandu:chat-unread', {
+      detail: { count: getStoredChatUnreadCount(currentUserId) },
+    }));
   }, [unread, unreadStorageKey]);
 
   // Merge a (real) message into the list, replacing any matching optimistic temp
@@ -420,6 +429,7 @@ export default function ChatModule({ employees, currentRole, currentUserId, curr
   const handleSelectGroup = (id: string) => {
     setActiveGroupId(id);
     setUnread(prev => (prev[id] ? { ...prev, [id]: 0 } : prev));
+    void chatApi.markGroupRead(id).catch(() => {});
   };
 
   const formatRelativeTime = (iso: string): string => {

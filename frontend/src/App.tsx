@@ -1,13 +1,11 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
-import { Role, AuthUser, SystemNotification } from './types';
+import { Role, AuthUser } from './types';
 import { APP_ROUTES, resolveRouteTitle, routeByTab } from './constants/routes';
 import { todayStr } from './utils/date';
 import { useWorkspaceData } from './hooks/useWorkspaceData';
 import { useDocumentTitle } from './hooks/useDocumentTitle';
 import { useNotificationSocket } from './hooks/useNotificationSocket';
-import { useChatNotifications } from './hooks/useChatNotifications';
-import { useSidebarBadges } from './hooks/useSidebarBadges';
 
 import AuthModule from './features/auth/AuthModule';
 import ResetPasswordModule from './features/auth/ResetPasswordModule';
@@ -55,6 +53,7 @@ import ProfileModule from './features/profile/ProfileModule';
 import NotificationPreferences from './features/notification/NotificationPreferences';
 import NotificationComposer from './features/notification/NotificationComposer';
 import McpIntegrationsModule from './features/mcp/McpIntegrationsModule';
+import { getStoredChatUnreadCount } from './services/chatUnread';
 
 export default function App() {
   // Session / Authentication state variables
@@ -97,6 +96,38 @@ export default function App() {
     sessionStatus === 'authenticated',
     currentUser?.permissions ?? [],
   );
+  const [chatUnreadCount, setChatUnreadCount] = useState(() => getStoredChatUnreadCount(currentUser?.id ?? ''));
+
+  useEffect(() => {
+    if (!currentUser?.id) return;
+    setChatUnreadCount(getStoredChatUnreadCount(currentUser.id));
+    const handleChatUnread = (event: Event) => {
+      const detail = (event as CustomEvent<{ count?: number }>).detail;
+      setChatUnreadCount(Math.max(0, Number(detail?.count) || 0));
+    };
+    window.addEventListener('taskmandu:chat-unread', handleChatUnread);
+    return () => window.removeEventListener('taskmandu:chat-unread', handleChatUnread);
+  }, [currentUser?.id]);
+
+  const unreadByTab = useMemo(() => {
+    const counts: Record<string, number> = {};
+    const add = (tab: string, amount = 1) => { counts[tab] = (counts[tab] ?? 0) + amount; };
+    workspace.notifications.filter((notification) => !notification.read).forEach((notification) => {
+      const link = notification.link ?? '';
+      if (link.startsWith('/chat')) add('chat');
+      else if (link.startsWith('/leave')) add('leave');
+      else if (link.startsWith('/attendance')) add('attendance');
+      else if (link.startsWith('/roster')) add('roster');
+      else if (link.startsWith('/projects')) add('projects');
+      else if (notification.type === 'leave') add('leave');
+      else if (notification.type === 'attendance') add('attendance');
+      else if (notification.type === 'shift') add('roster');
+      else if (notification.type === 'task') add('projects');
+      else if (notification.type === 'hr') add('team');
+    });
+    if (chatUnreadCount > 0) counts.chat = Math.max(counts.chat ?? 0, chatUnreadCount);
+    return counts;
+  }, [chatUnreadCount, workspace.notifications]);
 
   // Live in-app notifications over websocket + notification sound preference
   const [notifSoundEnabled, setNotifSoundEnabled] = useState(true);
@@ -114,58 +145,10 @@ export default function App() {
     };
   }, [sessionStatus]);
 
-  const activeTabEarly = matchedRoute?.id ?? 'dashboard';
-  const isChatRouteActive = location.pathname === '/chat' || location.pathname.startsWith('/chat/');
-  const canAccessChat =
-    sessionStatus === 'authenticated' &&
-    Boolean(
-      currentUser &&
-        (currentUser.role === 'Super Admin' || currentUser.permissions?.includes('chat:manage')),
-    );
-
-  const noteNewHandlerRef = useRef<(note: { authorId?: string | null }) => void>(() => {});
-  const stableOnNoteNew = useCallback((note: { authorId?: string | null }) => {
-    noteNewHandlerRef.current(note);
-  }, []);
-
-  const chatNotifs = useChatNotifications({
-    enabled: canAccessChat,
-    userId: currentUser?.id,
-    isChatRouteActive,
-    soundEnabled: notifSoundEnabled,
-  });
-
-  const sidebarBadges = useSidebarBadges({
-    enabled: sessionStatus === 'authenticated',
-    user: currentUser,
-    permissions: currentUser?.permissions ?? [],
-    activeTab: activeTabEarly,
-    notifications: workspace.notifications,
-    leaveRequests: workspace.leaveRequests,
-    onboardings: workspace.onboardings,
-    chatTotalUnread: chatNotifs.totalUnread,
-    soundEnabled: notifSoundEnabled,
-    onReadLeaveNotifications: workspace.handleMarkLeaveNotificationsRead,
-  });
-  noteNewHandlerRef.current = sidebarBadges.handleNoteNew;
-
-  const handleWsNotification = useCallback(
-    (notification: SystemNotification) => {
-      workspace.addNotificationFromWs(notification);
-      if (notification.type === 'leave') {
-        void workspace.refreshLeaves();
-      } else if (notification.type === 'task') {
-        void sidebarBadges.refreshProjectAttention();
-      }
-    },
-    [workspace.addNotificationFromWs, workspace.refreshLeaves, sidebarBadges.refreshProjectAttention],
-  );
-
   useNotificationSocket({
-    onNotification: handleWsNotification,
+    onNotification: workspace.addNotificationFromWs,
     onNotificationRead: workspace.markNotificationReadFromWs,
     onNotificationCleared: workspace.clearNotificationsFromWs,
-    onNoteNew: stableOnNoteNew,
     enabled: sessionStatus === 'authenticated',
     soundEnabled: notifSoundEnabled,
   });
@@ -352,7 +335,6 @@ export default function App() {
     (r) => location.pathname === r.path || location.pathname.startsWith(`${r.path}/`),
   )?.id ?? 'dashboard';
   const activeTabLabel = routeByTab[activeTab]?.label ?? 'Dashboard';
-
   return (
     <ProductionProvider user={currentUserNonNull} canManage={effectivePermissions.includes('production:manage')} enabled={effectivePermissions.includes('production:view')} active={activeTab === 'production'}>
     <div className="min-h-screen bg-[#FDFDFD] flex flex-col font-sans">
@@ -364,23 +346,15 @@ export default function App() {
       >
         <Sidebar
           onNavigate={handleSidebarNav}
-          onNavigateChatGroup={(groupId) => {
-            if (window.innerWidth < 1024) setIsSidebarExpanded(false);
-            chatNotifs.markChannelRead(groupId);
-            navigate(`/chat?group=${encodeURIComponent(groupId)}`);
-          }}
           onOpenNotificationPrefs={() => navigate('/notifications/preferences')}
           activeTab={activeTab}
-          activeChatGroupId={chatNotifs.activeGroupId}
           permissions={effectivePermissions}
           user={currentUserNonNull}
           employees={workspace.employees}
-          chatChannels={chatNotifs.channels}
-          chatTotalUnread={chatNotifs.totalUnread}
-          badgesByTab={sidebarBadges.badgesByTab}
           onLogout={() => void handleLogout()}
           onChangePassword={() => setShowChangePassword(true)}
           onToast={showToast}
+          unreadByTab={unreadByTab}
         />
 
         {/* Content Panel Area - Pristine Light Theme Style */}
@@ -394,7 +368,6 @@ export default function App() {
             onDeleteNotification={workspace.handleDeleteNotification}
             onOpenNotificationPrefs={() => navigate('/notifications/preferences')}
             onNavigateChat={() => navigate('/chat')}
-            chatUnreadCount={chatNotifs.totalUnread}
             canInvite={effectivePermissions.includes('users:invite')}
             onInvite={() => setShowInviteModal(true)}
             onToast={showToast}
@@ -726,10 +699,6 @@ export default function App() {
                       currentRole={currentRole}
                       currentUserId={currentUserNonNull.id}
                       currentUserName={currentUserNonNull.name}
-                      unreadByGroup={chatNotifs.unreadByGroup}
-                      onActiveGroupChange={chatNotifs.setActiveGroupId}
-                      onMarkGroupRead={chatNotifs.markChannelRead}
-                      onGroupsSynced={() => void chatNotifs.refreshUnread()}
                     />
                   </PermissionGate>
                 }
