@@ -79,9 +79,11 @@ export async function createNotification(data: {
   return notification.toObject();
 }
 
-export async function markAsRead(id: string): Promise<Lean<SystemNotification>> {
+export async function markAsRead(id: string, recipientId?: string): Promise<Lean<SystemNotification>> {
+  const filter: FilterQuery<SystemNotification> = { _id: id };
+  if (recipientId !== undefined) filter.$or = [{ recipientId: null }, { recipientId }];
   const notification = await Notification.findByIdAndUpdate(
-    id,
+    filter,
     { read: true, readAt: new Date() },
     { new: true },
   ).lean();
@@ -102,8 +104,10 @@ export async function markAllAsRead(recipientId?: string | null): Promise<{ modi
   return { modified: result.modifiedCount };
 }
 
-export async function deleteNotification(id: string): Promise<void> {
-  const result = await Notification.findByIdAndDelete(id);
+export async function deleteNotification(id: string, recipientId?: string): Promise<void> {
+  const filter: FilterQuery<SystemNotification> = { _id: id };
+  if (recipientId !== undefined) filter.$or = [{ recipientId: null }, { recipientId }];
+  const result = await Notification.findOneAndDelete(filter);
   if (!result) {
     throw ApiError.notFound('Notification not found');
   }

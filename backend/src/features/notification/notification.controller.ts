@@ -39,7 +39,7 @@ export const getNotification = catchAsync(async (req: Request, res: Response) =>
 });
 
 export const markRead = catchAsync(async (req: Request, res: Response) => {
-  const notification = await notificationService.markAsRead(req.params.id);
+  const notification = await notificationService.markAsRead(req.params.id, req.user!.id);
   broadcastNotificationRead(req.user!.id, String(notification._id));
   res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Notification marked as read', notification));
 });
@@ -53,7 +53,7 @@ export const markAllRead = catchAsync(async (req: Request, res: Response) => {
 });
 
 export const deleteNotification = catchAsync(async (req: Request, res: Response) => {
-  await notificationService.deleteNotification(req.params.id);
+  await notificationService.deleteNotification(req.params.id, req.user!.id);
   res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Notification deleted'));
 });
 

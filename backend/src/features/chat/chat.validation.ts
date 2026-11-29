@@ -61,6 +61,13 @@ export const getGroupsSchema = {
   headers: commonHeadersSchema,
 };
 
+export const markReadSchema = {
+  body: z.object({}),
+  query: z.object({}),
+  params: idParamsSchema,
+  headers: commonHeadersSchema,
+};
+
 export const getGroupSchema = {
   body: z.object({}),
   query: z.object({}),

@@ -6,6 +6,7 @@ import { ApiError } from '../../utils/ApiError';
 import { parsePagination, type PaginatedResult } from '../../types/pagination';
 import type { Lean } from '../../types/lean';
 import type { ClearanceStatus } from '../../types';
+import { notifyRoles } from '../../services/notification-events';
 
 export interface ListOffboardingsOptions {
   page: number;
@@ -75,6 +76,7 @@ export async function createOffboarding(
   }
 
   const offboarding = await Offboarding.create(data);
+  void notifyRoles({ roles: ['Super Admin', 'HR'], title: 'Offboarding started', message: 'A new employee offboarding record was created.', type: 'hr', link: '/offboarding' });
   return offboarding.toObject();
 }
 
@@ -90,6 +92,7 @@ export async function updateOffboarding(
   if (!offboarding) {
     throw ApiError.notFound('Offboarding profile not found');
   }
+  void notifyRoles({ roles: ['Super Admin', 'HR'], title: 'Offboarding updated', message: 'An employee offboarding record was updated.', type: 'hr', link: '/offboarding' });
   return offboarding;
 }
 
@@ -110,6 +113,8 @@ export async function updateClearance(
     offboarding.currentStep = 1;
   }
   await offboarding.save();
+
+  void notifyRoles({ roles: ['Super Admin', 'HR'], title: 'Offboarding clearance updated', message: `${department.toUpperCase()} clearance is now ${status}.`, type: 'hr', link: '/offboarding' });
 
   return offboarding.toObject();
 }
@@ -137,6 +142,8 @@ export async function archiveEmployee(id: string): Promise<{ employee: Lean<Empl
     { employeeId: employee._id.toString() },
     { isActive: false, $unset: { refreshToken: 1 } },
   );
+
+  void notifyRoles({ roles: ['Super Admin', 'HR'], title: 'Employee archived', message: `${employee.firstName} ${employee.lastName} was archived through offboarding.`, type: 'hr', link: '/offboarding' });
 
   return { employee: employee.toObject() };
 }

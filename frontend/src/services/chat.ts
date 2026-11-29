@@ -74,6 +74,14 @@ export async function listMessages(groupId: string, limit = 100): Promise<ChatMe
   return unwrapItems(data).map(mapMessage);
 }
 
+export async function getUnreadCounts(): Promise<Record<string, number>> {
+  return apiGet<Record<string, number>>('/chat/unread');
+}
+
+export async function markGroupRead(groupId: string): Promise<void> {
+  await apiPatch(`/chat/${groupId}/read`, {});
+}
+
 export async function createGroup(input: CreateChatGroupInput): Promise<ChatGroupDoc> {
   const data = await apiPost<Record<string, any>>('/chat', input);
   return mapGroup(data);

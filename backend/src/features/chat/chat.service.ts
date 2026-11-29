@@ -1,5 +1,6 @@
 import type { FilterQuery } from 'mongoose';
 import { ChatGroup, ChatMessage, type ChatGroup as GroupDoc, type ChatMessage as MessageDoc } from './chat.model';
+import { ChatRead } from './chat-read.model';
 import { ApiError } from '../../utils/ApiError';
 import { parsePagination, type PaginatedResult } from '../../types/pagination';
 import type { Lean } from '../../types/lean';
@@ -141,6 +142,33 @@ export async function listMessages(
     currentPage: options.page,
     limit: options.limit,
   };
+}
+
+export async function getUnreadCounts(userId: string): Promise<Record<string, number>> {
+  const groups = await ChatGroup.find({ $or: [{ memberIds: userId }, { memberIds: 'all' }] }).select('_id').lean();
+  const reads = await ChatRead.find({ userId }).lean();
+  const readByGroup = new Map(reads.map((read) => [String(read.groupId), read.lastReadAt]));
+  const entries = await Promise.all(groups.map(async (group) => {
+    const groupId = String(group._id);
+    const lastReadAt = readByGroup.get(groupId);
+    const count = await ChatMessage.countDocuments({
+      groupId: group._id,
+      senderId: { $ne: userId },
+      ...(lastReadAt ? { createdAt: { $gt: lastReadAt } } : {}),
+    });
+    return [groupId, count] as const;
+  }));
+  return Object.fromEntries(entries.filter(([, count]) => count > 0));
+}
+
+export async function markGroupRead(groupId: string, userId: string): Promise<void> {
+  const group = await ChatGroup.findOne({ _id: groupId, $or: [{ memberIds: userId }, { memberIds: 'all' }] }).select('_id').lean();
+  if (!group) throw ApiError.notFound('Chat group not found');
+  await ChatRead.findOneAndUpdate(
+    { groupId, userId },
+    { $set: { lastReadAt: new Date() } },
+    { upsert: true, setDefaultsOnInsert: true },
+  );
 }
 
 export async function sendMessage(

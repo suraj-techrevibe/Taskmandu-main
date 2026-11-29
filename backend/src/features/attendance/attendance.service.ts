@@ -3,6 +3,7 @@ import { Attendance, type Attendance as AttendanceDoc } from './attendance.model
 import { ApiError } from '../../utils/ApiError';
 import { parsePagination, type PaginatedResult } from '../../types/pagination';
 import type { Lean } from '../../types/lean';
+import { notifyRoles } from '../../services/notification-events';
 
 export const LATE_GRACE_MINUTES = 15;
 export const STANDARD_SHIFT_START_HOUR = 8;
@@ -41,6 +42,14 @@ export async function checkIn(
     workingHours: 0,
   });
 
+  void notifyRoles({
+    roles: ['Super Admin', 'HR', 'Manager', 'Team Lead'],
+    title: 'Attendance check-in recorded',
+    message: `An employee checked in ${attendance.status === 'Late' ? 'late' : 'on time'} from ${attendance.locationType}.`,
+    type: 'attendance',
+    link: '/attendance',
+  });
+
   return attendance.toObject();
 }
 
@@ -62,6 +71,13 @@ export async function checkOut(
   attendance.workingHours = Math.round(workingHours * 100) / 100;
 
   await attendance.save();
+  void notifyRoles({
+    roles: ['Super Admin', 'HR', 'Manager', 'Team Lead'],
+    title: 'Attendance check-out recorded',
+    message: `An employee checked out after ${attendance.workingHours ?? 0} working hours.`,
+    type: 'attendance',
+    link: '/attendance',
+  });
   return attendance.toObject();
 }
 

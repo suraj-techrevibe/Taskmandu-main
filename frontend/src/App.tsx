@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { Role, AuthUser } from './types';
 import { APP_ROUTES, resolveRouteTitle, routeByTab } from './constants/routes';
@@ -53,6 +53,7 @@ import ProfileModule from './features/profile/ProfileModule';
 import NotificationPreferences from './features/notification/NotificationPreferences';
 import NotificationComposer from './features/notification/NotificationComposer';
 import McpIntegrationsModule from './features/mcp/McpIntegrationsModule';
+import { getStoredChatUnreadCount } from './services/chatUnread';
 
 export default function App() {
   // Session / Authentication state variables
@@ -80,6 +81,18 @@ export default function App() {
     sessionStatus === 'authenticated',
     currentUser?.permissions ?? [],
   );
+  const [chatUnreadCount, setChatUnreadCount] = useState(() => getStoredChatUnreadCount(currentUser?.id ?? ''));
+
+  useEffect(() => {
+    if (!currentUser?.id) return;
+    setChatUnreadCount(getStoredChatUnreadCount(currentUser.id));
+    const handleChatUnread = (event: Event) => {
+      const detail = (event as CustomEvent<{ count?: number }>).detail;
+      setChatUnreadCount(Math.max(0, Number(detail?.count) || 0));
+    };
+    window.addEventListener('taskmandu:chat-unread', handleChatUnread);
+    return () => window.removeEventListener('taskmandu:chat-unread', handleChatUnread);
+  }, [currentUser?.id]);
 
   // Live in-app notifications over websocket + notification sound preference
   const [notifSoundEnabled, setNotifSoundEnabled] = useState(true);
@@ -287,6 +300,25 @@ export default function App() {
     (r) => location.pathname === r.path || location.pathname.startsWith(`${r.path}/`),
   )?.id ?? 'dashboard';
   const activeTabLabel = routeByTab[activeTab]?.label ?? 'Dashboard';
+  const unreadByTab = useMemo(() => {
+    const counts: Record<string, number> = {};
+    const add = (tab: string, amount = 1) => { counts[tab] = (counts[tab] ?? 0) + amount; };
+    workspace.notifications.filter((notification) => !notification.read).forEach((notification) => {
+      const link = notification.link ?? '';
+      if (link.startsWith('/chat')) add('chat');
+      else if (link.startsWith('/leave')) add('leave');
+      else if (link.startsWith('/attendance')) add('attendance');
+      else if (link.startsWith('/roster')) add('roster');
+      else if (link.startsWith('/projects')) add('projects');
+      else if (notification.type === 'leave') add('leave');
+      else if (notification.type === 'attendance') add('attendance');
+      else if (notification.type === 'shift') add('roster');
+      else if (notification.type === 'task') add('projects');
+      else if (notification.type === 'hr') add('team');
+    });
+    if (chatUnreadCount > 0) counts.chat = Math.max(counts.chat ?? 0, chatUnreadCount);
+    return counts;
+  }, [chatUnreadCount, workspace.notifications]);
 
   return (
     <ProductionProvider user={currentUserNonNull} canManage={effectivePermissions.includes('production:manage')} enabled={effectivePermissions.includes('production:view')} active={activeTab === 'production'}>
@@ -306,6 +338,7 @@ export default function App() {
           onLogout={() => void handleLogout()}
           onChangePassword={() => setShowChangePassword(true)}
           onToast={showToast}
+          unreadByTab={unreadByTab}
         />
 
         {/* Content Panel Area - Pristine Light Theme Style */}

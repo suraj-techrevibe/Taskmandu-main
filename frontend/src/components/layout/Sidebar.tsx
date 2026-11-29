@@ -64,6 +64,7 @@ interface SidebarProps {
   onLogout: () => void;
   onChangePassword: () => void;
   onToast: (message: string) => void;
+  unreadByTab?: Record<string, number>;
 }
 
 interface SearchItem {
@@ -139,6 +140,7 @@ export default function Sidebar({
   onLogout,
   onChangePassword,
   onToast,
+  unreadByTab = {},
 }: SidebarProps) {
   const { open, setOpen, isMobile, openMobile, setOpenMobile, toggleSidebar } = useSidebar();
   const isExpanded = isMobile ? openMobile : open;
@@ -457,6 +459,14 @@ export default function Sidebar({
                                 <span className="group-data-[collapsible=icon]:hidden">
                                   {tab.label}
                                 </span>
+                                {(unreadByTab[tab.id] ?? 0) > 0 && (
+                                  <span
+                                    className="absolute right-2 top-1/2 flex h-4 min-w-4 -translate-y-1/2 items-center justify-center rounded-full bg-teal-700 px-1 text-[9px] font-black leading-none text-white ring-2 ring-white group-data-[collapsible=icon]:right-1 group-data-[collapsible=icon]:top-1"
+                                    aria-label={`${unreadByTab[tab.id]} unread`}
+                                  >
+                                    {(unreadByTab[tab.id] ?? 0) > 99 ? '99+' : unreadByTab[tab.id]}
+                                  </span>
+                                )}
                               </SidebarMenuButton>
 
                               {tab.id === 'production' && (
