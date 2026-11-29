@@ -94,6 +94,26 @@ export default function App() {
     return () => window.removeEventListener('taskmandu:chat-unread', handleChatUnread);
   }, [currentUser?.id]);
 
+  const unreadByTab = useMemo(() => {
+    const counts: Record<string, number> = {};
+    const add = (tab: string, amount = 1) => { counts[tab] = (counts[tab] ?? 0) + amount; };
+    workspace.notifications.filter((notification) => !notification.read).forEach((notification) => {
+      const link = notification.link ?? '';
+      if (link.startsWith('/chat')) add('chat');
+      else if (link.startsWith('/leave')) add('leave');
+      else if (link.startsWith('/attendance')) add('attendance');
+      else if (link.startsWith('/roster')) add('roster');
+      else if (link.startsWith('/projects')) add('projects');
+      else if (notification.type === 'leave') add('leave');
+      else if (notification.type === 'attendance') add('attendance');
+      else if (notification.type === 'shift') add('roster');
+      else if (notification.type === 'task') add('projects');
+      else if (notification.type === 'hr') add('team');
+    });
+    if (chatUnreadCount > 0) counts.chat = Math.max(counts.chat ?? 0, chatUnreadCount);
+    return counts;
+  }, [chatUnreadCount, workspace.notifications]);
+
   // Live in-app notifications over websocket + notification sound preference
   const [notifSoundEnabled, setNotifSoundEnabled] = useState(true);
 
@@ -300,26 +320,6 @@ export default function App() {
     (r) => location.pathname === r.path || location.pathname.startsWith(`${r.path}/`),
   )?.id ?? 'dashboard';
   const activeTabLabel = routeByTab[activeTab]?.label ?? 'Dashboard';
-  const unreadByTab = useMemo(() => {
-    const counts: Record<string, number> = {};
-    const add = (tab: string, amount = 1) => { counts[tab] = (counts[tab] ?? 0) + amount; };
-    workspace.notifications.filter((notification) => !notification.read).forEach((notification) => {
-      const link = notification.link ?? '';
-      if (link.startsWith('/chat')) add('chat');
-      else if (link.startsWith('/leave')) add('leave');
-      else if (link.startsWith('/attendance')) add('attendance');
-      else if (link.startsWith('/roster')) add('roster');
-      else if (link.startsWith('/projects')) add('projects');
-      else if (notification.type === 'leave') add('leave');
-      else if (notification.type === 'attendance') add('attendance');
-      else if (notification.type === 'shift') add('roster');
-      else if (notification.type === 'task') add('projects');
-      else if (notification.type === 'hr') add('team');
-    });
-    if (chatUnreadCount > 0) counts.chat = Math.max(counts.chat ?? 0, chatUnreadCount);
-    return counts;
-  }, [chatUnreadCount, workspace.notifications]);
-
   return (
     <ProductionProvider user={currentUserNonNull} canManage={effectivePermissions.includes('production:manage')} enabled={effectivePermissions.includes('production:view')} active={activeTab === 'production'}>
     <div className="min-h-screen bg-[#FDFDFD] flex flex-col font-sans">
