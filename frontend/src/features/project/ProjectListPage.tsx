@@ -173,7 +173,7 @@ export default function ProjectListPage({
         {(['projects', 'tasks'] as const).map((tab) => <button key={tab} type="button" onClick={() => selectTab(tab)} className={`border-b-2 px-3 pb-4 text-sm font-semibold capitalize transition ${activeTab === tab ? 'border-indigo-600 text-indigo-700' : 'border-transparent text-slate-500 hover:text-slate-800'}`}>{tab}</button>)}
       </div>
 
-      {activeTab === 'tasks' && <GlobalTasksView projects={projects} employees={employees} onOpenTask={(projectId, taskId) => navigate(`/projects/${projectId}/tasks/${taskId}`)} />}
+      {activeTab === 'tasks' && <GlobalTasksView projects={projects} employees={employees} currentUserName={currentUserName} onOpenTask={(projectId, taskId) => { if (projectId) navigate(`/projects/${projectId}/tasks/${taskId}`); }} />}
 
       {activeTab === 'projects' && <>
 
