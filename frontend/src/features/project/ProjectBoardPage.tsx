@@ -187,12 +187,6 @@ export default function ProjectBoardPage({
   };
 
   const toggleMyTasks = () => {
-    if (!canViewAllTasks) {
-      setMyTasksOnly(true);
-      setTeamMemberFilter('All');
-      updateTaskFilterUrl('mine');
-      return;
-    }
     const nextMyTasksOnly = !myTasksOnly;
     setMyTasksOnly(nextMyTasksOnly);
     setTeamMemberFilter('All');
@@ -464,12 +458,19 @@ export default function ProjectBoardPage({
             <button
               type="button"
               onClick={toggleMyTasks}
-              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-black transition ${myTasksOnly ? 'border-teal-700 bg-teal-50 text-teal-800' : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'}`}
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
+                myTasksOnly
+                  ? 'border-teal-700 bg-teal-50 text-teal-800 shadow-2xs'
+                  : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+              }`}
               aria-pressed={myTasksOnly}
-              title="Show only tasks assigned to me"
+              title={myTasksOnly ? 'Showing only your tasks (click to show all tasks)' : 'Showing all tasks (click to show only your tasks)'}
             >
               <UserRound className="h-3.5 w-3.5" />
-              My tasks only
+              <span>My tasks only</span>
+              {myTasksOnly && (
+                <span className="w-1.5 h-1.5 rounded-full bg-teal-600 ml-0.5" />
+              )}
             </button>
 
             {canFilterByTeamMember && (

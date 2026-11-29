@@ -42,6 +42,22 @@ export interface LeaveDoc {
   leaveType: LeaveType;
   reason: string;
   status: LeaveStatus;
+  stage?: 'STAGE_1_MANAGER' | 'STAGE_2_HR' | 'COMPLETED';
+  reportingManagerId?: string | null;
+  managerApproval?: {
+    status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'SKIPPED';
+    actionedAt?: string | null;
+    actionedById?: string | null;
+    actionedByName?: string | null;
+    notes?: string;
+  };
+  hrApproval?: {
+    status: 'PENDING' | 'APPROVED' | 'REJECTED';
+    actionedAt?: string | null;
+    actionedById?: string | null;
+    actionedByName?: string | null;
+    notes?: string;
+  };
   actionedAt?: string | null;
   actionedById?: string | null;
   managerNotes?: string;
@@ -64,6 +80,10 @@ function mapLeave(doc: LeaveDoc): LeaveRequest {
     leaveType: doc.leaveType,
     reason: doc.reason,
     status: doc.status,
+    stage: doc.stage,
+    reportingManagerId: doc.reportingManagerId,
+    managerApproval: doc.managerApproval,
+    hrApproval: doc.hrApproval,
     createdAt: doc.createdAt ?? new Date().toISOString(),
     actionedAt: doc.actionedAt ?? undefined,
     managerNotes: doc.managerNotes,

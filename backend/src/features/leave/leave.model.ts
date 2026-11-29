@@ -1,5 +1,25 @@
 import { Schema, model, type InferSchemaType } from 'mongoose';
-import { LEAVE_STATUSES, LEAVE_TYPES, type LeaveStatus, type LeaveType } from '../../types';
+import {
+  LEAVE_STAGES,
+  LEAVE_STATUSES,
+  LEAVE_TYPES,
+  STAGE_APPROVAL_STATUSES,
+  type LeaveStage,
+  type LeaveStatus,
+  type LeaveType,
+  type StageApproval,
+} from '../../types';
+
+const stageApprovalSchema = new Schema(
+  {
+    status: { type: String, enum: STAGE_APPROVAL_STATUSES, default: 'PENDING' },
+    actionedAt: { type: Date, default: null },
+    actionedById: { type: String, default: null },
+    actionedByName: { type: String, default: null },
+    notes: { type: String, trim: true, maxlength: 2000, default: '' },
+  },
+  { _id: false },
+);
 
 const leaveSchema = new Schema(
   {
@@ -9,7 +29,11 @@ const leaveSchema = new Schema(
     endDate: { type: String, required: true },
     leaveType: { type: String, enum: LEAVE_TYPES, required: true },
     reason: { type: String, trim: true, maxlength: 2000, default: '' },
-    status: { type: String, enum: LEAVE_STATUSES, default: 'Pending', index: true },
+    status: { type: String, enum: LEAVE_STATUSES, default: 'Pending Manager Approval', index: true },
+    stage: { type: String, enum: LEAVE_STAGES, default: 'STAGE_1_MANAGER', index: true },
+    reportingManagerId: { type: String, default: null, index: true },
+    managerApproval: { type: stageApprovalSchema, default: () => ({ status: 'PENDING' }) },
+    hrApproval: { type: stageApprovalSchema, default: () => ({ status: 'PENDING' }) },
     actionedAt: { type: Date, default: null },
     actionedById: { type: String, default: null },
     managerNotes: { type: String, trim: true, maxlength: 2000, default: '' },
@@ -35,10 +59,14 @@ const leaveSchema = new Schema(
 );
 
 leaveSchema.index({ status: 1, createdAt: -1 });
+leaveSchema.index({ reportingManagerId: 1, status: 1 });
 
 export type Leave = InferSchemaType<typeof leaveSchema> & {
   leaveType: LeaveType;
   status: LeaveStatus;
+  stage: LeaveStage;
+  managerApproval: StageApproval;
+  hrApproval: StageApproval;
 };
 
 export const Leave = model('Leave', leaveSchema);

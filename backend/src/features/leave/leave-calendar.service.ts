@@ -11,7 +11,7 @@ export async function calculateLeaveDays(startDate: string, endDate: string, emp
   const holidays = await getHolidayDatesForEmployee(startDate, endDate, employeeId);
   const existingLeaves = await Leave.find({
     employeeId,
-    status: { $in: ['Pending', 'Approved'] },
+    status: { $in: ['Pending', 'Pending Manager Approval', 'Pending HR Approval', 'Approved'] },
     startDate: { $lte: endDate },
     endDate: { $gte: startDate },
   }).lean();
