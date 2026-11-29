@@ -35,6 +35,7 @@ export const PERMISSION_CATALOG: Permission[] = [
   { id: 'calendar:delete', label: 'Delete Calendar Events', module: 'Calendar' },
   { id: 'calendar:import', label: 'Import Holidays', module: 'Calendar' },
   { id: 'holiday:manage', label: 'Manage Public Holidays', module: 'Calendar' },
+  { id: 'holiday:office-toggle', label: 'Trigger Holiday Office Closure', module: 'Calendar' },
   { id: 'rosters:view', label: 'View Rosters', module: 'Rosters' },
   { id: 'rosters:manage', label: 'Manage Rosters', module: 'Rosters' },
   { id: 'onboarding:manage', label: 'Manage Onboarding', module: 'Onboarding' },

@@ -43,6 +43,7 @@ const listQuerySchema = z.object({
   status: z.enum(PRODUCTION_STATUSES).optional(),
   designer: designerIdSchema.optional(),
   productionDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD format').optional(),
+  archived: z.enum(['true', 'false']).optional(),
 });
 
 export const createBusinessSchema = {
@@ -132,6 +133,16 @@ export const deleteCampaignSchema = {
 
 export const renameCampaignSchema = {
   body: z.object({ name: z.string().trim().min(1, 'Campaign name is required').max(200) }),
+  query: z.object({
+    businessId: z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid business id'),
+    campaign: z.string().trim().min(1).max(200),
+  }),
+  params: z.object({}),
+  headers: commonHeadersSchema,
+};
+
+export const archiveCampaignSchema = {
+  body: z.object({ isArchived: z.boolean() }),
   query: z.object({
     businessId: z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid business id'),
     campaign: z.string().trim().min(1).max(200),

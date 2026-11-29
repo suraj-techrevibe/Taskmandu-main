@@ -21,10 +21,13 @@ export interface ListProductionOptions {
   status?: string;
   designer?: string;
   productionDate?: string;
+  archived?: boolean;
 }
 
 function buildFilter(options: ListProductionOptions): FilterQuery<ProductionDesignDoc> {
-  const filter: FilterQuery<ProductionDesignDoc> = {};
+  const filter: FilterQuery<ProductionDesignDoc> = {
+    isArchived: options.archived ? true : { $ne: true },
+  };
 
   if (options.search) {
     filter.$text = { $search: options.search };
@@ -140,6 +143,7 @@ export async function updateDesign(
 ): Promise<Lean<ProductionDesign>> {
   const existing = await ProductionDesign.findById(id).lean();
   if (!existing) throw ApiError.notFound('Production design not found');
+  if (existing.isArchived) throw ApiError.conflict('Restore this archived campaign before modifying designs');
   if (existing.status === 'Final uploaded' && Object.keys(data).some((key) => key !== 'publishDate')) {
     throw ApiError.conflict('Finalized designs can only change their publish date');
   }
@@ -161,6 +165,7 @@ export async function moveDesign(id: string, businessId: string): Promise<Lean<P
     ProductionBusiness.exists({ _id: businessId, isActive: true }),
   ]);
   if (!existing) throw ApiError.notFound('Production design not found');
+  if (existing.isArchived) throw ApiError.conflict('Restore this archived campaign before moving designs');
   if (!business) throw ApiError.notFound('Business not found');
   if (String(existing.businessId) === businessId) return existing;
   const design = await ProductionDesign.findByIdAndUpdate(id, { $set: { businessId } }, { new: true, runValidators: true }).lean();
@@ -171,6 +176,7 @@ export async function moveDesign(id: string, businessId: string): Promise<Lean<P
 export async function attachFeedbackImage(id: string, filePath: string): Promise<Lean<ProductionDesign>> {
   const existing = await ProductionDesign.findById(id).lean();
   if (!existing) throw ApiError.notFound('Production design not found');
+  if (existing.isArchived) throw ApiError.conflict('Restore this archived campaign before uploading feedback images');
   if (existing.status === 'Final uploaded') throw ApiError.conflict('Finalized designs cannot receive feedback');
   const updated = await ProductionDesign.findByIdAndUpdate(id, { $set: { feedbackImagePath: filePath } }, { new: true, runValidators: true }).lean();
   if (!updated) throw ApiError.notFound('Production design not found');
@@ -203,9 +209,32 @@ export async function renameCampaign(businessId: string, campaign: string, name:
   return existing;
 }
 
+export async function archiveCampaign(
+  businessId: string,
+  campaign: string,
+  isArchived: boolean,
+  actorId: string,
+): Promise<number> {
+  const filter: FilterQuery<ProductionDesignDoc> = {
+    businessId,
+    campaign,
+    isArchived: isArchived ? { $ne: true } : true,
+  };
+  const result = await ProductionDesign.updateMany(filter, {
+    $set: {
+      isArchived,
+      archivedAt: isArchived ? new Date() : null,
+      archivedBy: isArchived ? actorId : null,
+    },
+  });
+  if (result.matchedCount === 0) throw ApiError.notFound('Campaign not found');
+  return result.modifiedCount;
+}
+
 export async function attachScreenshot(id: string, filePath: string): Promise<Lean<ProductionDesign>> {
   const existing = await ProductionDesign.findById(id).lean();
   if (!existing) throw ApiError.notFound('Production design not found');
+  if (existing.isArchived) throw ApiError.conflict('Restore this archived campaign before uploading screenshots');
   if (!existing.contentTitle?.trim() && !existing.contentBody?.trim()) throw ApiError.conflict('Add content before uploading a screenshot');
   if (existing.status === 'Final uploaded') throw ApiError.conflict('Finalized designs cannot receive new screenshots');
   if (existing.screenshotVersion >= 99) throw ApiError.conflict('Screenshot version limit reached');
@@ -221,6 +250,7 @@ export async function attachScreenshot(id: string, filePath: string): Promise<Le
 export async function attachFinal(id: string, filePath: string, fileName: string): Promise<Lean<ProductionDesign>> {
   const existing = await ProductionDesign.findById(id).lean();
   if (!existing) throw ApiError.notFound('Production design not found');
+  if (existing.isArchived) throw ApiError.conflict('Restore this archived campaign before uploading final files');
   if (existing.status !== 'Approved') throw ApiError.conflict('Approve the design before uploading final files');
   const today = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
   const updated = await ProductionDesign.findByIdAndUpdate(id, {
@@ -256,5 +286,6 @@ export function buildListOptions(query: Record<string, unknown>): ListProduction
     status: query.status as string | undefined,
     designer: query.designer as string | undefined,
     productionDate: query.productionDate as string | undefined,
+    archived: query.archived === 'true',
   };
 }

@@ -74,6 +74,19 @@ export const renameCampaign = catchAsync(async (req: Request, res: Response) => 
   res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Campaign renamed', { updatedCount, name: req.body.name }));
 });
 
+export const archiveCampaign = catchAsync(async (req: Request, res: Response) => {
+  const isArchived = Boolean(req.body.isArchived);
+  const updatedCount = await productionService.archiveCampaign(
+    req.query.businessId as string,
+    req.query.campaign as string,
+    isArchived,
+    req.user!.id,
+  );
+  res.status(StatusCodes.OK).json(
+    new ApiResponse(StatusCodes.OK, isArchived ? 'Campaign archived' : 'Campaign restored', { updatedCount, isArchived }),
+  );
+});
+
 export const transitionDesign = catchAsync(async (req: Request, res: Response) => {
   if (['Approved', 'Changes requested', 'Final uploaded'].includes(req.body.status)) throw ApiError.badRequest('Use the review or final upload action for this status');
   const existing = await productionService.getDesignById(req.params.id);

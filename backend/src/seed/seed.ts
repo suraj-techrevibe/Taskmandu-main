@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 import { env } from '../config/env';
 import logger from '../config/logger';
 import { ALL_PERMISSIONS } from '../types/permissions';
+import { SYSTEM_ROLE_SEEDS } from './role-permissions';
 import { User } from '../features/auth/auth.model';
 import { Role } from '../features/role/role.model';
 import { Invitation } from '../features/invitation/invitation.model';
@@ -63,123 +64,8 @@ async function seed() {
   logger.info('Cleared existing collections');
 
   // ---------- Roles & Permissions (full catalog) ----------
-  const HR_PERMISSIONS = [
-    'dashboard:view',
-    'users:view',
-    'users:invite',
-    'users:update',
-    'users:delete',
-    'roles:view',
-    'employees:view',
-    'employees:create',
-    'employees:update',
-    'employees:delete',
-    'attendance:view',
-    'attendance:manage',
-    'tasks:view',
-    'tasks:create',
-    'tasks:update',
-    'tasks:delete',
-    'tasks:manage',
-    'leaves:view',
-    'leaves:approve',
-    'rosters:view',
-    'rosters:manage',
-    'onboarding:manage',
-    'offboarding:view',
-    'offboarding:manage',
-    'recruitment:view',
-    'recruitment:manage',
-    'reports:view',
-    'reports:export',
-    'notes:view',
-    'notes:manage',
-    'chat:manage',
-    'notifications:manage',
-    'projects:view',
-    'projects:create',
-    'projects:update',
-    'projects:delete',
-    'projects:manage',
-    'production:view',
-    'production:manage',
-    'departments:view',
-    'departments:manage',
-    'mcp:manage',
-    'inventory:view',
-    'inventory:create',
-    'inventory:update',
-    'inventory:delete',
-  ];
-
-  const MANAGER_PERMISSIONS = [
-    'dashboard:view',
-    'employees:view',
-    'attendance:view',
-    'tasks:view',
-    'tasks:create',
-    'tasks:update',
-    'tasks:manage',
-    'leaves:view',
-    'leaves:approve',
-    'rosters:view',
-    'reports:view',
-    'notes:view',
-    'notes:manage',
-    'chat:manage',
-    'projects:view',
-    'projects:create',
-    'projects:update',
-    'departments:view',
-    'inventory:view',
-    'inventory:create',
-    'inventory:update',
-  ];
-
-  const EMPLOYEE_PERMISSIONS = [
-    'dashboard:view',
-    'employees:view',
-    'attendance:view',
-    'tasks:view',
-    'tasks:update',
-    'leaves:view',
-    'rosters:view',
-    'offboarding:view',
-    'recruitment:view',
-    'reports:view',
-    'notes:view',
-    'notes:manage',
-    'chat:manage',
-    'projects:view',
-  ];
-
-  await Role.insertMany([
-    {
-      name: 'Super Admin',
-      description: 'Full access to every module and permission in Taskmandu.',
-      permissions: [...ALL_PERMISSIONS],
-      isSystem: true,
-    },
-    {
-      name: 'HR',
-      description: 'Manages people operations: users, invites, employees, attendance, leaves, onboarding and reports.',
-      permissions: HR_PERMISSIONS,
-      isSystem: true,
-    },
-    {
-      name: 'Manager',
-      description: 'Department management: teams, tasks, attendance, leaves, projects, and inventory operations.',
-      permissions: MANAGER_PERMISSIONS,
-      isSystem: true,
-    },
-    {
-      name: 'Employee',
-      description: 'Default role for all staff: self-service view of attendance, tasks, leaves, rosters and reports.',
-      permissions: EMPLOYEE_PERMISSIONS,
-      isSystem: true,
-    },
-  ]);
-  logger.info(`✅ Seeded 4 roles with ${ALL_PERMISSIONS.length} permissions in the catalog`);
+  await Role.insertMany(SYSTEM_ROLE_SEEDS);
+  logger.info(`✅ Seeded ${SYSTEM_ROLE_SEEDS.length} roles with ${ALL_PERMISSIONS.length} permissions in the catalog`);
 
   // ---------- Departments ----------
   await Department.insertMany([

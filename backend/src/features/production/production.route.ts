@@ -19,6 +19,7 @@ router.delete('/businesses/:id', requirePermission('production:manage'), validat
 router.get('/', requirePermission('production:view'), validate(productionValidation.getDesignsSchema), productionController.getDesigns);
 router.get('/:id', requirePermission('production:view'), validate(productionValidation.getDesignSchema), productionController.getDesign);
 router.post('/', requirePermission('production:manage'), validate(productionValidation.createDesignSchema), productionController.createDesign);
+router.patch('/campaign/archive', requirePermission('production:manage'), validate(productionValidation.archiveCampaignSchema), productionController.archiveCampaign);
 router.patch('/campaign', requirePermission('production:manage'), validate(productionValidation.renameCampaignSchema), productionController.renameCampaign);
 router.patch('/:id', requirePermission('production:manage'), validate(productionValidation.updateDesignSchema), productionController.updateDesign);
 router.patch('/:id/move', requirePermission('production:manage'), validate(productionValidation.moveDesignSchema), productionController.moveDesign);

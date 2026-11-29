@@ -47,19 +47,27 @@ export async function listCalendarEvents(options: {
   ]);
 
   const events = [
-    ...(options.employeeId ? holidays.filter((holiday) => holiday.isApplicable) : holidays).map((holiday) => ({
-      id: `holiday-${holiday._id}`,
-      title: holiday.titleEn,
-      titleNp: holiday.titleNp,
-      category: holiday.category === 'NATIONAL' ? 'PUBLIC_HOLIDAY' : 'NATIONAL_FESTIVAL',
-      startDateAd: holiday.adDate,
-      endDateAd: holiday.endAdDate ?? holiday.adDate,
-      startDateBs: holiday.bsDate,
-      endDateBs: holiday.endBsDate ?? holiday.bsDate,
-      isAllDay: true,
-      color: holiday.category === 'NATIONAL' ? '#ef4444' : '#f59e0b',
-      source: 'HOLIDAY',
-    })),
+    ...(options.employeeId ? holidays.filter((holiday) => holiday.isApplicable) : holidays).map((holiday) => {
+      const isOfficeClosed = holiday.isOfficeClosed !== false;
+      const isGovernmentHoliday = holiday.isGovernmentHoliday !== false;
+      return {
+        id: `holiday-${holiday._id}`,
+        holidayId: String(holiday._id),
+        title: holiday.titleEn,
+        titleNp: holiday.titleNp,
+        description: holiday.description,
+        category: holiday.category === 'NATIONAL' ? 'PUBLIC_HOLIDAY' : 'NATIONAL_FESTIVAL',
+        startDateAd: holiday.adDate,
+        endDateAd: holiday.endAdDate ?? holiday.adDate,
+        startDateBs: holiday.bsDate,
+        endDateBs: holiday.endBsDate ?? holiday.bsDate,
+        isAllDay: true,
+        isGovernmentHoliday,
+        isOfficeClosed,
+        color: isOfficeClosed ? (holiday.category === 'NATIONAL' ? '#ef4444' : '#f59e0b') : '#f59e0b',
+        source: 'HOLIDAY',
+      };
+    }),
     ...companyEvents.map((event) => ({
       id: String(event._id),
       title: event.title,

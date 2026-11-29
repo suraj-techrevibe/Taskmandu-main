@@ -1,6 +1,12 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { CalendarPlus, CheckCircle2, Upload } from 'lucide-react';
-import { createCalendarEvent, importHolidays } from '../../services/calendar';
+import { Building2, CalendarPlus, CheckCircle2, Upload } from 'lucide-react';
+import {
+  createCalendarEvent,
+  importHolidays,
+  listHolidays,
+  toggleHolidayOfficeStatus,
+  type HolidayRecord,
+} from '../../services/calendar';
 import { getLeaveBalance, getLeavePolicy, updateLeaveBalance, updateLeavePolicy, type LeaveBalance, type LeavePolicy } from '../../services/leave';
 import type { Employee } from '../../types';
 
@@ -27,12 +33,15 @@ type HolidayDraft = {
   applicabilityValue: string;
   source: 'MOHA_RAJPATRA' | 'OFFICIAL_GOVERNMENT' | 'ADMIN';
   verificationStatus: 'VERIFIED' | 'UNVERIFIED';
+  isGovernmentHoliday: boolean;
+  isOfficeClosed: boolean;
   isPaidHoliday: boolean;
 };
 
 const emptyHolidayDraft: HolidayDraft = {
   titleEn: '', titleNp: '', dateSystem: 'BS', adDate: '', bsDate: '', category: 'NATIONAL',
-  applicability: 'all', applicabilityValue: '', source: 'MOHA_RAJPATRA', verificationStatus: 'VERIFIED', isPaidHoliday: true,
+  applicability: 'all', applicabilityValue: '', source: 'MOHA_RAJPATRA', verificationStatus: 'VERIFIED',
+  isGovernmentHoliday: true, isOfficeClosed: true, isPaidHoliday: true,
 };
 
 export default function CalendarAdminModule({ employees }: { employees: Employee[] }) {
@@ -51,6 +60,50 @@ export default function CalendarAdminModule({ employees }: { employees: Employee
   const [applyPolicyToExisting, setApplyPolicyToExisting] = useState(false);
   const [policySaving, setPolicySaving] = useState(false);
   const [policyResult, setPolicyResult] = useState<string | null>(null);
+  const [scheduleMonth, setScheduleMonth] = useState(() => new Date().toISOString().slice(0, 7));
+  const [holidays, setHolidays] = useState<HolidayRecord[]>([]);
+  const [holidaysLoading, setHolidaysLoading] = useState(false);
+  const [togglingId, setTogglingId] = useState<string | null>(null);
+  const [notifyStaff, setNotifyStaff] = useState(false);
+  const [scheduleResult, setScheduleResult] = useState<string | null>(null);
+
+  const loadMonthHolidays = async (monthStr: string) => {
+    const [year, month] = monthStr.split('-').map(Number);
+    if (!year || !month) return;
+    const from = `${monthStr}-01`;
+    const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
+    const to = `${monthStr}-${String(lastDay).padStart(2, '0')}`;
+    setHolidaysLoading(true);
+    try {
+      setHolidays(await listHolidays(from, to));
+    } catch {
+      setHolidays([]);
+    } finally {
+      setHolidaysLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void loadMonthHolidays(scheduleMonth);
+  }, [scheduleMonth]);
+
+  const handleToggleOfficeClosed = async (holiday: HolidayRecord, nextClosed: boolean) => {
+    setTogglingId(holiday.id);
+    setScheduleResult(null);
+    try {
+      const updated = await toggleHolidayOfficeStatus(holiday.id, nextClosed, notifyStaff);
+      setHolidays((prev) => prev.map((item) => (item.id === holiday.id ? updated : item)));
+      setScheduleResult(
+        `${updated.titleEn}: marked as ${
+          updated.isOfficeClosed ? 'Office Closed (AD & BS Red)' : 'Office Open (AD Black · BS Red)'
+        }.`,
+      );
+    } catch (error) {
+      setScheduleResult(error instanceof Error ? error.message : 'Unable to update holiday status');
+    } finally {
+      setTogglingId(null);
+    }
+  };
 
   useEffect(() => {
     if (!balanceEmployeeId && employees[0]?.id) setBalanceEmployeeId(employees[0].id);
@@ -151,6 +204,8 @@ export default function CalendarAdminModule({ employees }: { employees: Employee
         ...(holidayDraft.dateSystem === 'AD' ? { adDate: holidayDraft.adDate } : { bsDate: holidayDraft.bsDate }),
         category: holidayDraft.category,
         applicability,
+        isGovernmentHoliday: holidayDraft.isGovernmentHoliday,
+        isOfficeClosed: holidayDraft.isOfficeClosed,
         isPaidHoliday: holidayDraft.isPaidHoliday,
         source: holidayDraft.source,
         verificationStatus: holidayDraft.verificationStatus,
@@ -178,7 +233,101 @@ export default function CalendarAdminModule({ employees }: { employees: Employee
   };
 
   return <div className="space-y-6">
-    <div><h2 className="text-xl font-bold text-slate-900">Calendar Administration</h2><p className="text-xs text-slate-500">Maintain verified public holidays and company events shown to employees.</p></div>
+    <div><h2 className="text-xl font-bold text-slate-900">Calendar Administration</h2><p className="text-xs text-slate-500">Maintain verified public holidays, office closure overrides (AD vs BS), and company events.</p></div>
+
+    <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <div className="flex items-center gap-2">
+            <Building2 className="h-4 w-4 text-teal-700" />
+            <h3 className="text-sm font-bold text-slate-900">Holiday Office Schedule (AD vs BS)</h3>
+          </div>
+          <p className="mt-1 text-xs text-slate-500">
+            Control whether the office closes on Nepal Government BS holidays. Office Closed shows both AD &amp; BS in red; Office Open keeps AD black and BS red.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
+          <label className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 cursor-pointer">
+            <input type="checkbox" checked={notifyStaff} onChange={(e) => setNotifyStaff(e.target.checked)} />
+            Notify active staff
+          </label>
+          <input
+            type="month"
+            value={scheduleMonth}
+            onChange={(e) => setScheduleMonth(e.target.value)}
+            className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 outline-none focus:border-teal-600"
+          />
+        </div>
+      </div>
+
+      {holidaysLoading ? (
+        <p className="mt-4 text-xs text-slate-400">Loading month holidays…</p>
+      ) : holidays.length === 0 ? (
+        <p className="mt-4 text-xs text-slate-400">No holidays found for {scheduleMonth}.</p>
+      ) : (
+        <div className="mt-4 divide-y divide-slate-100 rounded-xl border border-slate-200">
+          {holidays.map((holiday) => {
+            const isClosed = holiday.isOfficeClosed !== false;
+            const busy = togglingId === holiday.id;
+            return (
+              <div key={holiday.id} className="flex flex-col gap-3 p-3.5 sm:flex-row sm:items-center sm:justify-between">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className={`text-xs font-extrabold ${isClosed ? 'text-red-600' : 'text-slate-900'}`}>
+                      {holiday.adDate} AD
+                    </span>
+                    <span className="text-slate-300">·</span>
+                    <span className={`text-xs font-bold ${holiday.isGovernmentHoliday !== false ? 'text-red-600' : 'text-slate-600'}`}>
+                      {holiday.bsDate} BS
+                    </span>
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                        isClosed ? 'bg-red-50 text-red-700' : 'bg-slate-900 text-white'
+                      }`}
+                    >
+                      {isClosed ? 'Office Closed' : 'Office Open'}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-xs font-bold text-slate-900">
+                    {holiday.titleEn}
+                    {holiday.titleNp ? <span className="ml-1.5 font-medium text-slate-500">({holiday.titleNp})</span> : null}
+                  </p>
+                </div>
+
+                <div className="flex shrink-0 items-center gap-1.5">
+                  <button
+                    type="button"
+                    disabled={busy || isClosed}
+                    onClick={() => void handleToggleOfficeClosed(holiday, true)}
+                    className={`rounded-lg px-3 py-1.5 text-xs font-bold border transition ${
+                      isClosed
+                        ? 'border-red-600 bg-red-600 text-white'
+                        : 'border-slate-200 bg-white text-slate-700 hover:border-red-300 hover:bg-red-50 hover:text-red-700'
+                    }`}
+                  >
+                    Office Closed
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy || !isClosed}
+                    onClick={() => void handleToggleOfficeClosed(holiday, false)}
+                    className={`rounded-lg px-3 py-1.5 text-xs font-bold border transition ${
+                      !isClosed
+                        ? 'border-slate-900 bg-slate-900 text-white'
+                        : 'border-slate-200 bg-white text-slate-700 hover:border-slate-400 hover:bg-slate-100'
+                    }`}
+                  >
+                    Office Open
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+      {scheduleResult && <p className="mt-3 text-xs font-medium text-teal-800">{scheduleResult}</p>}
+    </section>
+
     <div className="grid gap-6 xl:grid-cols-2">
       <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
         <div className="flex items-center gap-2"><Upload className="h-4 w-4 text-indigo-600" /><h3 className="text-sm font-bold text-slate-900">Import public holidays</h3></div>
@@ -196,6 +345,8 @@ export default function CalendarAdminModule({ employees }: { employees: Employee
             {holidayDraft.applicability !== 'all' ? <input value={holidayDraft.applicabilityValue} onChange={(input) => setHolidayDraft({ ...holidayDraft, applicabilityValue: input.target.value })} placeholder={holidayDraft.applicability === 'branchLocation' ? 'Branch name *' : holidayDraft.applicability === 'religion' ? 'Religion *' : 'Gender, e.g. female *'} className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs outline-none focus:border-indigo-400" /> : <label className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700"><input type="checkbox" checked={holidayDraft.isPaidHoliday} onChange={(input) => setHolidayDraft({ ...holidayDraft, isPaidHoliday: input.target.checked })} /> Paid holiday</label>}
             <select value={holidayDraft.verificationStatus} onChange={(input) => setHolidayDraft({ ...holidayDraft, verificationStatus: input.target.value as HolidayDraft['verificationStatus'] })} className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs"><option value="VERIFIED">Verified</option><option value="UNVERIFIED">Needs verification</option></select>
             {holidayDraft.applicability !== 'all' && <label className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700"><input type="checkbox" checked={holidayDraft.isPaidHoliday} onChange={(input) => setHolidayDraft({ ...holidayDraft, isPaidHoliday: input.target.checked })} /> Paid holiday</label>}
+            <label className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700"><input type="checkbox" checked={holidayDraft.isGovernmentHoliday} onChange={(input) => setHolidayDraft({ ...holidayDraft, isGovernmentHoliday: input.target.checked })} /> BS Govt Holiday (BS Red)</label>
+            <label className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700"><input type="checkbox" checked={holidayDraft.isOfficeClosed} onChange={(input) => setHolidayDraft({ ...holidayDraft, isOfficeClosed: input.target.checked })} /> Close Office (AD Red)</label>
           </div>
           <button type="button" onClick={addHolidayDraft} className="mt-3 rounded-lg border border-indigo-200 bg-white px-3 py-2 text-xs font-bold text-indigo-700 hover:bg-indigo-100">Add record to JSON</button>
         </div>

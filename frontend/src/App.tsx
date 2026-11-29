@@ -1,11 +1,13 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
-import { Role, AuthUser } from './types';
+import { Role, AuthUser, SystemNotification } from './types';
 import { APP_ROUTES, resolveRouteTitle, routeByTab } from './constants/routes';
 import { todayStr } from './utils/date';
 import { useWorkspaceData } from './hooks/useWorkspaceData';
 import { useDocumentTitle } from './hooks/useDocumentTitle';
 import { useNotificationSocket } from './hooks/useNotificationSocket';
+import { useChatNotifications } from './hooks/useChatNotifications';
+import { useSidebarBadges } from './hooks/useSidebarBadges';
 
 import AuthModule from './features/auth/AuthModule';
 import ResetPasswordModule from './features/auth/ResetPasswordModule';
@@ -62,7 +64,22 @@ export default function App() {
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(() => getStoredUser());
   const [currentRole, setCurrentRole] = useState<Role>(() => getStoredUser()?.role ?? 'Super Admin');
   const [showChangePassword, setShowChangePassword] = useState(false);
-  const [isSidebarExpanded, setIsSidebarExpanded] = useState(true);
+  const [isSidebarExpanded, setIsSidebarExpanded] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem('taskmandu_sidebar_expanded_v1');
+      return saved === null ? true : saved === 'true';
+    } catch {
+      return true;
+    }
+  });
+  const handleSidebarExpandedChange = useCallback((nextOpen: boolean) => {
+    setIsSidebarExpanded(nextOpen);
+    try {
+      localStorage.setItem('taskmandu_sidebar_expanded_v1', String(nextOpen));
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
   const [showInviteModal, setShowInviteModal] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const navigate = useNavigate();
@@ -97,10 +114,58 @@ export default function App() {
     };
   }, [sessionStatus]);
 
+  const activeTabEarly = matchedRoute?.id ?? 'dashboard';
+  const isChatRouteActive = location.pathname === '/chat' || location.pathname.startsWith('/chat/');
+  const canAccessChat =
+    sessionStatus === 'authenticated' &&
+    Boolean(
+      currentUser &&
+        (currentUser.role === 'Super Admin' || currentUser.permissions?.includes('chat:manage')),
+    );
+
+  const noteNewHandlerRef = useRef<(note: { authorId?: string | null }) => void>(() => {});
+  const stableOnNoteNew = useCallback((note: { authorId?: string | null }) => {
+    noteNewHandlerRef.current(note);
+  }, []);
+
+  const chatNotifs = useChatNotifications({
+    enabled: canAccessChat,
+    userId: currentUser?.id,
+    isChatRouteActive,
+    soundEnabled: notifSoundEnabled,
+  });
+
+  const sidebarBadges = useSidebarBadges({
+    enabled: sessionStatus === 'authenticated',
+    user: currentUser,
+    permissions: currentUser?.permissions ?? [],
+    activeTab: activeTabEarly,
+    notifications: workspace.notifications,
+    leaveRequests: workspace.leaveRequests,
+    onboardings: workspace.onboardings,
+    chatTotalUnread: chatNotifs.totalUnread,
+    soundEnabled: notifSoundEnabled,
+    onReadLeaveNotifications: workspace.handleMarkLeaveNotificationsRead,
+  });
+  noteNewHandlerRef.current = sidebarBadges.handleNoteNew;
+
+  const handleWsNotification = useCallback(
+    (notification: SystemNotification) => {
+      workspace.addNotificationFromWs(notification);
+      if (notification.type === 'leave') {
+        void workspace.refreshLeaves();
+      } else if (notification.type === 'task') {
+        void sidebarBadges.refreshProjectAttention();
+      }
+    },
+    [workspace.addNotificationFromWs, workspace.refreshLeaves, sidebarBadges.refreshProjectAttention],
+  );
+
   useNotificationSocket({
-    onNotification: workspace.addNotificationFromWs,
+    onNotification: handleWsNotification,
     onNotificationRead: workspace.markNotificationReadFromWs,
     onNotificationCleared: workspace.clearNotificationsFromWs,
+    onNoteNew: stableOnNoteNew,
     enabled: sessionStatus === 'authenticated',
     soundEnabled: notifSoundEnabled,
   });
@@ -294,22 +359,32 @@ export default function App() {
       {/* Primary Navigation Shell */}
       <SidebarProvider
         open={isSidebarExpanded}
-        onOpenChange={setIsSidebarExpanded}
+        onOpenChange={handleSidebarExpandedChange}
         className="flex-1 flex flex-col lg:flex-row lg:items-stretch"
       >
         <Sidebar
           onNavigate={handleSidebarNav}
+          onNavigateChatGroup={(groupId) => {
+            if (window.innerWidth < 1024) setIsSidebarExpanded(false);
+            chatNotifs.markChannelRead(groupId);
+            navigate(`/chat?group=${encodeURIComponent(groupId)}`);
+          }}
+          onOpenNotificationPrefs={() => navigate('/notifications/preferences')}
           activeTab={activeTab}
+          activeChatGroupId={chatNotifs.activeGroupId}
           permissions={effectivePermissions}
           user={currentUserNonNull}
           employees={workspace.employees}
+          chatChannels={chatNotifs.channels}
+          chatTotalUnread={chatNotifs.totalUnread}
+          badgesByTab={sidebarBadges.badgesByTab}
           onLogout={() => void handleLogout()}
           onChangePassword={() => setShowChangePassword(true)}
           onToast={showToast}
         />
 
         {/* Content Panel Area - Pristine Light Theme Style */}
-        <div className="flex-1 bg-[#F9F9FB] px-0 lg:px-8 pt-0 pb-5 lg:pb-8 space-y-6 overflow-y-auto">
+        <div className="min-w-0 flex-1 bg-[#F9F9FB] overflow-y-auto">
           <Topbar
             title={activeTabLabel}
             notifications={workspace.notifications}
@@ -319,13 +394,14 @@ export default function App() {
             onDeleteNotification={workspace.handleDeleteNotification}
             onOpenNotificationPrefs={() => navigate('/notifications/preferences')}
             onNavigateChat={() => navigate('/chat')}
+            chatUnreadCount={chatNotifs.totalUnread}
             canInvite={effectivePermissions.includes('users:invite')}
             onInvite={() => setShowInviteModal(true)}
             onToast={showToast}
           />
 
           {/* Module Router View */}
-          <div className="animate-fadeIn">
+          <div className="px-4 py-4 lg:px-5 lg:py-5">
             <Routes>
               <Route
                 path="/notifications/preferences"
@@ -466,6 +542,10 @@ export default function App() {
                       leaveRequests={workspace.leaveRequests}
                       employees={workspace.employees}
                       canApprove={effectivePermissions.includes('leaves:approve')}
+                      canManageHolidayStatus={
+                        effectivePermissions.includes('holiday:office-toggle') ||
+                        effectivePermissions.includes('holiday:manage')
+                      }
                       currentEmployeeId={currentUserNonNull.employeeId}
                       currentUserId={currentUserNonNull.id}
                       onAddLeaveRequest={workspace.handleAddLeaveRequest}
@@ -480,14 +560,23 @@ export default function App() {
               <Route
                 path="/calendar"
                 element={
-                  <CalendarModule enableLeaveSelection={false} />
+                  <CalendarModule
+                    enableLeaveSelection={false}
+                    canManageHolidayStatus={
+                      effectivePermissions.includes('holiday:office-toggle') ||
+                      effectivePermissions.includes('holiday:manage')
+                    }
+                  />
                 }
               />
 
               <Route
                 path="/admin/company-calendar"
                 element={
-                  <PermissionGate permissions={['leaves:approve']} effectivePermissions={effectivePermissions}>
+                  <PermissionGate
+                    permissions={['leaves:approve', 'holiday:manage', 'holiday:office-toggle']}
+                    effectivePermissions={effectivePermissions}
+                  >
                     <CalendarAdminModule employees={workspace.employees} />
                   </PermissionGate>
                 }
@@ -637,6 +726,10 @@ export default function App() {
                       currentRole={currentRole}
                       currentUserId={currentUserNonNull.id}
                       currentUserName={currentUserNonNull.name}
+                      unreadByGroup={chatNotifs.unreadByGroup}
+                      onActiveGroupChange={chatNotifs.setActiveGroupId}
+                      onMarkGroupRead={chatNotifs.markChannelRead}
+                      onGroupsSynced={() => void chatNotifs.refreshUnread()}
                     />
                   </PermissionGate>
                 }

@@ -15,6 +15,7 @@ interface TopbarProps {
   onDeleteNotification?: (id: string) => void;
   onOpenNotificationPrefs?: () => void;
   onNavigateChat: () => void;
+  chatUnreadCount?: number;
   canInvite: boolean;
   onInvite: () => void;
   onToast: (message: string, duration?: number) => void;
@@ -32,6 +33,7 @@ export default function Topbar({
   onDeleteNotification,
   onOpenNotificationPrefs,
   onNavigateChat,
+  chatUnreadCount = 0,
   canInvite,
   onInvite,
   onToast,
@@ -51,7 +53,7 @@ export default function Topbar({
   };
 
   return (
-    <div className="flex h-14 items-center justify-between gap-4 border-b border-slate-200/70 px-4 lg:px-0">
+    <div className="flex h-14 items-center justify-between gap-4 border-b border-slate-200/70 px-4 lg:px-5">
       {/* Breadcrumb */}
       <div className="flex min-w-0 items-center gap-2">
         <Button
@@ -104,11 +106,24 @@ export default function Topbar({
             onNavigateChat();
             onToast('Opened Group Chat workspace');
           }}
-          className={`hidden md:inline-flex ${ACTION_BUTTON_CLASS}`}
-          title="Workspace Group Chat"
-          aria-label="Open workspace group chat"
+          className={`hidden md:inline-flex ${ACTION_BUTTON_CLASS} relative`}
+          title={
+            chatUnreadCount > 0
+              ? `Workspace Group Chat (${chatUnreadCount} unread)`
+              : 'Workspace Group Chat'
+          }
+          aria-label={
+            chatUnreadCount > 0
+              ? `Open workspace group chat, ${chatUnreadCount} unread`
+              : 'Open workspace group chat'
+          }
         >
           <MessageSquare className="h-4 w-4" />
+          {chatUnreadCount > 0 && (
+            <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-600 px-1 text-[9px] font-bold leading-none text-white ring-2 ring-white tabular-nums">
+              {chatUnreadCount > 99 ? '99+' : chatUnreadCount}
+            </span>
+          )}
         </Button>
 
         {/* Notification icon & panel popup */}

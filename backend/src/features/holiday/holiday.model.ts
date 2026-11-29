@@ -13,6 +13,8 @@ const holidaySchema = new Schema(
     bsYear: { type: Number, required: true, index: true },
     category: { type: String, enum: HOLIDAY_CATEGORIES, required: true },
     applicability: { type: Schema.Types.Mixed, default: { all: true } },
+    isGovernmentHoliday: { type: Boolean, default: true },
+    isOfficeClosed: { type: Boolean, default: true, index: true },
     isPaidHoliday: { type: Boolean, default: true },
     isActive: { type: Boolean, default: true, index: true },
     source: { type: String, enum: ['MOHA_RAJPATRA', 'OFFICIAL_GOVERNMENT', 'ADMIN', 'SYSTEM'], default: 'ADMIN' },

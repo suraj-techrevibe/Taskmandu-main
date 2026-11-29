@@ -23,6 +23,7 @@ interface LeaveModuleProps {
   leaveRequests: LeaveRequest[];
   employees: Employee[];
   canApprove: boolean;
+  canManageHolidayStatus?: boolean;
   currentEmployeeId?: string | null;
   currentUserId?: string | null;
   onAddLeaveRequest: (request: Omit<LeaveRequest, 'id' | 'createdAt' | 'status' | 'employeeName'>) => Promise<boolean>;
@@ -37,6 +38,7 @@ export default function LeaveModule({
   leaveRequests,
   employees,
   canApprove,
+  canManageHolidayStatus = false,
   currentEmployeeId,
   currentUserId,
   onAddLeaveRequest,
@@ -348,6 +350,7 @@ export default function LeaveModule({
           <CalendarModule
             compact={false}
             enableLeaveSelection={Boolean(currentEmployeeId)}
+            canManageHolidayStatus={canManageHolidayStatus}
             onOpenFullCalendar={() => navigate('/calendar')}
           />
         </div>
