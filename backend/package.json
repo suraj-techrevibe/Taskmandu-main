@@ -10,6 +10,7 @@
     "start": "node dist/server.js",
     "typecheck": "tsc --noEmit",
     "seed": "tsx src/seed/seed.ts",
+    "seed:permissions": "tsx src/seed/permissions-seed.ts",
     "seed:calendar": "tsx src/seed/calendar-seed.ts",
     "seed:inventory": "tsx src/seed/inventory-seed.ts",
     "clean": "rm -rf dist"

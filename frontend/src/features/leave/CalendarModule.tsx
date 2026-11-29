@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   adToBs,
   bsMonthName,
@@ -8,6 +9,7 @@ import {
   WEEKDAYS_SHORT_NE,
 } from '@inicrea/bikram-sambat-core';
 import {
+  Building2,
   Calendar as CalendarIcon,
   CalendarDays,
   CheckCircle2,
@@ -18,19 +20,24 @@ import {
   Info,
   Loader2,
   RefreshCw,
+  ShieldCheck,
   Users,
   X,
 } from 'lucide-react';
 import {
   calculateLeaveDays,
   getCalendarEvents,
+  quickToggleDateHoliday,
+  toggleHolidayOfficeStatus,
   type CalendarEvent,
   type LeaveCalculation,
 } from '../../services/calendar';
+import { toast } from '../../services/toast';
 
 interface CalendarModuleProps {
   onRequestLeave?: (startDate: string, endDate: string) => void;
   enableLeaveSelection?: boolean;
+  canManageHolidayStatus?: boolean;
   compact?: boolean;
   onOpenFullCalendar?: () => void;
 }
@@ -185,19 +192,35 @@ function EventCardList({
   return (
     <div className="space-y-2">
       {events.map((ev) => {
+        const isOpenGovtHoliday = ev.source === 'HOLIDAY' && ev.isOfficeClosed === false;
         const cat = getCategoryConfig(ev.category);
         const IconComp = cat.icon;
+        const cardStyle = isOpenGovtHoliday
+          ? 'border-amber-200 bg-amber-50/70 text-amber-950'
+          : cat.card;
         return (
-          <div key={ev.id} className={`rounded-lg border p-2.5 transition-colors ${cat.card}`}>
+          <div key={ev.id} className={`rounded-lg border p-2.5 transition-colors ${cardStyle}`}>
             <div className="flex items-center justify-between gap-1.5">
               <span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider">
                 <IconComp className="h-3 w-3" />
-                {cat.label}
+                {isOpenGovtHoliday ? 'BS Govt Holiday · Office Open' : cat.label}
               </span>
-              {ev.isAllDay && (
-                <span className="rounded bg-white/70 px-1.5 py-0.5 text-[9px] font-semibold text-slate-600">
-                  All day
+              {ev.source === 'HOLIDAY' ? (
+                <span
+                  className={`rounded px-1.5 py-0.5 text-[9px] font-bold ${
+                    isOpenGovtHoliday
+                      ? 'bg-slate-900 text-white'
+                      : 'bg-red-600 text-white'
+                  }`}
+                >
+                  {isOpenGovtHoliday ? 'Office Open' : 'Office Closed'}
                 </span>
+              ) : (
+                ev.isAllDay && (
+                  <span className="rounded bg-white/70 px-1.5 py-0.5 text-[9px] font-semibold text-slate-600">
+                    All day
+                  </span>
+                )
               )}
             </div>
             <p className="mt-1 text-xs font-bold text-slate-900 leading-snug">{ev.title}</p>
@@ -224,6 +247,7 @@ function EventCardList({
 export default function CalendarModule({
   onRequestLeave,
   enableLeaveSelection = true,
+  canManageHolidayStatus = false,
   compact = false,
   onOpenFullCalendar,
 }: CalendarModuleProps) {
@@ -242,6 +266,12 @@ export default function CalendarModule({
   const [detailDate, setDetailDate] = useState<string | null>(null);
   const [calculation, setCalculation] = useState<LeaveCalculation | null>(null);
   const [calculating, setCalculating] = useState(false);
+  const [togglingHolidayId, setTogglingHolidayId] = useState<string | null>(null);
+  const [notifyStaffOnToggle, setNotifyStaffOnToggle] = useState(false);
+  const [quickTitleEn, setQuickTitleEn] = useState('');
+  const [quickIsGovtHoliday, setQuickIsGovtHoliday] = useState(true);
+  const [quickIsOfficeClosed, setQuickIsOfficeClosed] = useState(true);
+  const [quickSaving, setQuickSaving] = useState(false);
 
   const bounds = useMemo(() => monthBounds(month), [month]);
 
@@ -296,6 +326,65 @@ export default function CalendarModule({
       setEvents([]);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const refreshLeaveCalculation = () => {
+    if (!enableLeaveSelection || !selectedStart || !selectedEnd) return;
+    void calculateLeaveDays(selectedStart, selectedEnd)
+      .then((result) => setCalculation(result))
+      .catch(() => setCalculation(null));
+  };
+
+  const handleToggleHolidayStatus = async (holidayId: string, nextOfficeClosed: boolean) => {
+    if (!canManageHolidayStatus || togglingHolidayId) return;
+    setTogglingHolidayId(holidayId);
+    try {
+      const updated = await toggleHolidayOfficeStatus(holidayId, nextOfficeClosed, notifyStaffOnToggle);
+      setEvents((prev) =>
+        prev.map((ev) =>
+          ev.holidayId === holidayId
+            ? {
+                ...ev,
+                isOfficeClosed: updated.isOfficeClosed,
+                isGovernmentHoliday: updated.isGovernmentHoliday,
+                color: updated.isOfficeClosed ? '#ef4444' : '#f59e0b',
+              }
+            : ev,
+        ),
+      );
+      toast.success(
+        updated.isOfficeClosed
+          ? `${updated.titleEn}: Office marked Closed (AD & BS Red)`
+          : `${updated.titleEn}: Office marked Running (AD Black · BS Red)`,
+      );
+      refreshLeaveCalculation();
+    } catch {
+      // Global toast handles API error
+    } finally {
+      setTogglingHolidayId(null);
+    }
+  };
+
+  const handleQuickSaveHoliday = async () => {
+    if (!canManageHolidayStatus || !detailDate || quickSaving) return;
+    setQuickSaving(true);
+    try {
+      const created = await quickToggleDateHoliday({
+        adDate: detailDate,
+        titleEn: quickTitleEn.trim() || (quickIsGovtHoliday ? 'Nepal Govt Holiday' : 'Office Holiday'),
+        isGovernmentHoliday: quickIsGovtHoliday,
+        isOfficeClosed: quickIsOfficeClosed,
+        notifyEmployees: notifyStaffOnToggle,
+      });
+      toast.success(`Saved holiday schedule for ${created.adDate}`);
+      setQuickTitleEn('');
+      await loadEvents();
+      refreshLeaveCalculation();
+    } catch {
+      // Global toast handles API error
+    } finally {
+      setQuickSaving(false);
     }
   };
 
@@ -378,6 +467,7 @@ export default function CalendarModule({
       if (dayEvs.length === 0) return;
       const bs = adToBs(adDate);
       dayEvs.forEach((ev) => {
+        if (ev.category === 'ATTENDANCE') return;
         const key = `${adDate}-${ev.id}`;
         if (!seen.has(key)) {
           seen.add(key);
@@ -492,14 +582,39 @@ export default function CalendarModule({
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
         {/* Calendar Grid Container */}
         <section className="relative rounded-xl border border-slate-200 bg-white shadow-2xs overflow-visible">
+          {/* Dual-Calendar Legend (AD = Office Schedule · BS = Nepal Govt Calendar) */}
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-white px-4 py-2 text-[11px] text-slate-600 rounded-t-xl">
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="inline-flex items-center gap-1.5 font-medium">
+                <span className="inline-flex items-center gap-0.5 rounded bg-red-50 px-1.5 py-0.5 text-[10px] font-bold text-red-600">
+                  AD · BS
+                </span>
+                <span>Office Closed Holiday</span>
+              </span>
+              <span className="inline-flex items-center gap-1.5 font-medium">
+                <span className="inline-flex items-center gap-1 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold">
+                  <span className="text-slate-900">AD</span>
+                  <span className="text-slate-300">·</span>
+                  <span className="text-red-600">BS</span>
+                </span>
+                <span>Govt BS Holiday (Office Open)</span>
+              </span>
+            </div>
+            {canManageHolidayStatus && (
+              <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-teal-700">
+                <ShieldCheck className="h-3.5 w-3.5" />
+                Management: click a date or holiday to toggle office closure
+              </span>
+            )}
+          </div>
+
           {/* Weekday Labels Header (AD Primary, BS Secondary, Saturday Weekly Off Highlighted) */}
           <div className="grid grid-cols-7 border-b border-slate-200 bg-slate-50 text-center text-xs py-2">
             {WEEKDAY_HEADERS.map((day) => (
               <div
                 key={day.en}
-                className={`flex flex-col items-center justify-center py-1 ${
-                  day.isWeeklyOff ? 'text-red-600 font-black' : 'text-slate-800 font-bold'
-                }`}
+                className={`flex flex-col items-center justify-center py-1 ${day.isWeeklyOff ? 'text-red-600 font-black' : 'text-slate-800 font-bold'
+                  }`}
               >
                 <span className="text-sm uppercase tracking-wide">{day.en}</span>
                 <span className="text-[10px] font-medium opacity-65">{day.ne}</span>
@@ -513,12 +628,16 @@ export default function CalendarModule({
               const adDate = iso(day);
               const bs = adToBs(adDate);
               const dayEvents = eventsByDate.get(adDate) ?? [];
-              const hasHoliday = dayEvents.some(
+              const holidayEvents = dayEvents.filter(
                 (e) => e.category === 'PUBLIC_HOLIDAY' || e.category === 'NATIONAL_FESTIVAL',
               );
               const isOutside = day.getUTCMonth() !== month.getUTCMonth();
               const isTodayCell = adDate === today;
               const isSaturday = day.getUTCDay() === 6;
+              const hasClosedHoliday = holidayEvents.some((e) => e.isOfficeClosed !== false);
+              const hasBsHoliday = holidayEvents.some((e) => e.isGovernmentHoliday !== false);
+              const isOfficeClosedDay = hasClosedHoliday || isSaturday;
+              const isBsHighlightedDay = hasBsHoliday || isSaturday;
               const isDateSelected = isSelected(adDate);
               const isRangeStart = adDate === selectedStart;
               const isRangeEnd = adDate === selectedEnd;
@@ -548,23 +667,23 @@ export default function CalendarModule({
                   }}
                   onMouseEnter={() => setHoveredDate(adDate)}
                   onMouseLeave={() => setHoveredDate(null)}
-                  className={`group relative flex flex-col text-left transition-colors border-b border-r border-slate-200 p-2 ${
-                    compact ? 'min-h-[104px]' : 'min-h-[124px]'
-                  } ${
-                    isTodayCell
+                  className={`group relative flex flex-col text-left transition-colors border-b border-r border-slate-200 p-2 ${compact ? 'min-h-[104px]' : 'min-h-[124px]'
+                    } ${isTodayCell
                       ? 'bg-[#15803d] hover:bg-[#166534] text-white shadow-inner z-10'
                       : isRangeStart || isRangeEnd
-                      ? 'z-20 bg-indigo-100 ring-2 ring-inset ring-indigo-600'
-                      : isDateSelected
-                      ? 'z-10 bg-indigo-50/70'
-                      : isHovered
-                      ? 'z-30 bg-slate-100/80 shadow-xs'
-                      : isOutside
-                      ? 'opacity-40 bg-slate-50/50'
-                      : isSaturday
-                      ? 'bg-rose-50/25 hover:bg-rose-50/60'
-                      : 'bg-white hover:bg-slate-50'
-                  }`}
+                        ? 'z-20 bg-indigo-100 ring-2 ring-inset ring-indigo-600'
+                        : isDateSelected
+                          ? 'z-10 bg-indigo-50/70'
+                          : isHovered
+                            ? 'z-30 bg-slate-100/80 shadow-xs'
+                            : isOutside
+                              ? 'opacity-40 bg-slate-50/50'
+                              : isSaturday
+                                ? 'bg-rose-50/25 hover:bg-rose-50/60'
+                                : hasClosedHoliday
+                                  ? 'bg-red-50/25 hover:bg-red-50/50'
+                                  : 'bg-white hover:bg-slate-50'
+                    }`}
                 >
                   {/* Top Row: Optional Today / BS Month Transition Tag (Left) + Secondary BS Day (Right) */}
                   <div className="flex items-center justify-between gap-1 leading-none w-full">
@@ -583,33 +702,41 @@ export default function CalendarModule({
                       ) : null}
                     </div>
 
-                    {/* Secondary BS Day in top right */}
+                    {/* Secondary BS Day in top right (Red on Nepal govt BS holiday or Saturday) */}
                     <span
                       title={bsDual.en}
-                      className={`text-xs font-semibold shrink-0 ${
-                        isTodayCell
-                          ? 'text-white/90'
-                          : isRangeStart || isRangeEnd
-                          ? 'text-indigo-900'
-                          : 'text-slate-400 group-hover:text-slate-600'
-                      }`}
+                      className={`text-xs shrink-0 ${isTodayCell
+                          ? isBsHighlightedDay
+                            ? 'rounded bg-red-600 px-1 py-0.5 font-bold text-white'
+                            : 'font-semibold text-white/90'
+                          : isOutside
+                            ? isBsHighlightedDay
+                              ? 'font-semibold text-red-400'
+                              : 'font-semibold text-slate-400'
+                            : isBsHighlightedDay
+                              ? 'font-bold text-red-600'
+                              : isRangeStart || isRangeEnd
+                                ? 'font-semibold text-indigo-900'
+                                : 'font-semibold text-slate-400 group-hover:text-slate-600'
+                        }`}
                     >
                       {toNepaliDigits(String(bs.day))}
                     </span>
                   </div>
 
-                  {/* Center: Large Primary Gregorian AD Day Number */}
+                  {/* Center: Large Primary Gregorian AD Day Number (Red when Office Closed, Black when BS Govt Holiday Only) */}
                   <div className="my-1 flex items-baseline justify-center w-full">
                     <span
-                      className={`text-2xl font-black tracking-tight ${
-                        isTodayCell
+                      className={`text-2xl font-black tracking-tight ${isTodayCell
                           ? 'text-white'
                           : isOutside
-                          ? 'text-slate-400'
-                          : hasHoliday || isSaturday
-                          ? 'text-red-600'
-                          : 'text-slate-800'
-                      }`}
+                            ? 'text-slate-400'
+                            : isOfficeClosedDay
+                              ? 'text-red-600'
+                              : hasBsHoliday
+                                ? 'text-slate-950'
+                                : 'text-slate-800'
+                        }`}
                     >
                       {day.getUTCDate()}
                     </span>
@@ -618,23 +745,39 @@ export default function CalendarModule({
                   {/* Bottom Area: English-First Event & Leave Pills directly below date */}
                   <div className="mt-auto w-full space-y-1 pt-1">
                     {dayEvents.slice(0, 2).map((ev) => {
+                      const isOpenGovtHoliday = ev.source === 'HOLIDAY' && ev.isOfficeClosed === false;
                       const cat = getCategoryConfig(ev.category);
                       return (
                         <div
                           key={`${adDate}-${ev.id}`}
-                          title={`${ev.title}${ev.titleNp ? ` · ${ev.titleNp}` : ''}`}
-                          className={`flex items-center gap-1 truncate rounded-md border px-1.5 py-0.5 text-[10px] font-semibold leading-tight ${
-                            isTodayCell
-                              ? 'border-white/30 bg-white/20 text-white backdrop-blur-2xs'
-                              : cat.chip
+                          title={`${ev.title}${ev.titleNp ? ` · ${ev.titleNp}` : ''}${
+                            ev.source === 'HOLIDAY'
+                              ? isOpenGovtHoliday
+                                ? ' (Office Open)'
+                                : ' (Office Closed)'
+                              : ''
                           }`}
+                          className={`flex items-center gap-1 truncate rounded-md border px-1.5 py-0.5 text-[10px] font-semibold leading-tight ${isTodayCell
+                              ? 'border-white/30 bg-white/20 text-white backdrop-blur-2xs'
+                              : isOpenGovtHoliday
+                                ? 'border-amber-200 bg-amber-50 text-amber-900'
+                                : cat.chip
+                            }`}
                         >
                           <span
-                            className={`h-1.5 w-1.5 rounded-full shrink-0 ${
-                              isTodayCell ? 'bg-white' : cat.dot
-                            }`}
+                            className={`h-1.5 w-1.5 rounded-full shrink-0 ${isTodayCell
+                                ? 'bg-white'
+                                : isOpenGovtHoliday
+                                  ? 'bg-red-500'
+                                  : cat.dot
+                              }`}
                           />
                           <span className="truncate">{ev.title}</span>
+                          {isOpenGovtHoliday && !isTodayCell && (
+                            <span className="ml-auto shrink-0 rounded bg-slate-900/10 px-1 text-[8px] font-bold text-slate-700">
+                              Open
+                            </span>
+                          )}
                         </div>
                       );
                     })}
@@ -645,11 +788,10 @@ export default function CalendarModule({
                           e.stopPropagation();
                           setDetailDate(adDate);
                         }}
-                        className={`inline-flex items-center rounded px-1.5 py-0.5 text-[9px] font-bold cursor-pointer transition ${
-                          isTodayCell
+                        className={`inline-flex items-center rounded px-1.5 py-0.5 text-[9px] font-bold cursor-pointer transition ${isTodayCell
                             ? 'bg-white/20 text-white hover:bg-white/30'
                             : 'bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900'
-                        }`}
+                          }`}
                       >
                         +{dayEvents.length - 2} more
                       </div>
@@ -697,11 +839,10 @@ export default function CalendarModule({
             <button
               type="button"
               onClick={() => setActiveTab('events')}
-              className={`flex-1 rounded-lg py-1.5 text-xs font-bold transition ${
-                activeTab === 'events'
+              className={`flex-1 rounded-lg py-1.5 text-xs font-bold transition ${activeTab === 'events'
                   ? 'bg-white text-slate-900 shadow-2xs'
                   : 'text-slate-600 hover:text-slate-900'
-              }`}
+                }`}
             >
               Events & Holidays ({currentMonthEvents.length})
             </button>
@@ -709,11 +850,10 @@ export default function CalendarModule({
               <button
                 type="button"
                 onClick={() => setActiveTab('leave')}
-                className={`flex-1 rounded-lg py-1.5 text-xs font-bold transition ${
-                  activeTab === 'leave'
+                className={`flex-1 rounded-lg py-1.5 text-xs font-bold transition ${activeTab === 'leave'
                     ? 'bg-white text-slate-900 shadow-2xs'
                     : 'text-slate-600 hover:text-slate-900'
-                }`}
+                  }`}
               >
                 Leave Calculator
               </button>
@@ -762,6 +902,8 @@ export default function CalendarModule({
                   {currentMonthEvents.map(({ event, adDate, dayObj, bs }) => {
                     const cat = getCategoryConfig(event.category);
                     const bsNeMonth = BS_MONTHS_NE[bs.month - 1] ?? bsMonthName(bs.month);
+                    const isHolidayEvent = event.source === 'HOLIDAY' && Boolean(event.holidayId);
+                    const isOpenGovtHoliday = isHolidayEvent && event.isOfficeClosed === false;
                     return (
                       <div
                         key={`sidebar-${adDate}-${event.id}`}
@@ -770,7 +912,11 @@ export default function CalendarModule({
                       >
                         <div className="flex items-center justify-between gap-2">
                           <div className="flex items-center gap-2.5 min-w-0">
-                            <span className={`h-2.5 w-2.5 rounded-full shrink-0 ${cat.dot}`} />
+                            <span
+                              className={`h-2.5 w-2.5 rounded-full shrink-0 ${
+                                isOpenGovtHoliday ? 'bg-red-500' : cat.dot
+                              }`}
+                            />
                             <div className="min-w-0">
                               <p className="text-xs font-bold text-slate-900 truncate group-hover:text-red-700 transition">
                                 {event.title}
@@ -784,18 +930,67 @@ export default function CalendarModule({
                           </div>
 
                           <div className="text-right shrink-0">
-                            <p className="text-xs font-black text-slate-800">
+                            <p
+                              className={`text-xs font-black ${
+                                isHolidayEvent
+                                  ? isOpenGovtHoliday
+                                    ? 'text-slate-900'
+                                    : 'text-red-600'
+                                  : 'text-slate-800'
+                              }`}
+                            >
                               {dayObj.getUTCDate()}{' '}
                               {dayObj.toLocaleDateString('en-US', {
                                 month: 'short',
                                 timeZone: 'UTC',
                               })}
                             </p>
-                            <p className="text-[10px] text-slate-400">
+                            <p
+                              className={`text-[10px] ${
+                                isHolidayEvent && event.isGovernmentHoliday !== false
+                                  ? 'font-semibold text-red-600'
+                                  : 'text-slate-400'
+                              }`}
+                            >
                               {toNepaliDigits(String(bs.day))} {bsNeMonth}
                             </p>
                           </div>
                         </div>
+
+                        {isHolidayEvent && (
+                          <div className="mt-2 flex items-center justify-between gap-2 border-t border-slate-200/70 pt-1.5">
+                            <span
+                              className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                                isOpenGovtHoliday
+                                  ? 'bg-slate-900 text-white'
+                                  : 'bg-red-100 text-red-700'
+                              }`}
+                            >
+                              {isOpenGovtHoliday ? 'Office Open (AD Black)' : 'Office Closed (AD & BS Red)'}
+                            </span>
+
+                            {canManageHolidayStatus && event.holidayId && (
+                              <button
+                                type="button"
+                                disabled={togglingHolidayId === event.holidayId}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  void handleToggleHolidayStatus(
+                                    event.holidayId!,
+                                    isOpenGovtHoliday,
+                                  );
+                                }}
+                                className="rounded border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-bold text-slate-700 hover:border-teal-600 hover:bg-teal-50 hover:text-teal-800 disabled:opacity-50"
+                              >
+                                {togglingHolidayId === event.holidayId
+                                  ? 'Saving…'
+                                  : isOpenGovtHoliday
+                                    ? 'Close Office'
+                                    : 'Keep Office Open'}
+                              </button>
+                            )}
+                          </div>
+                        )}
                       </div>
                     );
                   })}
@@ -913,7 +1108,7 @@ export default function CalendarModule({
       </div>
 
       {/* Day Details Modal */}
-      {detailDate && (
+      {detailDate && createPortal(
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4 backdrop-blur-2xs"
           role="presentation"
@@ -969,6 +1164,109 @@ export default function CalendarModule({
               <EventCardList events={detailEvents} />
             </div>
 
+            {canManageHolidayStatus && (
+              <div className="mt-5 rounded-xl border border-teal-200 bg-teal-50/40 p-3.5 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-bold text-teal-900">
+                    <Building2 className="h-4 w-4 text-teal-700" />
+                    Management Holiday Office Control
+                  </span>
+                  <label className="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-700 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={notifyStaffOnToggle}
+                      onChange={(e) => setNotifyStaffOnToggle(e.target.checked)}
+                    />
+                    Notify staff
+                  </label>
+                </div>
+
+                {detailEvents.some((ev) => ev.source === 'HOLIDAY' && ev.holidayId) ? (
+                  <div className="space-y-2">
+                    {detailEvents
+                      .filter((ev) => ev.source === 'HOLIDAY' && ev.holidayId)
+                      .map((ev) => {
+                        const isClosed = ev.isOfficeClosed !== false;
+                        const busy = togglingHolidayId === ev.holidayId;
+                        return (
+                          <div
+                            key={`toggle-${ev.holidayId}`}
+                            className="rounded-lg border border-slate-200 bg-white p-2.5 space-y-2"
+                          >
+                            <p className="text-xs font-bold text-slate-900">{ev.title}</p>
+                            <div className="grid grid-cols-2 gap-2">
+                              <button
+                                type="button"
+                                disabled={busy || isClosed}
+                                onClick={() => void handleToggleHolidayStatus(ev.holidayId!, true)}
+                                className={`rounded-lg px-2.5 py-2 text-xs font-bold border transition ${
+                                  isClosed
+                                    ? 'border-red-600 bg-red-600 text-white'
+                                    : 'border-slate-200 bg-white text-slate-700 hover:border-red-300 hover:bg-red-50 hover:text-red-700'
+                                }`}
+                              >
+                                Office Closed (AD &amp; BS Red)
+                              </button>
+                              <button
+                                type="button"
+                                disabled={busy || !isClosed}
+                                onClick={() => void handleToggleHolidayStatus(ev.holidayId!, false)}
+                                className={`rounded-lg px-2.5 py-2 text-xs font-bold border transition ${
+                                  !isClosed
+                                    ? 'border-slate-900 bg-slate-900 text-white'
+                                    : 'border-slate-200 bg-white text-slate-700 hover:border-slate-400 hover:bg-slate-100'
+                                }`}
+                              >
+                                Office Open (AD Black · BS Red)
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                  </div>
+                ) : (
+                  <div className="rounded-lg border border-slate-200 bg-white p-3 space-y-2.5">
+                    <p className="text-[11px] font-semibold text-slate-600">
+                      No holiday on this date yet. Trigger a holiday / office closure rule:
+                    </p>
+                    <input
+                      type="text"
+                      value={quickTitleEn}
+                      onChange={(e) => setQuickTitleEn(e.target.value)}
+                      placeholder="Holiday title (e.g. Ghode Jatra / Company Holiday)"
+                      className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs outline-none focus:border-teal-600"
+                    />
+                    <div className="flex flex-wrap gap-3 text-[11px] font-medium text-slate-700">
+                      <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={quickIsGovtHoliday}
+                          onChange={(e) => setQuickIsGovtHoliday(e.target.checked)}
+                        />
+                        BS Govt Holiday (BS Red)
+                      </label>
+                      <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={quickIsOfficeClosed}
+                          onChange={(e) => setQuickIsOfficeClosed(e.target.checked)}
+                        />
+                        Close Office (AD Red)
+                      </label>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={quickSaving}
+                      onClick={() => void handleQuickSaveHoliday()}
+                      className="rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-bold text-white hover:bg-teal-800 disabled:opacity-50"
+                    >
+                      {quickSaving ? 'Saving…' : 'Save Holiday Schedule'}
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+
             {enableLeaveSelection && (
               <div className="mt-6 border-t border-slate-100 pt-4 flex justify-end gap-2">
                 <button
@@ -984,7 +1282,8 @@ export default function CalendarModule({
               </div>
             )}
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   );

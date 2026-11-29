@@ -1,7 +1,8 @@
-import { apiGet, apiPost } from './http';
+import { apiGet, apiPatch, apiPost } from './http';
 
 export interface CalendarEvent {
   id: string;
+  holidayId?: string;
   title: string;
   titleNp?: string;
   description?: string;
@@ -11,6 +12,8 @@ export interface CalendarEvent {
   startDateBs: string;
   endDateBs: string;
   isAllDay: boolean;
+  isGovernmentHoliday?: boolean;
+  isOfficeClosed?: boolean;
   startTime?: string | null;
   endTime?: string | null;
   color: string;
@@ -18,8 +21,54 @@ export interface CalendarEvent {
   status?: string;
 }
 
+export interface HolidayRecord {
+  id: string;
+  _id?: string;
+  titleEn: string;
+  titleNp?: string;
+  description?: string;
+  adDate: string;
+  endAdDate?: string | null;
+  bsDate: string;
+  endBsDate?: string | null;
+  bsYear: number;
+  category: string;
+  source: string;
+  isGovernmentHoliday: boolean;
+  isOfficeClosed: boolean;
+  isPaidHoliday: boolean;
+  isApplicable?: boolean;
+}
+
 export async function getCalendarEvents(from: string, to: string): Promise<CalendarEvent[]> {
   return apiGet<CalendarEvent[]>(`/calendar/events?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`);
+}
+
+export async function listHolidays(from: string, to: string): Promise<HolidayRecord[]> {
+  return apiGet<HolidayRecord[]>(`/holidays?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`);
+}
+
+export async function toggleHolidayOfficeStatus(
+  holidayId: string,
+  isOfficeClosed: boolean,
+  notifyEmployees = false,
+): Promise<HolidayRecord> {
+  return apiPatch<HolidayRecord>(`/holidays/${encodeURIComponent(holidayId)}/office-status`, {
+    isOfficeClosed,
+    notifyEmployees,
+  });
+}
+
+export async function quickToggleDateHoliday(input: {
+  adDate?: string;
+  bsDate?: string;
+  titleEn?: string;
+  titleNp?: string;
+  isGovernmentHoliday?: boolean;
+  isOfficeClosed: boolean;
+  notifyEmployees?: boolean;
+}): Promise<HolidayRecord> {
+  return apiPost<HolidayRecord>('/holidays/quick-toggle', input);
 }
 
 export async function importHolidays(records: unknown[]): Promise<{ created: number; updated: number; skipped: number; errors: string[] }> {

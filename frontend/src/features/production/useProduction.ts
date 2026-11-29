@@ -41,7 +41,7 @@ export function useProductionDesigners(enabled = true) {
   return { designers, loadingDesigners };
 }
 
-export function useProductionDesigns(businessId: string | null, productionDate = '') {
+export function useProductionDesigns(businessId: string | null, productionDate = '', archived = false) {
   const [designs, setDesigns] = useState<ProductionDesignDoc[]>([]);
   const [loading, setLoading] = useState(true);
   const [savingId, setSavingId] = useState<string | null>(null);
@@ -50,7 +50,7 @@ export function useProductionDesigns(businessId: string | null, productionDate =
     if (!businessId) { setDesigns([]); setLoading(false); return; }
     let cancelled = false;
     setLoading(true);
-    productionApi.listProductionDesigns({ businessId, productionDate: productionDate || undefined, limit: 100 }).then((rows) => {
+    productionApi.listProductionDesigns({ businessId, productionDate: productionDate || undefined, archived, limit: 100 }).then((rows) => {
       if (!cancelled) setDesigns(rows);
     }).catch(() => {
       if (!cancelled) toast.error('Could not load production designs');
@@ -58,7 +58,7 @@ export function useProductionDesigns(businessId: string | null, productionDate =
       if (!cancelled) setLoading(false);
     });
     return () => { cancelled = true; };
-  }, [businessId, productionDate]);
+  }, [businessId, productionDate, archived]);
 
   const mutate = async (id: string, fn: () => Promise<ProductionDesignDoc>, message?: string) => {
     setSavingId(id);
@@ -87,6 +87,8 @@ export interface ProductionFilters {
   setSearch: (v: string) => void;
   productionDate: string;
   setProductionDate: (v: string) => void;
+  archiveView: 'active' | 'archived';
+  setArchiveView: (v: 'active' | 'archived') => void;
   user: AuthUser;
 }
 
@@ -99,6 +101,7 @@ export function useProductionFilters(user: AuthUser, businessNames: string[]) {
   const [fDesigner, setFDesigner] = useState('All');
   const [search, setSearch] = useState('');
   const [productionDate, setProductionDate] = useState('');
+  const [archiveView, setArchiveView] = useState<'active' | 'archived'>('active');
   const queryBusiness = location.pathname === '/production'
     ? new URLSearchParams(location.search).get('tab')
     : null;
@@ -113,7 +116,7 @@ export function useProductionFilters(user: AuthUser, businessNames: string[]) {
         : businessNames[0];
     if (business !== restoredBusiness) setBusiness(restoredBusiness);
   }, [business, businessNames, queryBusiness]);
-  return { business, setBusiness, lens, setLens, fCampaign, setFCampaign, fStatus, setFStatus, fDesigner, setFDesigner, search, setSearch, productionDate, setProductionDate, user };
+  return { business, setBusiness, lens, setLens, fCampaign, setFCampaign, fStatus, setFStatus, fDesigner, setFDesigner, search, setSearch, productionDate, setProductionDate, archiveView, setArchiveView, user };
 }
 
 export function useProductionGroups(designs: ProductionDesignDoc[], f: Pick<ProductionFilters, 'business' | 'fCampaign' | 'fStatus' | 'fDesigner' | 'search'>, businessId: string | null) {

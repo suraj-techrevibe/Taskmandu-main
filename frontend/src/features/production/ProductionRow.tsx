@@ -70,8 +70,8 @@ export function IndexCell({ row, index, a }: { row: ProductionDesignDoc; index: 
         <span className="text-[11px] font-semibold text-slate-500">{date || '—'}</span>
       </div>
       <div className="mt-1 flex gap-1">
-        <button type="button" onClick={() => a.onEdit(row)} disabled={!a.canManage || !a.isBoss || a.busy} title="Edit design" className="rounded bg-teal-50 px-1 py-1 text-teal-700 transition-colors hover:bg-teal-100 disabled:cursor-not-allowed disabled:opacity-30"><Pencil className="h-3.5 w-3.5" /></button>
-        <button type="button" onClick={() => a.onMove(row)} disabled={!a.canManage || !a.isBoss || a.busy} title="Move to another business" className="rounded bg-amber-50 px-1 py-1 text-amber-700 transition-colors hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-30"><ArrowRightLeft className="h-3.5 w-3.5" /></button>
+        <button type="button" onClick={() => a.onEdit(row)} disabled={!a.canManage || !a.isBoss || a.busy || Boolean(row.isArchived)} title={row.isArchived ? 'Restore campaign to edit' : 'Edit design'} className="rounded bg-teal-50 px-1 py-1 text-teal-700 transition-colors hover:bg-teal-100 disabled:cursor-not-allowed disabled:opacity-30"><Pencil className="h-3.5 w-3.5" /></button>
+        <button type="button" onClick={() => a.onMove(row)} disabled={!a.canManage || !a.isBoss || a.busy || Boolean(row.isArchived)} title={row.isArchived ? 'Restore campaign to move' : 'Move to another business'} className="rounded bg-amber-50 px-1 py-1 text-amber-700 transition-colors hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-30"><ArrowRightLeft className="h-3.5 w-3.5" /></button>
         <button type="button" onClick={() => a.onDelete(row)} disabled={!a.canManage || !a.isBoss || a.busy} title="Delete design" className="rounded bg-rose-50 px-1 py-1 text-rose-500 transition-colors hover:bg-rose-100 hover:text-rose-700 disabled:cursor-not-allowed disabled:opacity-30"><Trash2 className="h-3.5 w-3.5" /></button>
       </div>
     </div>

@@ -50,3 +50,23 @@ export const convertDate = catchAsync(async (req: Request, res: Response) => {
     throw ApiError.badRequest('from must be AD or BS');
   }
 });
+
+export const toggleOfficeStatus = catchAsync(async (req: Request, res: Response) => {
+  const body = req.body as { isOfficeClosed: boolean; notifyEmployees?: boolean };
+  const holiday = await holidayService.toggleHolidayOfficeStatus(req.params.id, body, req.user!.id);
+  res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Holiday office status updated', holiday));
+});
+
+export const quickToggleHoliday = catchAsync(async (req: Request, res: Response) => {
+  const body = req.body as {
+    adDate?: string;
+    bsDate?: string;
+    titleEn?: string;
+    titleNp?: string;
+    isGovernmentHoliday?: boolean;
+    isOfficeClosed: boolean;
+    notifyEmployees?: boolean;
+  };
+  const holiday = await holidayService.quickToggleDateHoliday(body, req.user!.id);
+  res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Holiday schedule updated', holiday));
+});

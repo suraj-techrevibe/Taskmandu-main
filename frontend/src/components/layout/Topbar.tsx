@@ -51,7 +51,7 @@ export default function Topbar({
   };
 
   return (
-    <div className="flex h-14 items-center justify-between gap-4 border-b border-slate-200/70 px-4 lg:px-0">
+    <div className="flex h-14 items-center justify-between gap-4 border-b border-slate-200/70 px-4 lg:px-5">
       {/* Breadcrumb */}
       <div className="flex min-w-0 items-center gap-2">
         <Button

@@ -76,6 +76,8 @@ export interface ProductionDesignDoc {
   finalPath: string;
   finalName: string;
   publishDate: string;
+  isArchived?: boolean;
+  archivedAt?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -118,6 +120,8 @@ function mapDesign(doc: Record<string, any>): ProductionDesignDoc {
     finalPath: doc.finalPath ?? '',
     finalName: doc.finalName ?? '',
     publishDate: doc.publishDate ?? '',
+    isArchived: Boolean(doc.isArchived),
+    archivedAt: doc.archivedAt ?? null,
     createdAt: doc.createdAt,
     updatedAt: doc.updatedAt,
   };
@@ -130,6 +134,7 @@ export interface ListProductionParams {
   designer?: string;
   productionDate?: string;
   search?: string;
+  archived?: boolean;
   limit?: number;
 }
 
@@ -141,6 +146,7 @@ export async function listProductionDesigns(params: ListProductionParams = {}): 
   if (params.designer) query.set('designer', params.designer);
   if (params.productionDate) query.set('productionDate', params.productionDate);
   if (params.search) query.set('search', params.search);
+  if (params.archived !== undefined) query.set('archived', params.archived ? 'true' : 'false');
   const limit = Math.min(Math.max(params.limit ?? 100, 1), 100);
   query.set('limit', String(limit));
   const suffix = query.toString() ? `?${query.toString()}` : '';
@@ -204,6 +210,18 @@ export async function deleteProductionCampaign(businessId: string, campaign: str
 export async function renameProductionCampaign(businessId: string, campaign: string, name: string): Promise<number> {
   const query = new URLSearchParams({ businessId, campaign });
   const data = await apiPatch<{ updatedCount: number }>(`/production/campaign?${query.toString()}`, { name });
+  return data.updatedCount;
+}
+
+export async function archiveProductionCampaign(
+  businessId: string,
+  campaign: string,
+  isArchived: boolean,
+): Promise<number> {
+  const query = new URLSearchParams({ businessId, campaign });
+  const data = await apiPatch<{ updatedCount: number }>(`/production/campaign/archive?${query.toString()}`, {
+    isArchived,
+  });
   return data.updatedCount;
 }
 

@@ -1,32 +1,38 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { AuthUser, Employee } from '../../types';
 import {
-  BarChart3,
-  Bookmark,
-  Boxes,
-  Briefcase,
+  Activity,
+  Bell,
+  BriefcaseBusiness,
   Building2,
-  Calendar,
+  CalendarCheck2,
+  CalendarCog,
+  CalendarDays,
+  CalendarOff,
   ChevronDown,
-  Clock,
-  Key,
-  KeyRound,
+  ChevronLeft,
+  ChevronRight,
+  ChevronsUpDown,
+  ContactRound,
+  FolderKanban,
   Layers,
+  LayoutDashboard,
   Loader2,
+  LockKeyhole,
   LogOut,
   Megaphone,
-  MessageSquare,
-  PanelLeftClose,
-  PanelLeftOpen,
+  MessageSquareText,
+  Package,
+  Plug,
   Search,
-  Shield,
+  Settings,
   ShieldCheck,
-  Umbrella,
-  UserCog,
+  StickyNote,
+  UserMinus,
+  UserPlus,
   UserRound,
   Users,
-  Workflow,
   X,
 } from 'lucide-react';
 import BusinessBar from '../../features/production/BusinessBar';
@@ -36,20 +42,19 @@ import { useProductionContext } from '../../features/production/ProductionContex
 import { Badge } from '@/src/components/ui/badge';
 import { Button } from '@/src/components/ui/button';
 import { Input } from '@/src/components/ui/input';
+import { Popover, PopoverContent, PopoverTrigger } from '@/src/components/ui/popover';
 import {
   Sidebar as SidebarPrimitive,
   SidebarContent,
   SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
-  SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
   SidebarMenuAction,
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarRail,
-  SidebarSeparator,
   useSidebar,
 } from '@/src/components/ui/sidebar';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/src/components/ui/tooltip';
@@ -57,6 +62,7 @@ import { cn } from '@/src/lib/utils';
 
 interface SidebarProps {
   onNavigate: (tabId: string) => void;
+  onOpenNotificationPrefs?: () => void;
   activeTab: string;
   permissions: string[];
   user: AuthUser;
@@ -71,68 +77,79 @@ interface SearchItem {
   name: string;
   type: string;
   tab: string;
+  unreadCount?: number;
 }
 
 const QUEUE_BOARD_ROLES = ['Super Admin'];
+const SECTION_STORAGE_KEY = 'taskmandu_sidebar_sections_v1';
 
 const NAV_GROUPS: {
+  id: string;
   section: string;
   items: { id: string; label: string; icon: React.ReactNode; permissions: string[]; roles?: string[] }[];
 }[] = [
   {
-    section: 'Main Menu',
+    id: 'workspace',
+    section: 'Workspace',
     items: [
-      { id: 'profile', label: 'My Profile', icon: <UserRound />, permissions: [] },
-      { id: 'dashboard', label: 'Dashboard', icon: <BarChart3 />, permissions: ['dashboard:view'] },
-      { id: 'projects', label: 'Projects', icon: <Layers />, permissions: ['projects:view'] },
+      { id: 'dashboard', label: 'Dashboard', icon: <LayoutDashboard />, permissions: ['dashboard:view'] },
+      { id: 'projects', label: 'Projects', icon: <FolderKanban />, permissions: ['projects:view'] },
       { id: 'production', label: 'Production', icon: <Layers />, permissions: ['production:view'] },
-      { id: 'inventory', label: 'Inventory', icon: <Boxes />, permissions: ['inventory:view'] },
-      { id: 'notes', label: 'Notes', icon: <Bookmark />, permissions: ['notes:view'] },
-      { id: 'chat', label: 'Group Chat', icon: <MessageSquare />, permissions: ['chat:manage'] },
+      { id: 'inventory', label: 'Inventory', icon: <Package />, permissions: ['inventory:view'] },
+      { id: 'notes', label: 'Notes', icon: <StickyNote />, permissions: ['notes:view'] },
+      { id: 'chat', label: 'Group Chat', icon: <MessageSquareText />, permissions: ['chat:manage'] },
     ],
   },
   {
-    section: 'Workforce Modules',
+    id: 'hr',
+    section: 'HR & People',
     items: [
-      { id: 'roster', label: 'Employee Roster', icon: <Calendar />, permissions: ['rosters:view'] },
-      { id: 'attendance', label: 'Attendance Check-In', icon: <Clock />, permissions: ['attendance:view'] },
+      { id: 'attendance', label: 'Attendance Check-In', icon: <CalendarCheck2 />, permissions: ['attendance:view'] },
+      { id: 'leave', label: 'Leave Management', icon: <CalendarOff />, permissions: ['leaves:view'] },
+      { id: 'calendar', label: 'Company Calendar', icon: <CalendarDays />, permissions: [] },
+      { id: 'roster', label: 'Employee Roster', icon: <ContactRound />, permissions: ['rosters:view'] },
       { id: 'departments', label: 'Departments', icon: <Building2 />, permissions: ['departments:view'] },
-      { id: 'leave', label: 'Leave Management', icon: <Umbrella />, permissions: ['leaves:view'] },
-      { id: 'calendar', label: 'Company Calendar', icon: <Calendar />, permissions: [] },
-      { id: 'onboarding', label: 'Employee Onboarding', icon: <Users />, permissions: ['onboarding:manage'] },
-      { id: 'offboarding', label: 'Exit / Offboarding', icon: <LogOut />, permissions: ['offboarding:view'] },
-      { id: 'recruitment', label: 'Recruitment & Job Apps', icon: <Briefcase />, permissions: ['recruitment:view'] },
+      { id: 'onboarding', label: 'Employee Onboarding', icon: <UserPlus />, permissions: ['onboarding:manage'] },
+      { id: 'offboarding', label: 'Exit / Offboarding', icon: <UserMinus />, permissions: ['offboarding:view'] },
+      { id: 'recruitment', label: 'Recruitment & Job Apps', icon: <BriefcaseBusiness />, permissions: ['recruitment:view'] },
     ],
   },
   {
-    section: 'Access Control',
+    id: 'admin',
+    section: 'Administration',
     items: [
-      { id: 'team', label: 'User Management', icon: <UserCog />, permissions: ['users:view'] },
+      { id: 'team', label: 'User Management', icon: <Users />, permissions: ['users:view'] },
       { id: 'roles', label: 'Roles & Permissions', icon: <ShieldCheck />, permissions: ['roles:view'] },
-      { id: 'permissions', label: 'Permission Catalog', icon: <Shield />, permissions: ['roles:view'] },
-      { id: 'calendar-admin', label: 'Calendar Administration', icon: <Calendar />, permissions: ['leaves:approve'] },
-      { id: 'mcp', label: 'MCP Integrations', icon: <KeyRound />, permissions: ['mcp:manage'] },
+      { id: 'permissions', label: 'Permission Catalog', icon: <LockKeyhole />, permissions: ['roles:view'] },
+      { id: 'calendar-admin', label: 'Calendar Administration', icon: <CalendarCog />, permissions: ['leaves:approve'] },
+      { id: 'mcp', label: 'MCP Integrations', icon: <Plug />, permissions: ['mcp:manage'] },
       { id: 'broadcast', label: 'Send Notification', icon: <Megaphone />, permissions: ['notifications:manage'] },
-      { id: 'queues', label: 'Queue Dashboard', icon: <Workflow />, permissions: [], roles: QUEUE_BOARD_ROLES },
+      { id: 'queues', label: 'Queue Dashboard', icon: <Activity />, permissions: [], roles: QUEUE_BOARD_ROLES },
     ],
   },
 ];
 
 const MENU_ITEM_CLASS = cn(
-  'relative h-9 rounded-[8px] px-2.5 text-[13px] font-medium text-slate-600',
-  'group-data-[collapsible=icon]:mx-auto group-data-[collapsible=icon]:px-0',
-  'hover:bg-slate-100/80 hover:text-slate-900',
-  'data-[active=true]:bg-teal-50 data-[active=true]:text-teal-900 data-[active=true]:font-semibold',
-  'data-[active=true]:hover:bg-teal-50 data-[active=true]:hover:text-teal-900',
-  '[&>svg]:text-slate-400 [&>svg]:transition-colors',
-  'data-[active=true]:[&>svg]:text-teal-700',
-  'before:absolute before:bottom-1.5 before:left-0 before:top-1.5 before:w-[3px] before:rounded-full before:bg-teal-700 before:opacity-0 before:transition-opacity',
-  'data-[active=true]:before:opacity-100',
+  'relative h-[38px] gap-2.5 rounded-[8px] px-2.5 text-[13.5px] font-medium tracking-[-0.01em] text-[#334155] transition-colors duration-150',
+  'group-data-[collapsible=icon]:mx-auto group-data-[collapsible=icon]:size-[38px]! group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0! group-data-[collapsible=icon]:overflow-visible',
+  'hover:bg-[#F5F7FA] hover:text-[#1E293B]',
+  'data-[active=true]:bg-[#E8F6F3] data-[active=true]:text-[#087E78] data-[active=true]:font-medium',
+  'data-[active=true]:hover:bg-[#E8F6F3] data-[active=true]:hover:text-[#087E78]',
+  'group-data-[collapsible=icon]:data-[active=true]:ring-1 group-data-[collapsible=icon]:data-[active=true]:ring-[#087E78]/20',
+  'data-[active=true]:before:absolute data-[active=true]:before:left-0 data-[active=true]:before:top-2 data-[active=true]:before:bottom-2 data-[active=true]:before:w-[3px] data-[active=true]:before:rounded-r-full data-[active=true]:before:bg-[#087E78] data-[active=true]:before:content-[""]',
   'group-data-[collapsible=icon]:before:hidden',
+  '[&>svg]:size-[17px] [&>svg]:stroke-[1.6] [&>svg]:text-[#64748B] [&>svg]:transition-colors',
+  'hover:[&>svg]:text-[#334155]',
+  'data-[active=true]:[&>svg]:text-[#087E78]',
 );
+
+function formatUnreadBadge(count: number): string {
+  return count > 99 ? '99+' : String(count);
+}
 
 export default function Sidebar({
   onNavigate,
+  onOpenNotificationPrefs,
   activeTab,
   permissions,
   user,
@@ -148,12 +165,36 @@ export default function Sidebar({
   const [searchQuery, setSearchQuery] = useState('');
   const [showSearchDropdown, setShowSearchDropdown] = useState(false);
   const [highlightedIndex, setHighlightedIndex] = useState<number | null>(null);
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [productionOpen, setProductionOpen] = useState(activeTab === 'production');
+  const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>(() => {
+    try {
+      return JSON.parse(localStorage.getItem(SECTION_STORAGE_KEY) ?? '{}') as Record<
+        string,
+        boolean
+      >;
+    } catch {
+      return {};
+    }
+  });
+
   const production = useProductionContext();
 
   useEffect(() => {
     if (activeTab === 'production') setProductionOpen(true);
   }, [activeTab]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(SECTION_STORAGE_KEY, JSON.stringify(collapsedSections));
+    } catch {
+      // Ignore storage errors
+    }
+  }, [collapsedSections]);
+
+  const toggleSection = (sectionId: string) => {
+    setCollapsedSections((prev) => ({ ...prev, [sectionId]: !prev[sectionId] }));
+  };
 
   const searchInputRef = useRef<HTMLInputElement>(null);
   const searchBoxRef = useRef<HTMLDivElement>(null);
@@ -207,40 +248,42 @@ export default function Sidebar({
     resultRefs.current[highlightedIndex]?.scrollIntoView({ block: 'nearest' });
   }, [highlightedIndex]);
 
-  // Dynamic search data matching pages, employees, and projects
-  const searchItems: SearchItem[] = [
-    { name: 'My Profile', type: 'Page', tab: 'profile' },
-    { name: 'Dashboard', type: 'Page', tab: 'dashboard' },
-    { name: 'Employee Roster', type: 'Page', tab: 'roster' },
-    { name: 'Attendance Check-In', type: 'Page', tab: 'attendance' },
-    { name: 'Leave Management', type: 'Page', tab: 'leave' },
-    { name: 'Company Calendar', type: 'Page', tab: 'calendar' },
-    { name: 'Calendar Administration', type: 'Page', tab: 'calendar-admin' },
-    { name: 'Employee Onboarding', type: 'Page', tab: 'onboarding' },
-    { name: 'Exit / Offboarding', type: 'Page', tab: 'offboarding' },
-    { name: 'Recruitment & Job Apps', type: 'Page', tab: 'recruitment' },
-    { name: 'Projects', type: 'Page', tab: 'projects' },
-    { name: 'Production', type: 'Page', tab: 'production' },
-    { name: 'Inventory Management', type: 'Page', tab: 'inventory' },
-    { name: 'Notes', type: 'Page', tab: 'notes' },
-    { name: 'Group Chat', type: 'Page', tab: 'chat' },
-    { name: 'User Management', type: 'Page', tab: 'team' },
-    { name: 'Roles & Permissions', type: 'Page', tab: 'roles' },
-    { name: 'Permission Catalog', type: 'Page', tab: 'permissions' },
-    { name: 'MCP Integrations', type: 'Page', tab: 'mcp' },
-    { name: 'Send Notification', type: 'Page', tab: 'broadcast' },
-    ...(QUEUE_BOARD_ROLES.includes(user.role)
-      ? [{ name: 'Queue Dashboard', type: 'Page', tab: 'queues' }]
-      : []),
-    ...employees.map((e) => ({
-      name: `${e.firstName} ${e.lastName} (${e.designation})`,
-      type: 'Employee',
-      tab: 'roster',
-    })),
-    { name: 'Figma Design System', type: 'Project', tab: 'projects' },
-    { name: 'Keep React', type: 'Project', tab: 'projects' },
-    { name: 'Static Mania', type: 'Project', tab: 'projects' },
-  ];
+  const getTabBadge = (tabId: string) => unreadByTab[tabId] ?? 0;
+
+  // Dynamic search data matching pages and employees
+  const searchItems: SearchItem[] = useMemo(
+    () => [
+      { name: 'My Profile', type: 'Page', tab: 'profile' },
+      { name: 'Dashboard', type: 'Page', tab: 'dashboard' },
+      { name: 'Employee Roster', type: 'Page', tab: 'roster', unreadCount: unreadByTab.roster },
+      { name: 'Attendance Check-In', type: 'Page', tab: 'attendance', unreadCount: unreadByTab.attendance },
+      { name: 'Leave Management', type: 'Page', tab: 'leave', unreadCount: unreadByTab.leave },
+      { name: 'Company Calendar', type: 'Page', tab: 'calendar' },
+      { name: 'Calendar Administration', type: 'Page', tab: 'calendar-admin' },
+      { name: 'Employee Onboarding', type: 'Page', tab: 'onboarding', unreadCount: unreadByTab.onboarding },
+      { name: 'Exit / Offboarding', type: 'Page', tab: 'offboarding', unreadCount: unreadByTab.offboarding },
+      { name: 'Recruitment & Job Apps', type: 'Page', tab: 'recruitment', unreadCount: unreadByTab.recruitment },
+      { name: 'Projects', type: 'Page', tab: 'projects', unreadCount: unreadByTab.projects },
+      { name: 'Production', type: 'Page', tab: 'production' },
+      { name: 'Inventory Management', type: 'Page', tab: 'inventory' },
+      { name: 'Notes', type: 'Page', tab: 'notes', unreadCount: unreadByTab.notes },
+      { name: 'Group Chat', type: 'Page', tab: 'chat', unreadCount: unreadByTab.chat },
+      { name: 'User Management', type: 'Page', tab: 'team', unreadCount: unreadByTab.team },
+      { name: 'Roles & Permissions', type: 'Page', tab: 'roles' },
+      { name: 'Permission Catalog', type: 'Page', tab: 'permissions' },
+      { name: 'MCP Integrations', type: 'Page', tab: 'mcp' },
+      { name: 'Send Notification', type: 'Page', tab: 'broadcast' },
+      ...(QUEUE_BOARD_ROLES.includes(user.role)
+        ? [{ name: 'Queue Dashboard', type: 'Page', tab: 'queues' }]
+        : []),
+      ...employees.map((e) => ({
+        name: `${e.firstName} ${e.lastName} (${e.designation})`,
+        type: 'Employee',
+        tab: 'roster',
+      })),
+    ],
+    [unreadByTab, user.role, employees],
+  );
 
   const filteredSearch = searchItems.filter(
     (item) =>
@@ -261,64 +304,112 @@ export default function Sidebar({
     onToast(`Navigated to ${item.name}`);
   };
 
+  const userInitials = user.name
+    .split(' ')
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((n) => n[0])
+    .join('')
+    .toUpperCase();
+
   return (
     <>
       <SidebarPrimitive
         id="docked-navigation-sidebar"
         collapsible="icon"
-        className="border-sidebar-border"
+        className="border-r border-[#E8EDF2] bg-white text-[#253247]"
       >
-        {/* Brand + search */}
-        <SidebarHeader className="gap-0 border-b border-sidebar-border p-2">
-          <div className="flex items-center justify-between gap-2 group-data-[collapsible=icon]:flex-col group-data-[collapsible=icon]:gap-1.5">
-            <div className="flex min-w-0 items-center gap-2.5">
+        {/* Desktop Floating Border Toggle */}
+        {!isMobile && (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <button
+                id="sidebar-toggle-btn"
+                type="button"
+                onClick={toggleSidebar}
+                aria-label={isExpanded ? 'Collapse sidebar' : 'Expand sidebar'}
+                className="absolute -right-3 top-[18px] z-30 hidden h-6 w-6 items-center justify-center rounded-full border border-[#E8EDF2] bg-white text-[#64748B] shadow-xs transition-all duration-150 hover:scale-105 hover:border-[#087E78]/40 hover:bg-[#E8F6F3] hover:text-[#087E78] lg:flex"
+              >
+                {isExpanded ? (
+                  <ChevronLeft className="h-3.5 w-3.5 stroke-[2]" />
+                ) : (
+                  <ChevronRight className="h-3.5 w-3.5 stroke-[2]" />
+                )}
+              </button>
+            </TooltipTrigger>
+            <TooltipContent side="right">
+              {isExpanded ? 'Collapse sidebar (⌘B)' : 'Expand sidebar (⌘B)'}
+            </TooltipContent>
+          </Tooltip>
+        )}
+
+        {/* Section A: Brand Header + Command Search */}
+        <SidebarHeader className="gap-0 bg-white px-3 pb-2 pt-3 group-data-[collapsible=icon]:items-center group-data-[collapsible=icon]:px-2 group-data-[collapsible=icon]:pb-2 group-data-[collapsible=icon]:pt-3">
+          <div className="flex w-full items-center justify-between gap-2 group-data-[collapsible=icon]:justify-center">
+            {/* Brand */}
+            <button
+              type="button"
+              onClick={() => navigateTo('dashboard')}
+              className="flex min-w-0 flex-1 items-center gap-2.5 rounded-[8px] px-1.5 py-1.5 text-left transition-colors hover:bg-[#F5F7FA] group-data-[collapsible=icon]:h-[38px] group-data-[collapsible=icon]:w-[38px] group-data-[collapsible=icon]:flex-none group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0"
+              title="Taskmandu Dashboard"
+              aria-label="Go to Taskmandu Dashboard"
+            >
               <img
                 src="/Taskmandu-logo.png"
                 alt="Taskmandu logo"
-                className="h-8 w-8 shrink-0 rounded-[8px] object-cover shadow-sm"
+                className="h-7 w-7 shrink-0 rounded-[7px] object-cover ring-1 ring-[#E8EDF2]"
               />
-              <div className="truncate group-data-[collapsible=icon]:hidden">
-                <p className="text-[13px] font-bold leading-tight tracking-tight text-slate-900">
-                  Taskmandu
-                </p>
-                <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-slate-400">
-                  Workspace
-                </p>
-              </div>
-            </div>
+              <span className="truncate text-[14px] font-semibold tracking-[-0.015em] text-[#1E293B] group-data-[collapsible=icon]:hidden">
+                Taskmandu
+              </span>
+            </button>
 
+            {/* Mobile Drawer Close */}
+            {isMobile && (
+              <Button
+                id="sidebar-toggle-btn"
+                type="button"
+                variant="ghost"
+                size="icon"
+                onClick={toggleSidebar}
+                className="h-7 w-7 shrink-0 rounded-[7px] text-[#94A3B8] hover:bg-[#F5F7FA] hover:text-[#253247]"
+                aria-label="Close sidebar"
+              >
+                <X className="h-[17px] w-[17px] stroke-[1.6]" />
+              </Button>
+            )}
+          </div>
+
+          {/* Collapsed Search Trigger */}
+          <div className="mt-2 hidden group-data-[collapsible=icon]:flex group-data-[collapsible=icon]:justify-center">
             <Tooltip>
               <TooltipTrigger asChild>
                 <Button
-                  id="sidebar-toggle-btn"
                   type="button"
                   variant="ghost"
                   size="icon"
-                  onClick={toggleSidebar}
-                  className="h-7 w-7 shrink-0 rounded-[6px] text-slate-400 hover:bg-slate-100 hover:text-slate-700 group-data-[collapsible=icon]:mx-auto"
-                  aria-label={isExpanded ? 'Collapse menu' : 'Expand menu'}
+                  onClick={() => {
+                    pendingFocusRef.current = true;
+                    setShowSearchDropdown(true);
+                    setOpen(true);
+                  }}
+                  aria-label="Search workspace (⌘K)"
+                  className="h-[38px] w-[38px] rounded-[8px] bg-[#F4F6F9] text-[#64748B] transition-colors hover:bg-[#E8F6F3] hover:text-[#087E78]"
                 >
-                  {isExpanded ? (
-                    <PanelLeftClose className="h-4 w-4" />
-                  ) : (
-                    <PanelLeftOpen className="h-4 w-4" />
-                  )}
+                  <Search className="h-[17px] w-[17px] stroke-[1.6]" />
                 </Button>
               </TooltipTrigger>
-              {!isMobile && (
-                <TooltipContent side="right">
-                  {isExpanded ? 'Collapse sidebar' : 'Expand sidebar'}
-                </TooltipContent>
-              )}
+              {!isMobile && <TooltipContent side="right">Search workspace (⌘K)</TooltipContent>}
             </Tooltip>
           </div>
 
+          {/* Search / Quick Navigation Command Field */}
           <div className="relative mt-2 group-data-[collapsible=icon]:hidden" ref={searchBoxRef}>
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 stroke-[1.75] text-[#94A3B8]" />
             <Input
               ref={searchInputRef}
               type="text"
-              placeholder="Search workspace…"
+              placeholder="Search or jump to…"
               value={searchQuery}
               onChange={(e) => {
                 setSearchQuery(e.target.value);
@@ -351,7 +442,7 @@ export default function Sidebar({
                 }
               }}
               aria-label="Search workspace"
-              className="h-9 rounded-[8px] border-slate-200 bg-slate-50/70 pl-8 pr-14 text-[12px] font-medium text-slate-700 placeholder:text-slate-400 focus-visible:border-teal-700 focus-visible:ring-teal-700"
+              className="h-[34px] rounded-[8px] border border-transparent bg-[#F4F6F9] pl-8 pr-11 text-[13px] font-normal tracking-[-0.005em] text-[#253247] placeholder:text-[#94A3B8] transition-colors hover:bg-[#EDF1F5] focus-visible:border-[#087E78]/40 focus-visible:bg-white focus-visible:ring-0"
             />
             {searchQuery ? (
               <Button
@@ -362,24 +453,21 @@ export default function Sidebar({
                   setSearchQuery('');
                   setShowSearchDropdown(false);
                 }}
-                className="absolute right-1 top-1/2 h-6 w-6 -translate-y-1/2 rounded-[5px] text-slate-400 hover:bg-slate-200/70 hover:text-slate-700"
+                className="absolute right-1 top-1/2 h-6 w-6 -translate-y-1/2 rounded-[5px] text-[#94A3B8] hover:bg-[#E8EDF2] hover:text-[#253247]"
                 aria-label="Clear search"
               >
-                <X className="h-3 w-3" />
+                <X className="h-3.5 w-3.5" />
               </Button>
             ) : (
-              <Badge
-                variant="secondary"
-                className="pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2 rounded-[4px] border-0 bg-slate-200/70 px-1.5 py-0.5 text-[9px] font-bold tracking-wide text-slate-500"
-              >
+              <kbd className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 rounded-[5px] border border-[#E8EDF2] bg-white px-1.5 py-0.5 font-sans text-[10px] font-medium leading-none text-[#94A3B8] shadow-2xs">
                 ⌘K
-              </Badge>
+              </kbd>
             )}
 
             {/* Floating search dropdown */}
             {showSearchDropdown && searchQuery && (
-              <div className="absolute left-0 right-0 top-full z-50 mt-1.5 max-h-60 overflow-y-auto rounded-[10px] border border-slate-200 bg-white p-1.5 shadow-lg">
-                <div className="px-2 py-1 text-[9px] font-bold uppercase tracking-[0.14em] text-slate-400">
+              <div className="absolute left-0 right-0 top-full z-50 mt-1.5 max-h-64 overflow-y-auto rounded-[8px] border border-[#E8EDF2] bg-white p-1.5 shadow-md">
+                <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.06em] text-[#94A3B8]">
                   Results for “{searchQuery}”
                 </div>
                 {filteredSearch.length > 0 ? (
@@ -394,22 +482,30 @@ export default function Sidebar({
                       onClick={() => handleSelectItem(item)}
                       onMouseEnter={() => setHighlightedIndex(idx)}
                       className={cn(
-                        'h-8 w-full justify-between gap-2 rounded-[6px] px-2 text-[12px] font-medium text-slate-600',
-                        idx === highlightedIndex &&
-                          'bg-teal-50 text-teal-900 hover:bg-teal-50 hover:text-teal-900',
+                        'h-8 w-full justify-between gap-2 rounded-[6px] px-2 text-[13px] font-medium text-[#253247]',
+                        idx === highlightedIndex
+                          ? 'bg-[#E8F6F3] text-[#087E78] hover:bg-[#E8F6F3] hover:text-[#087E78]'
+                          : 'hover:bg-[#F5F7FA]',
                       )}
                     >
                       <span className="truncate">{item.name}</span>
-                      <Badge
-                        variant="secondary"
-                        className="shrink-0 rounded-[4px] border-0 bg-slate-100 px-1.5 py-0.5 text-[8px] font-bold uppercase tracking-wide text-slate-500"
-                      >
-                        {item.type}
-                      </Badge>
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        {item.unreadCount && item.unreadCount > 0 ? (
+                          <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-semibold text-white tabular-nums">
+                            {formatUnreadBadge(item.unreadCount)}
+                          </span>
+                        ) : null}
+                        <Badge
+                          variant="secondary"
+                          className="shrink-0 rounded-[4px] border-0 bg-[#F4F6F9] px-1.5 py-0.5 text-[9px] font-medium uppercase tracking-wide text-[#64748B]"
+                        >
+                          {item.type}
+                        </Badge>
+                      </div>
                     </Button>
                   ))
                 ) : (
-                  <div className="py-3 text-center text-[10px] font-medium text-slate-400">
+                  <div className="py-3 text-center text-[12px] text-[#94A3B8]">
                     No matches found
                   </div>
                 )}
@@ -418,155 +514,308 @@ export default function Sidebar({
           </div>
         </SidebarHeader>
 
-        {/* Navigation */}
-        <SidebarContent className="gap-0">
-          {NAV_GROUPS.map((group, groupIdx) => (
-            <React.Fragment key={group.section}>
-              {groupIdx > 0 && (
-                <SidebarSeparator className="mx-2 hidden group-data-[collapsible=icon]:block" />
-              )}
-              <SidebarGroup className="py-1">
-                <SidebarGroupLabel className="h-7 px-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400">
-                  {group.section}
-                </SidebarGroupLabel>
-                <SidebarGroupContent>
-                  <SidebarMenu className="gap-0.5">
-                    {group.items
-                      .filter(
-                        (tab) =>
-                          (!tab.roles || tab.roles.includes(user.role)) &&
-                          (tab.permissions.length === 0 ||
-                            user.role === 'Super Admin' ||
-                            (tab.id === 'inventory' && ['Super Admin', 'HR', 'Manager'].includes(user.role)) ||
-                            tab.permissions.some((p) => permissions.includes(p))),
-                      )
-                      .map((tab) => {
-                        const isActive = activeTab === tab.id;
-                        return (
-                          <React.Fragment key={tab.id}>
-                            <SidebarMenuItem>
-                              <SidebarMenuButton
-                                isActive={isActive}
-                                tooltip={tab.label}
-                                onClick={() => {
-                                  if (tab.id === 'production') setProductionOpen(true);
-                                  navigateTo(tab.id);
-                                }}
-                                aria-current={isActive ? 'page' : undefined}
-                                className={MENU_ITEM_CLASS}
-                              >
-                                {tab.icon}
-                                <span className="group-data-[collapsible=icon]:hidden">
-                                  {tab.label}
-                                </span>
-                                {(unreadByTab[tab.id] ?? 0) > 0 && (
-                                  <span
-                                    className="absolute right-2 top-1/2 flex h-4 min-w-4 -translate-y-1/2 items-center justify-center rounded-full bg-teal-700 px-1 text-[9px] font-black leading-none text-white ring-2 ring-white group-data-[collapsible=icon]:right-1 group-data-[collapsible=icon]:top-1"
-                                    aria-label={`${unreadByTab[tab.id]} unread`}
-                                  >
-                                    {(unreadByTab[tab.id] ?? 0) > 99 ? '99+' : unreadByTab[tab.id]}
-                                  </span>
-                                )}
-                              </SidebarMenuButton>
+        {/* Section B: Main Navigation */}
+        <SidebarContent className="gap-2.5 px-2.5 py-2 group-data-[collapsible=icon]:gap-1.5 group-data-[collapsible=icon]:px-2 group-data-[collapsible=icon]:py-2">
+          {NAV_GROUPS.map((group, groupIdx) => {
+            const visibleItems = group.items.filter(
+              (tab) =>
+                (!tab.roles || tab.roles.includes(user.role)) &&
+                (tab.permissions.length === 0 ||
+                  user.role === 'Super Admin' ||
+                  (tab.id === 'inventory' && ['Super Admin', 'HR', 'Manager'].includes(user.role)) ||
+                  tab.permissions.some((p) => permissions.includes(p))),
+            );
 
-                              {tab.id === 'production' && (
-                                <SidebarMenuAction
-                                  type="button"
-                                  onClick={(event) => {
-                                    event.stopPropagation();
-                                    setProductionOpen((value) => !value);
+            if (visibleItems.length === 0) return null;
+
+            // Keep parent group expanded automatically whenever one of its routes is active
+            const containsActiveRoute = visibleItems.some((tab) => tab.id === activeTab);
+            const isSectionCollapsed = !containsActiveRoute && Boolean(collapsedSections[group.id]);
+            const sectionBadgeTotal = visibleItems.reduce(
+              (sum, tab) => sum + getTabBadge(tab.id),
+              0,
+            );
+
+            return (
+              <React.Fragment key={group.id}>
+                {groupIdx > 0 && (
+                  <div
+                    aria-hidden="true"
+                    className="mx-auto my-1.5 hidden h-px w-6 shrink-0 rounded-full bg-[#E8EDF2] group-data-[collapsible=icon]:block"
+                  />
+                )}
+                <SidebarGroup className="p-0">
+                  <button
+                    type="button"
+                    onClick={() => toggleSection(group.id)}
+                    aria-expanded={!isSectionCollapsed}
+                    className="mb-1 flex h-6 w-full items-center justify-between rounded-[6px] px-2.5 text-[11px] font-semibold uppercase tracking-[0.05em] text-[#94A3B8] transition-colors hover:text-[#64748B] group-data-[collapsible=icon]:hidden"
+                  >
+                    <span>{group.section}</span>
+                    <span className="flex items-center gap-1.5">
+                      {isSectionCollapsed && sectionBadgeTotal > 0 && (
+                        <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-semibold leading-none text-white tabular-nums">
+                          {formatUnreadBadge(sectionBadgeTotal)}
+                        </span>
+                      )}
+                      <ChevronDown
+                        className={cn(
+                          'h-3.5 w-3.5 text-[#94A3B8] transition-transform duration-200',
+                          isSectionCollapsed && '-rotate-90',
+                        )}
+                      />
+                    </span>
+                  </button>
+
+                  <div
+                    className={cn(
+                      'grid transition-[grid-template-rows,opacity] duration-200 ease-out group-data-[collapsible=icon]:grid-rows-[1fr]! group-data-[collapsible=icon]:opacity-100! group-data-[collapsible=icon]:pointer-events-auto!',
+                      !isSectionCollapsed || !isExpanded
+                        ? 'grid-rows-[1fr] opacity-100'
+                        : 'pointer-events-none grid-rows-[0fr] opacity-0',
+                    )}
+                  >
+                    <SidebarGroupContent className="overflow-hidden group-data-[collapsible=icon]:overflow-visible">
+                      <SidebarMenu className="gap-0.5 group-data-[collapsible=icon]:gap-1 group-data-[collapsible=icon]:pt-1">
+                        {visibleItems.map((tab) => {
+                          const isActive = activeTab === tab.id;
+                          const isProdItem = tab.id === 'production';
+                          const tabBadge = getTabBadge(tab.id);
+                          const hasUnread = tabBadge > 0;
+
+                          return (
+                            <React.Fragment key={tab.id}>
+                              <SidebarMenuItem>
+                                <SidebarMenuButton
+                                  isActive={isActive}
+                                  tooltip={
+                                    hasUnread
+                                      ? `${tab.label} (${formatUnreadBadge(tabBadge)})`
+                                      : tab.label
+                                  }
+                                  onClick={() => {
+                                    if (isProdItem) setProductionOpen(true);
+                                    navigateTo(tab.id);
                                   }}
-                                  aria-label={`${
-                                    productionOpen ? 'Collapse' : 'Expand'
-                                  } Production businesses`}
-                                  aria-expanded={productionOpen}
-                                  aria-controls="production-business-list"
-                                  className="right-1 top-1.5 h-6 w-6 rounded-[5px] text-slate-400 hover:bg-slate-200/70 hover:text-slate-700"
+                                  aria-current={isActive ? 'page' : undefined}
+                                  className={cn(
+                                    MENU_ITEM_CLASS,
+                                    isProdItem && 'pr-8 group-data-[collapsible=icon]:pr-0!',
+                                    hasUnread && !isActive && 'text-[#1E293B]',
+                                  )}
                                 >
-                                  <ChevronDown
+                                  <span className="relative flex shrink-0 items-center justify-center [&>svg]:size-[17px] [&>svg]:stroke-[1.6]">
+                                    {tab.icon}
+                                    {hasUnread && (
+                                      <span
+                                        aria-label={`${tabBadge} notifications`}
+                                        className="absolute -right-1.5 -top-1.5 hidden h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[9.5px] font-semibold leading-none text-white ring-2 ring-white tabular-nums group-data-[collapsible=icon]:flex"
+                                      >
+                                        {formatUnreadBadge(tabBadge)}
+                                      </span>
+                                    )}
+                                  </span>
+
+                                  <span className="flex-1 truncate group-data-[collapsible=icon]:hidden">
+                                    {tab.label}
+                                  </span>
+
+                                  {hasUnread && (
+                                    <span
+                                      aria-label={`${tabBadge} notifications`}
+                                      className="ml-auto inline-flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-full bg-rose-500 px-1.5 text-[11px] font-semibold leading-none text-white tabular-nums group-data-[collapsible=icon]:hidden"
+                                    >
+                                      {formatUnreadBadge(tabBadge)}
+                                    </span>
+                                  )}
+                                </SidebarMenuButton>
+
+                                {isProdItem && (
+                                  <SidebarMenuAction
+                                    type="button"
+                                    onClick={(event) => {
+                                      event.stopPropagation();
+                                      setProductionOpen((value) => !value);
+                                    }}
+                                    aria-label={`${
+                                      productionOpen ? 'Collapse' : 'Expand'
+                                    } Production businesses`}
+                                    aria-expanded={productionOpen}
+                                    aria-controls="production-business-list"
+                                    className="right-1.5 top-[7px] h-6 w-6 rounded-[6px] text-[#94A3B8] hover:bg-[#E8EDF2]/60 hover:text-[#253247]"
+                                  >
+                                    <ChevronDown
+                                      className={cn(
+                                        'h-3.5 w-3.5 transition-transform duration-200',
+                                        productionOpen ? '' : '-rotate-90',
+                                      )}
+                                    />
+                                  </SidebarMenuAction>
+                                )}
+
+                                {isProdItem && (
+                                  <div
+                                    id="production-business-list"
                                     className={cn(
-                                      'transition-transform',
-                                      productionOpen ? '' : '-rotate-90',
+                                      'grid transition-[grid-template-rows,opacity] duration-200 ease-out group-data-[collapsible=icon]:hidden',
+                                      productionOpen
+                                        ? 'grid-rows-[1fr] opacity-100'
+                                        : 'pointer-events-none grid-rows-[0fr] opacity-0',
                                     )}
-                                  />
-                                </SidebarMenuAction>
-                              )}
-                              {tab.id === 'production' && productionOpen && (
-                                <div
-                                  id="production-business-list"
-                                  className="group-data-[collapsible=icon]:hidden"
-                                >
-                                  <div className="ml-5 mt-1 border-l border-slate-200 pb-1 pl-2">
-                                    {production.loadingBusinesses ? (
-                                      <div className="flex items-center gap-2 px-2 py-2 text-[11px] text-slate-400">
-                                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                                        Loading businesses…
+                                  >
+                                    <div className="overflow-hidden">
+                                      <div className="ml-[19px] mt-1 border-l border-[#E8EDF2] pb-1 pl-2.5">
+                                        {production.loadingBusinesses ? (
+                                          <div className="flex items-center gap-2 px-2 py-1.5 text-[12px] text-[#94A3B8]">
+                                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                            Loading businesses…
+                                          </div>
+                                        ) : (
+                                          <BusinessBar
+                                            businesses={production.businesses}
+                                            selected={production.f.business}
+                                            onSelect={(name) => {
+                                              production.selectBusiness(name);
+                                              if (isMobile) setOpenMobile(false);
+                                            }}
+                                            canManage={permissions.includes('production:manage')}
+                                            isBoss={production.isBoss}
+                                            onAdd={() => production.setDialog({ mode: 'add' })}
+                                            onRename={(business) =>
+                                              production.setDialog({ mode: 'rename', business })
+                                            }
+                                            onDelete={(business) =>
+                                              production.setPendingDelete({
+                                                kind: 'business',
+                                                business,
+                                              })
+                                            }
+                                          />
+                                        )}
                                       </div>
-                                    ) : (
-                                      <BusinessBar
-                                        businesses={production.businesses}
-                                        selected={production.f.business}
-                                        onSelect={(name) => {
-                                          production.selectBusiness(name);
-                                          if (isMobile) setOpenMobile(false);
-                                        }}
-                                        canManage={permissions.includes('production:manage')}
-                                        isBoss={production.isBoss}
-                                        onAdd={() => production.setDialog({ mode: 'add' })}
-                                        onRename={(business) =>
-                                          production.setDialog({ mode: 'rename', business })
-                                        }
-                                        onDelete={(business) =>
-                                          production.setPendingDelete({ kind: 'business', business })
-                                        }
-                                      />
-                                    )}
+                                    </div>
                                   </div>
-                                </div>
-                              )}
-                            </SidebarMenuItem>
-                          </React.Fragment>
-                        );
-                      })}
-                  </SidebarMenu>
-                </SidebarGroupContent>
-              </SidebarGroup>
-            </React.Fragment>
-          ))}
+                                )}
+                              </SidebarMenuItem>
+                            </React.Fragment>
+                          );
+                        })}
+                      </SidebarMenu>
+                    </SidebarGroupContent>
+                  </div>
+                </SidebarGroup>
+              </React.Fragment>
+            );
+          })}
         </SidebarContent>
 
-        {/* Active user + account actions */}
-        <SidebarFooter className="border-t border-sidebar-border p-2">
-          <div className="flex items-center gap-2 group-data-[collapsible=icon]:flex-col group-data-[collapsible=icon]:gap-1">
-            <button
-              type="button"
-              onClick={() => navigateTo('profile')}
-              className="flex min-w-0 flex-1 items-center gap-2.5 rounded-[8px] p-1 text-left transition-colors hover:bg-slate-50 group-data-[collapsible=icon]:flex-none group-data-[collapsible=icon]:justify-center"
-              title="My Profile"
-            >
-              {user.avatar ? (
-                <img
-                  src={user.avatar}
-                  alt={user.name}
-                  className="h-8 w-8 shrink-0 rounded-[8px] object-cover ring-1 ring-slate-200 transition group-hover:ring-teal-200"
-                />
-              ) : (
-                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] bg-teal-50 text-[11px] font-bold text-teal-800 ring-1 ring-teal-100 transition group-hover:bg-teal-100">
-                  {user.name
-                    .split(' ')
-                    .map((n) => n[0])
-                    .join('')}
-                </div>
-              )}
-              <div className="truncate text-left leading-tight group-data-[collapsible=icon]:hidden">
-                <p className="truncate text-[12px] font-semibold text-slate-900">{user.name}</p>
-                <p className="truncate text-[9px] font-semibold uppercase tracking-[0.12em] text-slate-400">
-                  {user.role}
-                </p>
-              </div>
-            </button>
+        {/* Section C: Fixed Bottom Account Section */}
+        <SidebarFooter className="border-t border-[#E8EDF2]/80 bg-white px-2.5 py-2 group-data-[collapsible=icon]:px-1.5">
+          <div className="group/footer flex items-center gap-1 group-data-[collapsible=icon]:justify-center">
+            {/* Account Profile + Dropdown Menu */}
+            <Popover open={accountMenuOpen} onOpenChange={setAccountMenuOpen}>
+              <PopoverTrigger asChild>
+                <button
+                  type="button"
+                  className="flex min-w-0 flex-1 items-center justify-between gap-2 rounded-[8px] px-1.5 py-1.5 text-left transition-colors hover:bg-[#F5F7FA] group-data-[collapsible=icon]:flex-none group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-1"
+                  title={`${user.name} (${user.role})`}
+                  aria-label="Account menu"
+                >
+                  <span className="flex min-w-0 items-center gap-2.5">
+                    {user.avatar ? (
+                      <img
+                        src={user.avatar}
+                        alt={user.name}
+                        className="h-8 w-8 shrink-0 rounded-[8px] object-cover ring-1 ring-[#E8EDF2]"
+                      />
+                    ) : (
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] bg-[#E8F6F3] text-[12px] font-semibold text-[#087E78]">
+                        {userInitials}
+                      </span>
+                    )}
+                    <span className="min-w-0 truncate leading-tight group-data-[collapsible=icon]:hidden">
+                      <span className="block truncate text-[13px] font-semibold tracking-[-0.01em] text-[#1E293B]">
+                        {user.name}
+                      </span>
+                      <span className="block truncate text-[11px] font-medium text-[#64748B]">
+                        {user.role}
+                      </span>
+                    </span>
+                  </span>
+                  <ChevronsUpDown className="h-3.5 w-3.5 shrink-0 text-[#94A3B8] group-data-[collapsible=icon]:hidden" />
+                </button>
+              </PopoverTrigger>
 
-            <div className="flex shrink-0 items-center gap-0.5 group-data-[collapsible=icon]:flex-col">
+              <PopoverContent
+                side={isExpanded ? 'top' : 'right'}
+                align="start"
+                sideOffset={8}
+                className="w-60 p-1.5"
+              >
+                <div className="border-b border-[#E8EDF2] px-2.5 py-2">
+                  <p className="truncate text-[13px] font-semibold text-[#1E293B]">{user.name}</p>
+                  <p className="truncate text-[11px] text-[#64748B]">{user.email}</p>
+                </div>
+
+                <div className="py-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAccountMenuOpen(false);
+                      navigateTo('profile');
+                    }}
+                    className="flex w-full items-center gap-2.5 rounded-[6px] px-2.5 py-2 text-left text-[13px] font-medium text-[#253247] transition-colors hover:bg-[#F5F7FA]"
+                  >
+                    <UserRound className="h-4 w-4 stroke-[1.6] text-[#64748B]" />
+                    <span>My Profile</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAccountMenuOpen(false);
+                      onChangePassword();
+                    }}
+                    className="flex w-full items-center gap-2.5 rounded-[6px] px-2.5 py-2 text-left text-[13px] font-medium text-[#253247] transition-colors hover:bg-[#F5F7FA]"
+                  >
+                    <Settings className="h-4 w-4 stroke-[1.6] text-[#64748B]" />
+                    <span>Account Settings</span>
+                  </button>
+
+                  {onOpenNotificationPrefs && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAccountMenuOpen(false);
+                        onOpenNotificationPrefs();
+                        if (isMobile) setOpenMobile(false);
+                      }}
+                      className="flex w-full items-center gap-2.5 rounded-[6px] px-2.5 py-2 text-left text-[13px] font-medium text-[#253247] transition-colors hover:bg-[#F5F7FA]"
+                    >
+                      <Bell className="h-4 w-4 stroke-[1.6] text-[#64748B]" />
+                      <span>Notification Preferences</span>
+                    </button>
+                  )}
+                </div>
+
+                <div className="border-t border-[#E8EDF2] pt-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAccountMenuOpen(false);
+                      onLogout();
+                    }}
+                    className="flex w-full items-center gap-2.5 rounded-[6px] px-2.5 py-2 text-left text-[13px] font-medium text-rose-600 transition-colors hover:bg-rose-50"
+                  >
+                    <LogOut className="h-4 w-4 stroke-[1.6]" />
+                    <span>Sign Out</span>
+                  </button>
+                </div>
+              </PopoverContent>
+            </Popover>
+
+            {/* Quick Account Settings & Logout Icon Actions (expanded only; collapsed uses Popover) */}
+            <div className="flex shrink-0 items-center gap-0.5 opacity-75 transition-opacity group-hover/footer:opacity-100 group-data-[collapsible=icon]:hidden">
               <Tooltip>
                 <TooltipTrigger asChild>
                   <Button
@@ -574,13 +823,13 @@ export default function Sidebar({
                     variant="ghost"
                     size="icon"
                     onClick={onChangePassword}
-                    className="h-7 w-7 rounded-[6px] text-slate-400 hover:bg-teal-50 hover:text-teal-800"
-                    aria-label="Change password"
+                    className="h-7 w-7 rounded-[6px] text-[#64748B] hover:bg-[#F5F7FA] hover:text-[#087E78]"
+                    aria-label="Account settings"
                   >
-                    <Key className="h-3.5 w-3.5" />
+                    <Settings className="h-4 w-4 stroke-[1.6]" />
                   </Button>
                 </TooltipTrigger>
-                {!isMobile && <TooltipContent side="right">Change password</TooltipContent>}
+                {!isMobile && <TooltipContent side="top">Account settings</TooltipContent>}
               </Tooltip>
 
               <Tooltip>
@@ -590,13 +839,13 @@ export default function Sidebar({
                     variant="ghost"
                     size="icon"
                     onClick={onLogout}
-                    className="h-7 w-7 rounded-[6px] text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                    className="h-7 w-7 rounded-[6px] text-[#64748B] hover:bg-rose-50 hover:text-rose-600"
                     aria-label="Sign out"
                   >
-                    <LogOut className="h-3.5 w-3.5" />
+                    <LogOut className="h-4 w-4 stroke-[1.6]" />
                   </Button>
                 </TooltipTrigger>
-                {!isMobile && <TooltipContent side="right">Sign out</TooltipContent>}
+                {!isMobile && <TooltipContent side="top">Sign out</TooltipContent>}
               </Tooltip>
             </div>
           </div>

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { Clock, ArrowRight, MapPin, Play, X, Home, Building } from 'lucide-react';
 import { Attendance } from '../../../types';
 import { getTodaySessions } from '../../../services/attendance';
@@ -288,7 +289,7 @@ export default function QuickAttendance({
         )}
       </div>
 
-      {pendingAction && (
+      {pendingAction && createPortal(
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4 animate-fadeIn">
           <div className="bg-white rounded-2xl border border-slate-150 shadow-xl max-w-sm w-full overflow-hidden text-left">
             <div className="p-5 border-b border-slate-100 flex items-center justify-between">
@@ -377,7 +378,8 @@ export default function QuickAttendance({
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </>
   );

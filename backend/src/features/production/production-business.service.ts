@@ -8,6 +8,7 @@ export type BusinessWithCount = Lean<ProductionBusinessDoc> & { designCount: num
 export async function listBusinesses(): Promise<BusinessWithCount[]> {
   const businesses = await ProductionBusiness.find({ isActive: true }).sort({ name: 1 }).lean();
   const counts = await ProductionDesign.aggregate([
+    { $match: { isArchived: { $ne: true } } },
     { $group: { _id: '$businessId', count: { $sum: 1 } } },
   ]);
   const countMap = new Map<string, number>(counts.map((c: { _id: unknown; count: number }) => [String(c._id), c.count]));

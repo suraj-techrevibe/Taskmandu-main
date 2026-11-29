@@ -1,4 +1,5 @@
 import React from 'react';
+import { createPortal } from 'react-dom';
 import { X, Play, Power, Home, Building } from 'lucide-react';
 import { Attendance } from '../../../types';
 
@@ -23,7 +24,7 @@ export default function ConfirmationModal({
   totalAccumulatedDisplay,
   onConfirm
 }: ConfirmationModalProps) {
-  return (
+  return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4 animate-fadeIn">
       <div className="bg-white rounded-2xl border border-slate-150 shadow-xl max-w-sm w-full overflow-hidden text-left">
         <div className="p-5 border-b border-slate-100 flex items-center justify-between">
@@ -111,6 +112,7 @@ export default function ConfirmationModal({
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

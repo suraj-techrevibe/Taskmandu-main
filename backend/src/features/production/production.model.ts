@@ -21,6 +21,9 @@ const productionDesignSchema = new Schema(
     finalPath: { type: String, trim: true, maxlength: 300, default: '' },
     finalName: { type: String, trim: true, maxlength: 200, default: '' },
     publishDate: { type: String, trim: true, maxlength: 50, default: '' },
+    isArchived: { type: Boolean, default: false, index: true },
+    archivedAt: { type: Date, default: null },
+    archivedBy: { type: Schema.Types.ObjectId, ref: 'User', default: null },
     createdBy: { type: Schema.Types.ObjectId, ref: 'User', default: null, index: true },
   },
   {
@@ -30,6 +33,7 @@ const productionDesignSchema = new Schema(
 );
 
 productionDesignSchema.index({ businessId: 1, campaign: 1 });
+productionDesignSchema.index({ businessId: 1, isArchived: 1, campaign: 1 });
 productionDesignSchema.index({ brief: 'text', contentTitle: 'text', contentBody: 'text' });
 
 export type ProductionDesign = InferSchemaType<typeof productionDesignSchema> & {

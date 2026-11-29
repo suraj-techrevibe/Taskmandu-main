@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { Role, AuthUser } from './types';
 import { APP_ROUTES, resolveRouteTitle, routeByTab } from './constants/routes';
@@ -63,7 +63,22 @@ export default function App() {
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(() => getStoredUser());
   const [currentRole, setCurrentRole] = useState<Role>(() => getStoredUser()?.role ?? 'Super Admin');
   const [showChangePassword, setShowChangePassword] = useState(false);
-  const [isSidebarExpanded, setIsSidebarExpanded] = useState(true);
+  const [isSidebarExpanded, setIsSidebarExpanded] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem('taskmandu_sidebar_expanded_v1');
+      return saved === null ? true : saved === 'true';
+    } catch {
+      return true;
+    }
+  });
+  const handleSidebarExpandedChange = useCallback((nextOpen: boolean) => {
+    setIsSidebarExpanded(nextOpen);
+    try {
+      localStorage.setItem('taskmandu_sidebar_expanded_v1', String(nextOpen));
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
   const [showInviteModal, setShowInviteModal] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const navigate = useNavigate();
@@ -330,11 +345,12 @@ export default function App() {
       {/* Primary Navigation Shell */}
       <SidebarProvider
         open={isSidebarExpanded}
-        onOpenChange={setIsSidebarExpanded}
+        onOpenChange={handleSidebarExpandedChange}
         className="flex-1 flex flex-col lg:flex-row lg:items-stretch"
       >
         <Sidebar
           onNavigate={handleSidebarNav}
+          onOpenNotificationPrefs={() => navigate('/notifications/preferences')}
           activeTab={activeTab}
           permissions={effectivePermissions}
           user={currentUserNonNull}
@@ -346,7 +362,7 @@ export default function App() {
         />
 
         {/* Content Panel Area - Pristine Light Theme Style */}
-        <div className="flex-1 bg-[#F9F9FB] px-0 lg:px-8 pt-0 pb-5 lg:pb-8 space-y-6 overflow-y-auto">
+        <div className="min-w-0 flex-1 bg-[#F9F9FB] overflow-y-auto">
           <Topbar
             title={activeTabLabel}
             notifications={workspace.notifications}
@@ -362,7 +378,7 @@ export default function App() {
           />
 
           {/* Module Router View */}
-          <div className="animate-fadeIn">
+          <div className="px-4 py-4 lg:px-5 lg:py-5">
             <Routes>
               <Route
                 path="/notifications/preferences"
@@ -503,6 +519,10 @@ export default function App() {
                       leaveRequests={workspace.leaveRequests}
                       employees={workspace.employees}
                       canApprove={effectivePermissions.includes('leaves:approve')}
+                      canManageHolidayStatus={
+                        effectivePermissions.includes('holiday:office-toggle') ||
+                        effectivePermissions.includes('holiday:manage')
+                      }
                       currentEmployeeId={currentUserNonNull.employeeId}
                       currentUserId={currentUserNonNull.id}
                       onAddLeaveRequest={workspace.handleAddLeaveRequest}
@@ -517,14 +537,23 @@ export default function App() {
               <Route
                 path="/calendar"
                 element={
-                  <CalendarModule enableLeaveSelection={false} />
+                  <CalendarModule
+                    enableLeaveSelection={false}
+                    canManageHolidayStatus={
+                      effectivePermissions.includes('holiday:office-toggle') ||
+                      effectivePermissions.includes('holiday:manage')
+                    }
+                  />
                 }
               />
 
               <Route
                 path="/admin/company-calendar"
                 element={
-                  <PermissionGate permissions={['leaves:approve']} effectivePermissions={effectivePermissions}>
+                  <PermissionGate
+                    permissions={['leaves:approve', 'holiday:manage', 'holiday:office-toggle']}
+                    effectivePermissions={effectivePermissions}
+                  >
                     <CalendarAdminModule employees={workspace.employees} />
                   </PermissionGate>
                 }

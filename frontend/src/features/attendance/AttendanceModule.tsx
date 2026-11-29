@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { Attendance, Employee, Role } from '../../types';
 import { Clock, AlertCircle, CheckCircle2, UserCheck, Play, Power, Calendar, Loader2, Building, Home, ChevronDown, ChevronUp, X } from 'lucide-react';
 import { useServerList } from '../../hooks/useServerList';
@@ -661,7 +662,7 @@ export default function AttendanceModule({
       )}
 
       {/* Check-In / Check-Out Confirmation Modal */}
-      {pendingAction && (
+      {pendingAction && createPortal(
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4 animate-fadeIn">
           <div className="bg-white rounded-2xl border border-slate-150 shadow-xl max-w-sm w-full overflow-hidden text-left">
             <div className="p-5 border-b border-slate-100 flex items-center justify-between">
@@ -725,7 +726,8 @@ export default function AttendanceModule({
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   );
