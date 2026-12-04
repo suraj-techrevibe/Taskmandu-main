@@ -51,6 +51,7 @@ const commentSchema = new Schema(
     authorName: { type: String, required: true, trim: true },
     authorRole: { type: String, trim: true, default: '' },
     text: { type: String, required: true, trim: true, maxlength: 2000 },
+    attachments: { type: [attachmentSchema], default: [] },
   },
   { timestamps: { createdAt: true, updatedAt: false } },
 );

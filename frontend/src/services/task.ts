@@ -19,6 +19,7 @@ function mapComment(doc: Record<string, any>) {
     authorRole: doc.authorRole ?? '',
     text: doc.text ?? '',
     createdAt: doc.createdAt,
+    attachments: doc.attachments ?? [],
   };
 }
 
@@ -51,6 +52,7 @@ function mapTask(doc: Record<string, any>): Task {
         authorRole: c.authorRole ?? '',
         text: c.text ?? '',
         createdAt: c.createdAt,
+        attachments: c.attachments ?? [],
       })),
     })),
   };

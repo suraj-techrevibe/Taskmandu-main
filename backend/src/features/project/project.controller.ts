@@ -142,11 +142,17 @@ export const deleteTask = catchAsync(async (req: Request, res: Response) => {
 });
 
 export const addComment = catchAsync(async (req: Request, res: Response) => {
+  const files = Array.isArray(req.files) ? req.files : [];
   const project = await projectService.addComment(
     req.params.id,
     req.params.subId,
     req.body.text,
     { id: req.user!.id, name: req.user!.name, role: req.user!.role },
+    files.map((file) => ({
+      name: file.originalname,
+      size: formatBytes(file.size),
+      url: `projects/${req.params.id}/tasks/${req.params.subId}/comments/${file.filename}`,
+    })),
   );
   res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Comment added', project));
 });
@@ -222,12 +228,18 @@ export const deleteSubTask = catchAsync(async (req: Request, res: Response) => {
 });
 
 export const addSubTaskComment = catchAsync(async (req: Request, res: Response) => {
+  const files = Array.isArray(req.files) ? req.files : [];
   const project = await projectService.addSubTaskComment(
     req.params.id,
     req.params.subId,
     req.params.subSubId,
     req.body.text,
     { id: req.user!.id, name: req.user!.name, role: req.user!.role },
+    files.map((file) => ({
+      name: file.originalname,
+      size: formatBytes(file.size),
+      url: `projects/${req.params.id}/tasks/${req.params.subId}/subtasks/${req.params.subSubId}/comments/${file.filename}`,
+    })),
   );
   res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Comment added', project));
 });

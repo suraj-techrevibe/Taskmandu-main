@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { CheckCircle2, Clock, ImagePlus, Loader2, MessageSquare, Plus, Trash2, X } from 'lucide-react';
+import { CheckCircle2, Clock, ImagePlus, Loader2, MessageSquare, Paperclip, Plus, Trash2, X } from 'lucide-react';
 import type { Employee, SubTask, Task } from '../../types';
 import * as projectApi from '../../services/project';
 import { projectAttachmentUrl, type ProjectDoc } from '../../services/project';
+import { getClipboardImages } from './clipboardImages';
 import { toast } from '../../services/toast';
 import { AssigneeAvatar, findEmployee, employeeName, formatTimestamp } from './projectShared';
 
@@ -18,7 +19,8 @@ export default function SubTaskSection({ task, projectId, employees, onProjectCh
   const [newTitle, setNewTitle] = useState('');
   const [newAssigneeIds, setNewAssigneeIds] = useState<string[]>([]);
   const [collapsedComments, setCollapsedComments] = useState<Set<string>>(new Set());
-  const [commentText, setCommentText] = useState('');
+  const [commentTextBySubTask, setCommentTextBySubTask] = useState<Record<string, string>>({});
+  const [commentFilesBySubTask, setCommentFilesBySubTask] = useState<Record<string, File[]>>({});
   const [adding, setAdding] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<SubTask | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -86,19 +88,47 @@ export default function SubTaskSection({ task, projectId, employees, onProjectCh
 
   const handleComment = (e: React.FormEvent, subId: string) => {
     e.preventDefault();
-    if (!commentText.trim()) return;
+    const text = commentTextBySubTask[subId]?.trim() ?? '';
+    if (!text) return;
     projectApi
-      .addSubTaskComment(projectId, task.id, subId, commentText.trim())
+      .addSubTaskComment(projectId, task.id, subId, text, commentFilesBySubTask[subId] ?? [])
       .then((server) => {
         onProjectChange(server);
-        setCommentText('');
+        setCommentTextBySubTask((current) => ({ ...current, [subId]: '' }));
+        setCommentFilesBySubTask((current) => ({ ...current, [subId]: [] }));
         setCollapsedComments((prev) => {
           const next = new Set(prev);
           next.delete(subId);
           return next;
         });
+        toast.success('Comment added.');
       })
       .catch(() => {});
+  };
+
+  const handleCommentFiles = (e: React.ChangeEvent<HTMLInputElement>, subTaskId: string) => {
+    const files = Array.from(e.target.files ?? []);
+    e.target.value = '';
+    if (files.length + (commentFilesBySubTask[subTaskId]?.length ?? 0) > 5) {
+      toast.error('You can attach up to five images per comment.');
+    }
+    setCommentFilesBySubTask((current) => ({
+      ...current,
+      [subTaskId]: [...(current[subTaskId] ?? []), ...files].slice(0, 5),
+    }));
+  };
+
+  const handleCommentPaste = (e: React.ClipboardEvent<HTMLInputElement>, subTaskId: string) => {
+    const files = getClipboardImages(e.clipboardData);
+    if (!files.length) return;
+    e.preventDefault();
+    if (files.length + (commentFilesBySubTask[subTaskId]?.length ?? 0) > 5) {
+      toast.error('You can attach up to five images per comment.');
+    }
+    setCommentFilesBySubTask((current) => ({
+      ...current,
+      [subTaskId]: [...(current[subTaskId] ?? []), ...files].slice(0, 5),
+    }));
   };
 
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>, subTaskId: string) => {
@@ -267,22 +297,77 @@ export default function SubTaskSection({ task, projectId, employees, onProjectCh
                       <span>{formatTimestamp(c.createdAt)}</span>
                     </div>
                     <p className="font-semibold text-slate-700">{c.text}</p>
+                    {(c.attachments ?? []).length > 0 && (
+                      <div className="mt-2 flex flex-wrap gap-2">
+                        {c.attachments.map((attachment, index) => (
+                          <a
+                            key={`${attachment.url}-${index}`}
+                            href={projectAttachmentUrl(attachment.url)}
+                            target="_blank"
+                            rel="noreferrer"
+                            title={attachment.name}
+                            className="block h-16 w-16 overflow-hidden rounded-lg border border-slate-200"
+                          >
+                            <img
+                              src={projectAttachmentUrl(attachment.url)}
+                              alt={attachment.name}
+                              className="h-full w-full object-cover"
+                            />
+                          </a>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 ))}
-                <form onSubmit={(e) => handleComment(e, sub.id)} className="flex gap-1.5">
-                  <input
-                    type="text"
-                    value={commentText}
-                    onChange={(e) => setCommentText(e.target.value)}
-                    placeholder="Comment..."
-                    className="flex-1 bg-white border border-slate-150 px-2 py-1.5 rounded-lg text-[10px] font-semibold focus:outline-none"
-                  />
-                  <button
-                    type="submit"
-                    className="px-2.5 py-1.5 bg-teal-800 hover:bg-teal-700 text-white rounded-lg text-[10px] font-bold transition cursor-pointer"
-                  >
-                    Add
-                  </button>
+                <form onSubmit={(e) => handleComment(e, sub.id)} className="space-y-1.5">
+                  {(commentFilesBySubTask[sub.id] ?? []).length > 0 && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {(commentFilesBySubTask[sub.id] ?? []).map((file, index) => (
+                        <span key={`${file.name}-${file.lastModified}-${index}`} className="inline-flex max-w-full items-center gap-1 rounded bg-white px-1.5 py-1 text-[9px] font-semibold text-slate-600">
+                          <Paperclip className="h-2.5 w-2.5 shrink-0" />
+                          <span className="max-w-32 truncate">{file.name}</span>
+                          <button
+                            type="button"
+                            aria-label={`Remove ${file.name}`}
+                            onClick={() => setCommentFilesBySubTask((current) => ({
+                              ...current,
+                              [sub.id]: (current[sub.id] ?? []).filter((_, fileIndex) => fileIndex !== index),
+                            }))}
+                            className="text-slate-400 hover:text-rose-600"
+                          >
+                            <X className="h-2.5 w-2.5" />
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                  <div className="flex gap-1.5">
+                    <input
+                      type="text"
+                      value={commentTextBySubTask[sub.id] ?? ''}
+                      onChange={(e) => setCommentTextBySubTask((current) => ({ ...current, [sub.id]: e.target.value }))}
+                      onPaste={(e) => handleCommentPaste(e, sub.id)}
+                      placeholder="Comment..."
+                      className="flex-1 bg-white border border-slate-150 px-2 py-1.5 rounded-lg text-[10px] font-semibold focus:outline-none"
+                    />
+                    <label className="inline-flex items-center rounded-lg border border-slate-150 px-2 text-slate-500 hover:bg-white cursor-pointer" title="Attach images">
+                      <Paperclip className="h-3 w-3" />
+                      <input
+                        type="file"
+                        multiple
+                        accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
+                        onChange={(e) => handleCommentFiles(e, sub.id)}
+                        className="sr-only"
+                      />
+                    </label>
+                    <button
+                      type="submit"
+                      disabled={!(commentTextBySubTask[sub.id] ?? '').trim()}
+                      className="px-2.5 py-1.5 bg-teal-800 hover:bg-teal-700 disabled:opacity-40 text-white rounded-lg text-[10px] font-bold transition cursor-pointer"
+                    >
+                      Add
+                    </button>
+                  </div>
                 </form>
               </div>
             )}

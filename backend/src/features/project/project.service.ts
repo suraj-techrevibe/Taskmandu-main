@@ -649,23 +649,28 @@ export async function addComment(
   taskId: string,
   text: string,
   actor: { id: string; name: string; role: string },
+  attachments: { name: string; size: string; url: string }[] = [],
 ): Promise<Lean<Project>> {
   const comment = {
     authorId: actor.id,
     authorName: actor.name,
     authorRole: actor.role,
     text,
+    attachments,
     createdAt: new Date().toISOString(),
   };
-  const project = await Project.findOneAndUpdate(
-    { _id: id, 'tasks._id': taskId },
-    { $push: { 'tasks.$.comments': comment } },
-    { new: true, runValidators: true },
-  ).lean();
-  if (!project) {
-    throw ApiError.notFound('Project or task not found');
+  try {
+    const project = await Project.findOneAndUpdate(
+      { _id: id, 'tasks._id': taskId },
+      { $push: { 'tasks.$.comments': comment } },
+      { new: true, runValidators: true },
+    ).lean();
+    if (!project) throw ApiError.notFound('Project or task not found');
+    return project;
+  } catch (error) {
+    attachments.forEach((attachment) => removeUploadedFile(attachment.url));
+    throw error;
   }
-  return project;
 }
 
 export async function addTaskAttachment(
@@ -842,26 +847,31 @@ export async function addSubTaskComment(
   subTaskId: string,
   text: string,
   actor: { id: string; name: string; role: string },
+  attachments: { name: string; size: string; url: string }[] = [],
 ): Promise<Lean<Project>> {
   const comment = {
     authorId: actor.id,
     authorName: actor.name,
     authorRole: actor.role,
     text,
+    attachments,
     createdAt: new Date().toISOString(),
   };
-  const project = await Project.findOneAndUpdate(
-    { _id: id, 'tasks._id': taskId, 'tasks.subTasks._id': subTaskId },
-    { $push: { 'tasks.$[task].subTasks.$[subTask].comments': comment } },
-    { new: true, runValidators: true, arrayFilters: [
-      { 'task._id': taskId },
-      { 'subTask._id': subTaskId },
-    ] },
-  ).lean();
-  if (!project) {
-    throw ApiError.notFound('Project, task, or sub-task not found');
+  try {
+    const project = await Project.findOneAndUpdate(
+      { _id: id, 'tasks._id': taskId, 'tasks.subTasks._id': subTaskId },
+      { $push: { 'tasks.$[task].subTasks.$[subTask].comments': comment } },
+      { new: true, runValidators: true, arrayFilters: [
+        { 'task._id': taskId },
+        { 'subTask._id': subTaskId },
+      ] },
+    ).lean();
+    if (!project) throw ApiError.notFound('Project, task, or sub-task not found');
+    return project;
+  } catch (error) {
+    attachments.forEach((attachment) => removeUploadedFile(attachment.url));
+    throw error;
   }
-  return project;
 }
 
 export async function addMember(

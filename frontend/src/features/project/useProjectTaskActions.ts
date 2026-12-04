@@ -221,7 +221,8 @@ export default function useProjectTaskActions({ context }: { context: TaskAction
                   authorName: currentUserName,
                   authorRole: currentRole,
                   text: newTaskComment,
-                  createdAt: new Date().toISOString()
+                  createdAt: new Date().toISOString(),
+                  attachments: [],
                 }
               ]
             };

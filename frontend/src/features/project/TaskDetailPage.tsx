@@ -14,6 +14,7 @@ import {
   ListTodo,
   Loader2,
   MessageSquare,
+  Paperclip,
   RotateCcw,
   Send,
   Trash2,
@@ -25,6 +26,7 @@ import * as projectApi from '../../services/project';
 import type { ProjectDoc } from '../../services/project';
 import SubTaskSection from './TaskSubTaskSection';
 import TaskDeleteDialog from './TaskDeleteDialog';
+import { getClipboardImages } from './clipboardImages';
 import { toast } from '../../services/toast';
 import {
   PRIORITIES,
@@ -65,6 +67,7 @@ export default function TaskDetailPage({
   const [loading, setLoading] = useState(true);
 
   const [commentText, setCommentText] = useState('');
+  const [commentFiles, setCommentFiles] = useState<File[]>([]);
   const [uploadingTaskImage, setUploadingTaskImage] = useState(false);
   const [deletingTaskImageUrl, setDeletingTaskImageUrl] = useState<string | null>(null);
   const [editingDesc, setEditingDesc] = useState(false);
@@ -175,13 +178,33 @@ export default function TaskDetailPage({
     e.preventDefault();
     if (!commentText.trim()) return;
     projectApi
-      .addTaskComment(project._id, task.id, commentText.trim())
+      .addTaskComment(project._id, task.id, commentText.trim(), commentFiles)
       .then((server) => {
         replaceProject(server);
         setCommentText('');
+        setCommentFiles([]);
         toast.success('Comment added.');
       })
       .catch(() => {});
+  };
+
+  const handleCommentFiles = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files ?? []);
+    e.target.value = '';
+    if (files.length + commentFiles.length > 5) {
+      toast.error('You can attach up to five images per comment.');
+    }
+    setCommentFiles((current) => [...current, ...files].slice(0, 5));
+  };
+
+  const handleCommentPaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
+    const files = getClipboardImages(e.clipboardData);
+    if (!files.length) return;
+    e.preventDefault();
+    if (files.length + commentFiles.length > 5) {
+      toast.error('You can attach up to five images per comment.');
+    }
+    setCommentFiles((current) => [...current, ...files].slice(0, 5));
   };
 
   const handleSaveDesc = (e: React.FormEvent) => {
@@ -503,6 +526,26 @@ export default function TaskDetailPage({
                     <p className="text-xs text-slate-700 font-medium mt-1 whitespace-pre-wrap leading-relaxed">
                       {com.text}
                     </p>
+                    {(com.attachments ?? []).length > 0 && (
+                      <div className="mt-2 flex flex-wrap gap-2">
+                        {com.attachments.map((attachment, index) => (
+                          <a
+                            key={`${attachment.url}-${index}`}
+                            href={projectApi.projectAttachmentUrl(attachment.url)}
+                            target="_blank"
+                            rel="noreferrer"
+                            title={attachment.name}
+                            className="block h-20 w-20 overflow-hidden rounded-lg border border-slate-200"
+                          >
+                            <img
+                              src={projectApi.projectAttachmentUrl(attachment.url)}
+                              alt={attachment.name}
+                              className="h-full w-full object-cover"
+                            />
+                          </a>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 </div>
               ))}
@@ -510,22 +553,53 @@ export default function TaskDetailPage({
 
             <form onSubmit={handleAddComment} className="flex gap-2.5">
               <AssigneeAvatar name={currentUserName} size="h-8 w-8 text-[10px]" />
-              <div className="flex-1 flex gap-2">
-                <input
-                  type="text"
-                  value={commentText}
-                  onChange={(e) => setCommentText(e.target.value)}
-                  placeholder="Add a comment..."
-                  className="flex-1 bg-slate-50 border border-slate-150 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-slate-700 focus:outline-none focus:border-teal-500"
-                />
-                <button
-                  type="submit"
-                  disabled={!commentText.trim()}
-                  className="px-4 py-2.5 bg-teal-800 hover:bg-teal-700 disabled:opacity-40 disabled:cursor-not-allowed text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
-                >
-                  <Send className="w-3.5 h-3.5" />
-                  Send
-                </button>
+              <div className="flex-1 space-y-2">
+                {commentFiles.length > 0 && (
+                  <div className="flex flex-wrap gap-2">
+                    {commentFiles.map((file, index) => (
+                      <span key={`${file.name}-${file.lastModified}-${index}`} className="inline-flex max-w-full items-center gap-1.5 rounded-lg bg-slate-50 px-2 py-1 text-[10px] font-semibold text-slate-600">
+                        <Paperclip className="h-3 w-3 shrink-0" />
+                        <span className="max-w-40 truncate">{file.name}</span>
+                        <button
+                          type="button"
+                          aria-label={`Remove ${file.name}`}
+                          onClick={() => setCommentFiles((current) => current.filter((_, fileIndex) => fileIndex !== index))}
+                          className="text-slate-400 hover:text-rose-600"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                )}
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={commentText}
+                    onChange={(e) => setCommentText(e.target.value)}
+                    onPaste={handleCommentPaste}
+                    placeholder="Add a comment..."
+                    className="flex-1 bg-slate-50 border border-slate-150 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-slate-700 focus:outline-none focus:border-teal-500"
+                  />
+                  <label className="inline-flex items-center gap-1 rounded-xl border border-slate-150 px-3 text-slate-500 hover:bg-slate-50 cursor-pointer" title="Attach images">
+                    <Paperclip className="h-3.5 w-3.5" />
+                    <input
+                      type="file"
+                      multiple
+                      accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
+                      onChange={handleCommentFiles}
+                      className="sr-only"
+                    />
+                  </label>
+                  <button
+                    type="submit"
+                    disabled={!commentText.trim()}
+                    className="px-4 py-2.5 bg-teal-800 hover:bg-teal-700 disabled:opacity-40 disabled:cursor-not-allowed text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Send className="w-3.5 h-3.5" />
+                    Send
+                  </button>
+                </div>
               </div>
             </form>
               </>

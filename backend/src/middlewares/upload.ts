@@ -47,34 +47,38 @@ const TASK_IMAGE_TYPES = new Map([
   ['image/avif', '.avif'],
 ]);
 
-function taskImageUploadDir(req: Request): string {
+function taskImageUploadDir(req: Request, forComment: boolean): string {
   const projectId = req.params.id;
   const taskId = req.params.subId;
   const subTaskId = req.params.subSubId;
   const parts = ['projects', projectId, 'tasks', taskId];
   if (subTaskId) parts.push('subtasks', subTaskId);
+  if (forComment) parts.push('comments');
   return path.join(UPLOAD_ROOT, ...parts);
 }
 
-const taskImageStorage = multer.diskStorage({
-  destination(req: Request, _file, cb) {
-    const dir = taskImageUploadDir(req);
-    fs.mkdirSync(dir, { recursive: true });
-    cb(null, dir);
-  },
-  filename(_req, file, cb) {
-    cb(null, `${randomUUID()}${TASK_IMAGE_TYPES.get(file.mimetype) ?? ''}`);
-  },
-});
+function taskImageUploader(forComment: boolean) {
+  return multer({
+    storage: multer.diskStorage({
+      destination(req: Request, _file, cb) {
+        const dir = taskImageUploadDir(req, forComment);
+        fs.mkdirSync(dir, { recursive: true });
+        cb(null, dir);
+      },
+      filename(_req, file, cb) {
+        cb(null, `${randomUUID()}${TASK_IMAGE_TYPES.get(file.mimetype) ?? ''}`);
+      },
+    }),
+    limits: { fileSize: MAX_FILE_SIZE, files: 5 },
+    fileFilter(_req, file, cb) {
+      if (TASK_IMAGE_TYPES.has(file.mimetype)) cb(null, true);
+      else cb(ApiError.badRequest('Upload a JPEG, PNG, WEBP, GIF, or AVIF image'));
+    },
+  });
+}
 
-export const taskImageUpload = multer({
-  storage: taskImageStorage,
-  limits: { fileSize: MAX_FILE_SIZE },
-  fileFilter(_req, file, cb) {
-    if (TASK_IMAGE_TYPES.has(file.mimetype)) cb(null, true);
-    else cb(ApiError.badRequest('Upload a JPEG, PNG, WEBP, GIF, or AVIF image'));
-  },
-});
+export const taskImageUpload = taskImageUploader(false);
+export const taskCommentImageUpload = taskImageUploader(true);
 
 export function avatarUploadDir(): string {
   return path.join(UPLOAD_ROOT, 'avatars');

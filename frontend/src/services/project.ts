@@ -87,6 +87,7 @@ function mapProject(doc: Record<string, any>): ProjectDoc {
       authorRole: c.authorRole ?? '',
       text: c.text ?? '',
       createdAt: c.createdAt,
+      attachments: c.attachments ?? [],
     })),
     subTasks: (t.subTasks ?? []).map((st: Record<string, any>) => ({
       id: st._id ?? st.id,
@@ -103,6 +104,7 @@ function mapProject(doc: Record<string, any>): ProjectDoc {
         authorRole: c.authorRole ?? '',
         text: c.text ?? '',
         createdAt: c.createdAt,
+        attachments: c.attachments ?? [],
       })),
     })),
   }));
@@ -131,6 +133,14 @@ function mapProject(doc: Record<string, any>): ProjectDoc {
     createdAt: doc.createdAt,
     updatedAt: doc.updatedAt,
   };
+}
+
+function commentRequestBody(text: string, files: File[]): { text: string } | FormData {
+  if (!files.length) return { text };
+  const form = new FormData();
+  form.append('text', text);
+  files.forEach((file) => form.append('files', file, file.name));
+  return form;
 }
 
 export async function listProjects(limit = 100): Promise<ProjectDoc[]> {
@@ -247,8 +257,11 @@ export async function reviewProjectTask(
   return mapProject(data);
 }
 
-export async function addTaskComment(id: string, taskId: string, text: string): Promise<ProjectDoc> {
-  const data = await apiPost<Record<string, any>>(`/projects/${id}/tasks/${taskId}/comments`, { text });
+export async function addTaskComment(id: string, taskId: string, text: string, files: File[] = []): Promise<ProjectDoc> {
+  const data = await apiPost<Record<string, any>>(
+    `/projects/${id}/tasks/${taskId}/comments`,
+    commentRequestBody(text, files),
+  );
   return mapProject(data);
 }
 
@@ -286,8 +299,17 @@ export async function deleteSubTask(projectId: string, taskId: string, subTaskId
   return mapProject(data);
 }
 
-export async function addSubTaskComment(projectId: string, taskId: string, subTaskId: string, text: string): Promise<ProjectDoc> {
-  const data = await apiPost<Record<string, any>>(`/projects/${projectId}/tasks/${taskId}/subtasks/${subTaskId}/comments`, { text });
+export async function addSubTaskComment(
+  projectId: string,
+  taskId: string,
+  subTaskId: string,
+  text: string,
+  files: File[] = [],
+): Promise<ProjectDoc> {
+  const data = await apiPost<Record<string, any>>(
+    `/projects/${projectId}/tasks/${taskId}/subtasks/${subTaskId}/comments`,
+    commentRequestBody(text, files),
+  );
   return mapProject(data);
 }
 

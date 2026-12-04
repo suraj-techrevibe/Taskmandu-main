@@ -207,19 +207,22 @@ export interface SubTask {
   attachments: TaskAttachment[];
   createdAt?: string; // ISO string
   completedAt?: string | null;
-  comments: {
-    id: string;
-    authorName: string;
-    authorRole: string;
-    text: string;
-    createdAt: string;
-  }[];
+  comments: TaskComment[];
 }
 
 export interface TaskAttachment {
   name: string;
   size: string;
   url: string;
+}
+
+export interface TaskComment {
+  id: string;
+  authorName: string;
+  authorRole: string;
+  text: string;
+  createdAt: string;
+  attachments: TaskAttachment[];
 }
 
 export interface Task {
@@ -241,13 +244,7 @@ export interface Task {
   tags: string[];
   createdAt?: string; // ISO string
   completedAt?: string | null; // ISO string
-  comments: {
-    id: string;
-    authorName: string;
-    authorRole: string;
-    text: string;
-    createdAt: string; // ISO string
-  }[];
+  comments: TaskComment[];
   subTasks: SubTask[];
 }
 
