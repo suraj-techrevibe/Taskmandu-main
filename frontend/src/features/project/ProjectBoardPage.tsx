@@ -337,7 +337,7 @@ export default function ProjectBoardPage({
       .finally(() => setDeletingProject(false));
   };
 
-  const handleCreateTask = async (e: React.FormEvent) => {
+  const handleCreateTask = async (e: React.FormEvent, files: File[] = []) => {
     e.preventDefault();
     if (!project || !newTitle.trim() || !newDesc.trim() || creatingTask) return;
 
@@ -349,7 +349,7 @@ export default function ProjectBoardPage({
 
     setCreatingTask(true);
     try {
-      const server = await projectApi.addProjectTask(project._id, {
+      let server = await projectApi.addProjectTask(project._id, {
         title: newTitle.trim(),
         description: newDesc.trim(),
         assignedToId: newAssigneeIds,
@@ -360,12 +360,28 @@ export default function ProjectBoardPage({
         status: prefillStatus,
         tags,
       });
+      const createdTask = server.tasks[server.tasks.length - 1];
+      let failedUploads = 0;
+      if (files.length > 0 && createdTask) {
+        for (const file of files) {
+          try {
+            server = await projectApi.uploadProjectTaskImage(project._id, createdTask.id, file);
+          } catch {
+            failedUploads += 1;
+          }
+        }
+      } else {
+        failedUploads = files.length;
+      }
       replaceProject(server);
       setIsCreateOpen(false);
       setNewTitle('');
       setNewDesc('');
       setNewTags('');
       setNewAssigneeIds([]);
+      if (failedUploads) {
+        toast.error(`Task created, but ${failedUploads} image${failedUploads === 1 ? '' : 's'} could not be uploaded.`);
+      }
       toast.success('Task created.');
       onAddNotification(
         'New Scoped Task',

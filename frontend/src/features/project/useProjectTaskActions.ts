@@ -17,7 +17,7 @@ type TaskActionsContext = Record<string, any> & {
 export default function useProjectTaskActions({ context }: { context: TaskActionsContext }) {
   const replaceProject = context.replaceProject;
   const { employees, currentRole, currentUserName, onAddNotification, setProjects, setIsAddTaskOpen, newTaskTitle, setNewTaskTitle, newTaskDesc, setNewTaskDesc, newTaskAssigneeIds, setNewTaskAssigneeIds, newTaskPriority, setNewTaskPriority, newTaskDue, setNewTaskDue, newTaskEst, setNewTaskEst, newTaskTagString, setNewTaskTagString, creatingTask, setCreatingTask, setIsEditTaskOpen, editingTask, setEditingTask, activeProject, newTaskComment, setNewTaskComment, setActiveSubTaskTaskId, newSubTaskTitle, setNewSubTaskTitle, newSubTaskComment, setNewSubTaskComment } = context;
-  const handleAddScopedTask = async (e: React.FormEvent) => {
+  const handleAddScopedTask = async (e: React.FormEvent, files: File[] = []) => {
     e.preventDefault();
     if (!newTaskTitle.trim() || !newTaskDesc.trim() || !activeProject || creatingTask) return;
 
@@ -40,7 +40,7 @@ export default function useProjectTaskActions({ context }: { context: TaskAction
 
     setCreatingTask(true);
     try {
-      const server = await projectApi.addProjectTask(activeProject?.id, {
+      let server = await projectApi.addProjectTask(activeProject.id, {
         title: newTask.title,
         description: newTask.description,
         assignedToId: newTask.assignedToId,
@@ -55,12 +55,28 @@ export default function useProjectTaskActions({ context }: { context: TaskAction
         estimatedHours: newTask.estimatedHours,
         tags: newTask.tags,
       });
+      const createdTask = server.tasks[server.tasks.length - 1];
+      let failedUploads = 0;
+      if (files.length > 0 && createdTask) {
+        for (const file of files) {
+          try {
+            server = await projectApi.uploadProjectTaskImage(activeProject.id, createdTask.id, file);
+          } catch {
+            failedUploads += 1;
+          }
+        }
+      } else {
+        failedUploads = files.length;
+      }
       replaceProject(server);
       setNewTaskTitle('');
       setNewTaskDesc('');
       setNewTaskTagString('Feature, Code');
       setNewTaskAssigneeIds([]);
       setIsAddTaskOpen(false);
+      if (failedUploads) {
+        toast.error(`Task created, but ${failedUploads} image${failedUploads === 1 ? '' : 's'} could not be uploaded.`);
+      }
     } catch {
       // The API layer displays the error and the form remains open for retry.
       return;

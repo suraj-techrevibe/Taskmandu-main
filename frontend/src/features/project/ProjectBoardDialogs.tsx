@@ -1,6 +1,9 @@
-import { Loader2, Plus, Trash2, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Loader2, Paperclip, Plus, Trash2, X } from 'lucide-react';
 import type { Dispatch, SetStateAction } from 'react';
 import type { Employee, Task } from '../../types';
+import { toast } from '../../services/toast';
+import { getClipboardImages } from './clipboardImages';
 import { PRIORITIES, TASK_STATUSES } from './projectShared';
 
 type ProjectBoardDialogsContext = Record<string, any> & {
@@ -11,6 +14,29 @@ type ProjectBoardDialogsContext = Record<string, any> & {
 
 export default function ProjectBoardDialogs({ context }: { context: ProjectBoardDialogsContext }) {
   const { project, employees, isCreateOpen, setIsCreateOpen, prefillStatus, setPrefillStatus, newTitle, setNewTitle, newDesc, setNewDesc, newAssigneeIds, setNewAssigneeIds, newPriority, setNewPriority, newDue, setNewDue, newEst, setNewEst, newTags, setNewTags, creatingTask, handleCreateTask, confirmDeleteProject, setConfirmDeleteProject, deletingProject, handleDeleteProject } = context;
+  const [taskFiles, setTaskFiles] = useState<File[]>([]);
+
+  useEffect(() => {
+    if (!isCreateOpen) setTaskFiles([]);
+  }, [isCreateOpen]);
+
+  const addTaskFiles = (files: File[]) => {
+    if (files.length + taskFiles.length > 5) toast.error('You can attach up to five images per task.');
+    setTaskFiles((current) => [...current, ...files].slice(0, 5));
+  };
+
+  const handleTaskFiles = (e: React.ChangeEvent<HTMLInputElement>) => {
+    addTaskFiles(Array.from(e.target.files ?? []));
+    e.target.value = '';
+  };
+
+  const handleTaskPaste = (e: React.ClipboardEvent<HTMLFormElement>) => {
+    const files = getClipboardImages(e.clipboardData);
+    if (!files.length) return;
+    e.preventDefault();
+    addTaskFiles(files);
+  };
+
   return (
     <>
       {/* Create task modal */}
@@ -30,7 +56,7 @@ export default function ProjectBoardDialogs({ context }: { context: ProjectBoard
               </button>
             </div>
 
-            <form onSubmit={handleCreateTask} className="p-5 space-y-4">
+            <form onSubmit={(e) => void handleCreateTask(e, taskFiles)} onPaste={handleTaskPaste} className="p-5 space-y-4">
               <div className="space-y-1">
                 <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">
                   Summary
@@ -57,6 +83,43 @@ export default function ProjectBoardDialogs({ context }: { context: ProjectBoard
                   onChange={(e) => setNewDesc(e.target.value)}
                   className="w-full bg-slate-50 border border-slate-150 px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-700 focus:outline-none focus:border-teal-500"
                 />
+                <div className="space-y-2 pt-2">
+                  <div className="flex items-center justify-between">
+                    <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider">Attachments</label>
+                    <label className="inline-flex items-center gap-1.5 rounded-lg border border-slate-150 px-2.5 py-1.5 text-[10px] font-bold text-slate-600 hover:bg-slate-50 cursor-pointer">
+                      <Paperclip className="h-3 w-3" />
+                      Add images
+                      <input
+                        type="file"
+                        multiple
+                        accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
+                        disabled={creatingTask}
+                        onChange={handleTaskFiles}
+                        className="sr-only"
+                      />
+                    </label>
+                  </div>
+                  {taskFiles.length > 0 ? (
+                    <div className="flex flex-wrap gap-1.5">
+                      {taskFiles.map((file, index) => (
+                        <span key={`${file.name}-${file.lastModified}-${index}`} className="inline-flex max-w-full items-center gap-1 rounded-lg bg-slate-50 px-2 py-1 text-[10px] font-semibold text-slate-600">
+                          <Paperclip className="h-3 w-3 shrink-0" />
+                          <span className="max-w-40 truncate">{file.name}</span>
+                          <button
+                            type="button"
+                            aria-label={`Remove ${file.name}`}
+                            onClick={() => setTaskFiles((current) => current.filter((_, fileIndex) => fileIndex !== index))}
+                            className="text-slate-400 hover:text-rose-600"
+                          >
+                            <X className="h-3 w-3" />
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-[9px] font-semibold text-slate-400">Choose images or paste one into this description.</p>
+                  )}
+                </div>
               </div>
 
               <div className="grid grid-cols-2 gap-4">
