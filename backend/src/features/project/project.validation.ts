@@ -242,12 +242,10 @@ export const addSubTaskCommentSchema = {
 
 export const uploadTaskAttachmentSchema = {
   params: subIdParamsSchema,
-  headers: commonHeadersSchema,
 };
 
 export const uploadSubTaskAttachmentSchema = {
   params: subSubIdParamsSchema,
-  headers: commonHeadersSchema,
 };
 
 const deleteAttachmentSchema = z.object({
