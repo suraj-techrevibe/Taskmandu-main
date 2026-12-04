@@ -151,6 +151,22 @@ export const addComment = catchAsync(async (req: Request, res: Response) => {
   res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Comment added', project));
 });
 
+export const addTaskAttachment = catchAsync(async (req: Request, res: Response) => {
+  const file = req.file;
+  if (!file) throw ApiError.badRequest('No image uploaded');
+  const project = await projectService.addTaskAttachment(req.params.id, req.params.subId, {
+    name: file.originalname,
+    size: formatBytes(file.size),
+    url: `projects/${req.params.id}/tasks/${req.params.subId}/${file.filename}`,
+  });
+  res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Task image uploaded', project));
+});
+
+export const deleteTaskAttachment = catchAsync(async (req: Request, res: Response) => {
+  const project = await projectService.deleteTaskAttachment(req.params.id, req.params.subId, req.body.url);
+  res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Task image deleted', project));
+});
+
 export const addSubTask = catchAsync(async (req: Request, res: Response) => {
   const project = await projectService.addSubTask(
     req.params.id,
@@ -168,6 +184,32 @@ export const updateSubTask = catchAsync(async (req: Request, res: Response) => {
     req.body,
   );
   res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Sub-task updated', project));
+});
+
+export const addSubTaskAttachment = catchAsync(async (req: Request, res: Response) => {
+  const file = req.file;
+  if (!file) throw ApiError.badRequest('No image uploaded');
+  const project = await projectService.addSubTaskAttachment(
+    req.params.id,
+    req.params.subId,
+    req.params.subSubId,
+    {
+      name: file.originalname,
+      size: formatBytes(file.size),
+      url: `projects/${req.params.id}/tasks/${req.params.subId}/subtasks/${req.params.subSubId}/${file.filename}`,
+    },
+  );
+  res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Sub-task image uploaded', project));
+});
+
+export const deleteSubTaskAttachment = catchAsync(async (req: Request, res: Response) => {
+  const project = await projectService.deleteSubTaskAttachment(
+    req.params.id,
+    req.params.subId,
+    req.params.subSubId,
+    req.body.url,
+  );
+  res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Sub-task image deleted', project));
 });
 
 export const deleteSubTask = catchAsync(async (req: Request, res: Response) => {

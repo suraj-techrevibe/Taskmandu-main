@@ -3,7 +3,7 @@ import { authenticate } from '../../middlewares/authenticate';
 import { requirePermission } from '../../middlewares/requirePermission';
 import { requireProjectMember } from '../../middlewares/requireProjectMember';
 import { validate } from '../../middlewares/validate';
-import { projectFileUpload } from '../../middlewares/upload';
+import { projectFileUpload, taskImageUpload } from '../../middlewares/upload';
 import * as projectController from './project.controller';
 import * as projectValidation from './project.validation';
 
@@ -31,11 +31,15 @@ router.patch('/:id/tasks/:subId', requirePermission('projects:update'), validate
 router.post('/:id/tasks/:subId/submit-review', requirePermission('projects:view'), validate(projectValidation.submitTaskReviewSchema), projectController.submitTaskReview);
 router.patch('/:id/tasks/:subId/review', requirePermission('projects:view'), validate(projectValidation.reviewTaskSchema), projectController.reviewTask);
 router.post('/:id/tasks/:subId/comments', requirePermission('projects:update'), validate(projectValidation.addCommentSchema), projectController.addComment);
+router.post('/:id/tasks/:subId/attachments', requirePermission('projects:update'), validate(projectValidation.uploadTaskAttachmentSchema), taskImageUpload.single('file'), projectController.addTaskAttachment);
+router.delete('/:id/tasks/:subId/attachments', requirePermission('projects:update'), validate(projectValidation.deleteTaskAttachmentSchema), projectController.deleteTaskAttachment);
 router.delete('/:id/tasks/:subId', requirePermission('projects:update'), validate(projectValidation.deleteTaskSchema), projectController.deleteTask);
 
 router.post('/:id/tasks/:subId/subtasks', requirePermission('projects:update'), validate(projectValidation.addSubTaskSchema), projectController.addSubTask);
 router.patch('/:id/tasks/:subId/subtasks/:subSubId', requirePermission('projects:update'), validate(projectValidation.updateSubTaskSchema), projectController.updateSubTask);
 router.post('/:id/tasks/:subId/subtasks/:subSubId/comments', requirePermission('projects:update'), validate(projectValidation.addSubTaskCommentSchema), projectController.addSubTaskComment);
+router.post('/:id/tasks/:subId/subtasks/:subSubId/attachments', requirePermission('projects:update'), validate(projectValidation.uploadSubTaskAttachmentSchema), taskImageUpload.single('file'), projectController.addSubTaskAttachment);
+router.delete('/:id/tasks/:subId/subtasks/:subSubId/attachments', requirePermission('projects:update'), validate(projectValidation.deleteSubTaskAttachmentSchema), projectController.deleteSubTaskAttachment);
 router.delete('/:id/tasks/:subId/subtasks/:subSubId', requirePermission('projects:update'), validate(projectValidation.deleteSubTaskSchema), projectController.deleteSubTask);
 
 router.get('/:id/members', requirePermission('projects:view'), validate(projectValidation.getProjectSchema), projectController.listMembers);

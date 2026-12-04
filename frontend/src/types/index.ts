@@ -204,6 +204,7 @@ export interface SubTask {
   assignedToId: string[];
   assignedByName: string;
   status: 'Assigned' | 'Pending' | 'In Progress' | 'In Review' | 'Blocked' | 'Completed' | 'Cancelled';
+  attachments: TaskAttachment[];
   createdAt?: string; // ISO string
   completedAt?: string | null;
   comments: {
@@ -213,6 +214,12 @@ export interface SubTask {
     text: string;
     createdAt: string;
   }[];
+}
+
+export interface TaskAttachment {
+  name: string;
+  size: string;
+  url: string;
 }
 
 export interface Task {
@@ -230,7 +237,7 @@ export interface Task {
   reviewFeedback?: string;
   reviewedAt?: string | null;
   reviewedBy?: string;
-  attachments: { name: string; size: string; url: string }[];
+  attachments: TaskAttachment[];
   tags: string[];
   createdAt?: string; // ISO string
   completedAt?: string | null; // ISO string

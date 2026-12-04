@@ -62,6 +62,7 @@ const subTaskSchema = new Schema(
     assignedByName: { type: String, trim: true, default: '' },
     status: { type: String, enum: TASK_STATUSES, default: 'Assigned' },
     completedAt: { type: Date, default: null },
+    attachments: { type: [attachmentSchema], default: [] },
     comments: { type: [commentSchema], default: [] },
   },
   { _id: true, timestamps: { createdAt: true, updatedAt: false } },

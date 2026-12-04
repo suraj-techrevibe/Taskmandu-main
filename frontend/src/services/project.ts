@@ -1,4 +1,4 @@
-import { apiGet, apiList, apiPost, apiPatch, apiDelete, unwrapItems } from './http';
+import { API_BASE_URL, apiGet, apiList, apiPost, apiPatch, apiDelete, unwrapItems } from './http';
 import type { PaginatedResponse } from './http';
 import type { Task, SubTask } from '../types';
 
@@ -96,6 +96,7 @@ function mapProject(doc: Record<string, any>): ProjectDoc {
       status: st.status ?? 'Assigned',
       completedAt: st.completedAt ?? null,
       createdAt: st.createdAt,
+      attachments: st.attachments ?? [],
       comments: (st.comments ?? []).map((c: Record<string, any>) => ({
         id: c._id ?? c.id ?? `${c.authorId}-${c.createdAt ?? Date.now()}`,
         authorName: c.authorName ?? '',
@@ -251,6 +252,20 @@ export async function addTaskComment(id: string, taskId: string, text: string): 
   return mapProject(data);
 }
 
+export async function uploadProjectTaskImage(id: string, taskId: string, file: File): Promise<ProjectDoc> {
+  const form = new FormData();
+  form.append('file', file, file.name);
+  const data = await apiPost<Record<string, any>>(`/projects/${id}/tasks/${taskId}/attachments`, form);
+  return mapProject(data);
+}
+
+export async function deleteProjectTaskImage(id: string, taskId: string, url: string): Promise<ProjectDoc> {
+  const data = await apiDelete<Record<string, any>>(`/projects/${id}/tasks/${taskId}/attachments`, {
+    body: { url },
+  });
+  return mapProject(data);
+}
+
 export async function deleteProjectTask(id: string, taskId: string): Promise<ProjectDoc> {
   const data = await apiDelete<Record<string, any>>(`/projects/${id}/tasks/${taskId}`);
   return mapProject(data);
@@ -274,6 +289,40 @@ export async function deleteSubTask(projectId: string, taskId: string, subTaskId
 export async function addSubTaskComment(projectId: string, taskId: string, subTaskId: string, text: string): Promise<ProjectDoc> {
   const data = await apiPost<Record<string, any>>(`/projects/${projectId}/tasks/${taskId}/subtasks/${subTaskId}/comments`, { text });
   return mapProject(data);
+}
+
+export async function uploadProjectSubTaskImage(
+  projectId: string,
+  taskId: string,
+  subTaskId: string,
+  file: File,
+): Promise<ProjectDoc> {
+  const form = new FormData();
+  form.append('file', file, file.name);
+  const data = await apiPost<Record<string, any>>(
+    `/projects/${projectId}/tasks/${taskId}/subtasks/${subTaskId}/attachments`,
+    form,
+  );
+  return mapProject(data);
+}
+
+export async function deleteProjectSubTaskImage(
+  projectId: string,
+  taskId: string,
+  subTaskId: string,
+  url: string,
+): Promise<ProjectDoc> {
+  const data = await apiDelete<Record<string, any>>(
+    `/projects/${projectId}/tasks/${taskId}/subtasks/${subTaskId}/attachments`,
+    { body: { url } },
+  );
+  return mapProject(data);
+}
+
+export function projectAttachmentUrl(url: string): string {
+  if (/^https?:\/\//i.test(url)) return url;
+  const relativePath = url.startsWith('/uploads/') ? url.slice('/uploads/'.length) : url.replace(/^\/+/, '');
+  return new URL(`/uploads/${relativePath}`, new URL(API_BASE_URL, window.location.origin)).toString();
 }
 
 export async function listMembers(projectId: string): Promise<ProjectMemberDoc[]> {

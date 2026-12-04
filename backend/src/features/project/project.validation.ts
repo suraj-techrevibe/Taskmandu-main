@@ -240,6 +240,32 @@ export const addSubTaskCommentSchema = {
   headers: commonHeadersSchema,
 };
 
+export const uploadTaskAttachmentSchema = {
+  params: subIdParamsSchema,
+  headers: commonHeadersSchema,
+};
+
+export const uploadSubTaskAttachmentSchema = {
+  params: subSubIdParamsSchema,
+  headers: commonHeadersSchema,
+};
+
+const deleteAttachmentSchema = z.object({
+  url: z.string().trim().min(1, 'Attachment URL is required').max(500),
+});
+
+export const deleteTaskAttachmentSchema = {
+  body: deleteAttachmentSchema,
+  params: subIdParamsSchema,
+  headers: commonHeadersSchema,
+};
+
+export const deleteSubTaskAttachmentSchema = {
+  body: deleteAttachmentSchema,
+  params: subSubIdParamsSchema,
+  headers: commonHeadersSchema,
+};
+
 export const addMemberSchema = {
   body: memberSchema,
   query: z.object({}),

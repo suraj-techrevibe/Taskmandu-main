@@ -1,7 +1,9 @@
 import fs from 'fs';
 import path from 'path';
+import { randomUUID } from 'crypto';
 import type { Request } from 'express';
 import multer from 'multer';
+import { ApiError } from '../utils/ApiError';
 
 export const UPLOAD_ROOT = path.resolve(process.cwd(), 'uploads');
 
@@ -35,6 +37,43 @@ const storage = multer.diskStorage({
 export const projectFileUpload = multer({
   storage,
   limits: { fileSize: MAX_FILE_SIZE },
+});
+
+const TASK_IMAGE_TYPES = new Map([
+  ['image/jpeg', '.jpg'],
+  ['image/png', '.png'],
+  ['image/webp', '.webp'],
+  ['image/gif', '.gif'],
+  ['image/avif', '.avif'],
+]);
+
+function taskImageUploadDir(req: Request): string {
+  const projectId = req.params.id;
+  const taskId = req.params.subId;
+  const subTaskId = req.params.subSubId;
+  const parts = ['projects', projectId, 'tasks', taskId];
+  if (subTaskId) parts.push('subtasks', subTaskId);
+  return path.join(UPLOAD_ROOT, ...parts);
+}
+
+const taskImageStorage = multer.diskStorage({
+  destination(req: Request, _file, cb) {
+    const dir = taskImageUploadDir(req);
+    fs.mkdirSync(dir, { recursive: true });
+    cb(null, dir);
+  },
+  filename(_req, file, cb) {
+    cb(null, `${randomUUID()}${TASK_IMAGE_TYPES.get(file.mimetype) ?? ''}`);
+  },
+});
+
+export const taskImageUpload = multer({
+  storage: taskImageStorage,
+  limits: { fileSize: MAX_FILE_SIZE },
+  fileFilter(_req, file, cb) {
+    if (TASK_IMAGE_TYPES.has(file.mimetype)) cb(null, true);
+    else cb(ApiError.badRequest('Upload a JPEG, PNG, WEBP, GIF, or AVIF image'));
+  },
 });
 
 export function avatarUploadDir(): string {

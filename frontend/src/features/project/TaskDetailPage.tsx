@@ -10,11 +10,14 @@ import {
   ClipboardCheck,
   Clock,
   FolderKanban,
+  ImagePlus,
   ListTodo,
+  Loader2,
   MessageSquare,
   RotateCcw,
   Send,
   Trash2,
+  X,
   XCircle,
 } from 'lucide-react';
 import type { Employee, Role, Task } from '../../types';
@@ -62,6 +65,8 @@ export default function TaskDetailPage({
   const [loading, setLoading] = useState(true);
 
   const [commentText, setCommentText] = useState('');
+  const [uploadingTaskImage, setUploadingTaskImage] = useState(false);
+  const [deletingTaskImageUrl, setDeletingTaskImageUrl] = useState<string | null>(null);
   const [editingDesc, setEditingDesc] = useState(false);
   const [descDraft, setDescDraft] = useState('');
 
@@ -184,6 +189,35 @@ export default function TaskDetailPage({
     updateTask({ description: descDraft });
     setEditingDesc(false);
     toast.success('Description updated.');
+  };
+
+  const handleTaskImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setUploadingTaskImage(true);
+    try {
+      const server = await projectApi.uploadProjectTaskImage(project._id, task.id, file);
+      replaceProject(server);
+      toast.success('Image attached to task.');
+    } catch {
+      // The API layer displays the error.
+    } finally {
+      setUploadingTaskImage(false);
+    }
+  };
+
+  const handleTaskImageDelete = async (url: string) => {
+    setDeletingTaskImageUrl(url);
+    try {
+      const server = await projectApi.deleteProjectTaskImage(project._id, task.id, url);
+      replaceProject(server);
+      toast.success('Task image deleted.');
+    } catch {
+      // The API layer displays the error.
+    } finally {
+      setDeletingTaskImageUrl(null);
+    }
   };
 
   const handleDeleteTask = () => {
@@ -353,6 +387,61 @@ export default function TaskDetailPage({
               <p className="text-xs text-slate-700 font-medium leading-relaxed whitespace-pre-wrap">
                 {task.description || 'No description provided.'}
               </p>
+            )}
+          </div>
+
+          {/* Task images */}
+          <div className="bg-white border border-slate-100 rounded-2xl shadow-xs p-5">
+            <div className="flex items-center justify-between gap-3 mb-3">
+              <h3 className="text-[11px] font-black text-slate-500 uppercase tracking-wider">
+                Images ({task.attachments?.length ?? 0})
+              </h3>
+              <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-teal-50 text-teal-800 text-[10px] font-black hover:bg-teal-100 cursor-pointer">
+                {uploadingTaskImage ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ImagePlus className="w-3.5 h-3.5" />}
+                {uploadingTaskImage ? 'Uploading…' : 'Add image'}
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
+                  disabled={uploadingTaskImage}
+                  onChange={(e) => void handleTaskImageUpload(e)}
+                  className="sr-only"
+                />
+              </label>
+            </div>
+            {(task.attachments ?? []).length ? (
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                {task.attachments.map((attachment, index) => (
+                  <div key={`${attachment.url}-${index}`} className="group relative overflow-hidden rounded-xl border border-slate-150 bg-slate-50">
+                    <a
+                      href={projectApi.projectAttachmentUrl(attachment.url)}
+                      target="_blank"
+                      rel="noreferrer"
+                      title={attachment.name}
+                    >
+                      <img
+                        src={projectApi.projectAttachmentUrl(attachment.url)}
+                        alt={attachment.name}
+                        className="h-32 w-full object-cover transition group-hover:scale-[1.02]"
+                      />
+                      <span className="block truncate px-2.5 py-2 text-[10px] font-bold text-slate-600">{attachment.name}</span>
+                    </a>
+                    <button
+                      type="button"
+                      aria-label={`Delete ${attachment.name}`}
+                      title="Delete image"
+                      disabled={deletingTaskImageUrl !== null}
+                      onClick={() => void handleTaskImageDelete(attachment.url)}
+                      className="absolute right-2 top-2 inline-flex h-6 w-6 items-center justify-center rounded-full bg-white/95 text-rose-600 shadow hover:bg-rose-50 disabled:opacity-50"
+                    >
+                      {deletingTaskImageUrl === attachment.url
+                        ? <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        : <X className="h-3.5 w-3.5" />}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-[11px] text-slate-400 font-semibold">No images attached to this task.</p>
             )}
           </div>
 

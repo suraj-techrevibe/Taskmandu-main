@@ -25,6 +25,25 @@ function removeUploadedFile(relativePath?: string): void {
   }
 }
 
+async function removeTaskAttachmentFile(relativePath: string, expectedPrefix: string): Promise<void> {
+  if (!relativePath.startsWith(expectedPrefix)) return;
+  const filename = relativePath.slice(expectedPrefix.length);
+  if (!filename || filename.includes('/') || filename.includes('\\')) {
+    throw ApiError.badRequest('Invalid task image path');
+  }
+  const absolute = path.resolve(UPLOAD_ROOT, relativePath);
+  if (!absolute.startsWith(`${UPLOAD_ROOT}${path.sep}`)) {
+    throw ApiError.badRequest('Invalid task image path');
+  }
+  try {
+    await fs.promises.unlink(absolute);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return;
+    logger.error({ err: error, path: relativePath }, 'Could not delete uploaded task image');
+    throw ApiError.internal('Could not delete uploaded task image');
+  }
+}
+
 async function notifyAssignee(
   project: { _id: unknown; name: string },
   task: { _id: unknown; title: string },
@@ -649,6 +668,52 @@ export async function addComment(
   return project;
 }
 
+export async function addTaskAttachment(
+  id: string,
+  taskId: string,
+  attachment: { name: string; size: string; url: string },
+): Promise<Lean<Project>> {
+  const project = await Project.findOneAndUpdate(
+    { _id: id, 'tasks._id': taskId },
+    { $push: { 'tasks.$.attachments': attachment } },
+    { new: true, runValidators: true },
+  ).lean();
+  if (!project) throw ApiError.notFound('Project or task not found');
+  return project;
+}
+
+export async function deleteTaskAttachment(
+  id: string,
+  taskId: string,
+  url: string,
+): Promise<Lean<Project>> {
+  const current = await Project.findById(id).lean();
+  if (!current) throw ApiError.notFound('Project not found');
+  const task = current.tasks.find((item) => item._id.toString() === taskId);
+  if (!task) throw ApiError.notFound('Task not found');
+  const target = task.attachments?.find((attachment) => attachment.url === url);
+  if (!target) throw ApiError.notFound('Task image not found');
+
+  const updated = await Project.findOneAndUpdate(
+    { _id: id, 'tasks._id': taskId },
+    { $pull: { 'tasks.$.attachments': { url } } },
+    { new: true },
+  ).lean();
+  if (!updated) throw ApiError.notFound('Project or task not found');
+
+  try {
+    await removeTaskAttachmentFile(url, `projects/${id}/tasks/${taskId}/`);
+  } catch (error) {
+    await Project.findOneAndUpdate(
+      { _id: id, 'tasks._id': taskId },
+      { $addToSet: { 'tasks.$.attachments': target } },
+      { new: true },
+    );
+    throw error;
+  }
+  return updated;
+}
+
 export async function addSubTask(
   id: string,
   taskId: string,
@@ -664,6 +729,63 @@ export async function addSubTask(
   }
   void ensureAssigneeIsMember(id, data.assignedToId as string | undefined);
   return project;
+}
+
+export async function addSubTaskAttachment(
+  id: string,
+  taskId: string,
+  subTaskId: string,
+  attachment: { name: string; size: string; url: string },
+): Promise<Lean<Project>> {
+  const project = await Project.findOneAndUpdate(
+    { _id: id, 'tasks._id': taskId, 'tasks.subTasks._id': subTaskId },
+    { $push: { 'tasks.$[task].subTasks.$[subTask].attachments': attachment } },
+    {
+      new: true,
+      runValidators: true,
+      arrayFilters: [{ 'task._id': taskId }, { 'subTask._id': subTaskId }],
+    },
+  ).lean();
+  if (!project) throw ApiError.notFound('Project, task, or sub-task not found');
+  return project;
+}
+
+export async function deleteSubTaskAttachment(
+  id: string,
+  taskId: string,
+  subTaskId: string,
+  url: string,
+): Promise<Lean<Project>> {
+  const current = await Project.findById(id).lean();
+  if (!current) throw ApiError.notFound('Project not found');
+  const task = current.tasks.find((item) => item._id.toString() === taskId);
+  if (!task) throw ApiError.notFound('Task not found');
+  const subTask = task.subTasks.find((item) => item._id.toString() === subTaskId);
+  if (!subTask) throw ApiError.notFound('Sub-task not found');
+  const target = subTask.attachments?.find((attachment) => attachment.url === url);
+  if (!target) throw ApiError.notFound('Sub-task image not found');
+
+  const updated = await Project.findOneAndUpdate(
+    { _id: id, 'tasks._id': taskId, 'tasks.subTasks._id': subTaskId },
+    { $pull: { 'tasks.$[task].subTasks.$[subTask].attachments': { url } } },
+    {
+      new: true,
+      arrayFilters: [{ 'task._id': taskId }, { 'subTask._id': subTaskId }],
+    },
+  ).lean();
+  if (!updated) throw ApiError.notFound('Project, task, or sub-task not found');
+
+  try {
+    await removeTaskAttachmentFile(url, `projects/${id}/tasks/${taskId}/subtasks/${subTaskId}/`);
+  } catch (error) {
+    await Project.findOneAndUpdate(
+      { _id: id, 'tasks._id': taskId, 'tasks.subTasks._id': subTaskId },
+      { $addToSet: { 'tasks.$[task].subTasks.$[subTask].attachments': target } },
+      { new: true, arrayFilters: [{ 'task._id': taskId }, { 'subTask._id': subTaskId }] },
+    );
+    throw error;
+  }
+  return updated;
 }
 
 export async function updateSubTask(

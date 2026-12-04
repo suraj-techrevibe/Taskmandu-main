@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { CheckCircle2, Clock, Loader2, MessageSquare, Plus, Trash2, X } from 'lucide-react';
+import { CheckCircle2, Clock, ImagePlus, Loader2, MessageSquare, Plus, Trash2, X } from 'lucide-react';
 import type { Employee, SubTask, Task } from '../../types';
 import * as projectApi from '../../services/project';
-import type { ProjectDoc } from '../../services/project';
+import { projectAttachmentUrl, type ProjectDoc } from '../../services/project';
+import { toast } from '../../services/toast';
 import { AssigneeAvatar, findEmployee, employeeName, formatTimestamp } from './projectShared';
 
 interface SubTaskSectionProps {
@@ -21,6 +22,8 @@ export default function SubTaskSection({ task, projectId, employees, onProjectCh
   const [adding, setAdding] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<SubTask | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [uploadingSubTaskId, setUploadingSubTaskId] = useState<string | null>(null);
+  const [deletingAttachmentUrl, setDeletingAttachmentUrl] = useState<string | null>(null);
 
   const subtasks = task.subTasks ?? [];
 
@@ -98,6 +101,35 @@ export default function SubTaskSection({ task, projectId, employees, onProjectCh
       .catch(() => {});
   };
 
+  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>, subTaskId: string) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setUploadingSubTaskId(subTaskId);
+    try {
+      const server = await projectApi.uploadProjectSubTaskImage(projectId, task.id, subTaskId, file);
+      onProjectChange(server);
+      toast.success('Image attached to sub-task.');
+    } catch {
+      // The API layer displays the error.
+    } finally {
+      setUploadingSubTaskId(null);
+    }
+  };
+
+  const handleImageDelete = async (subTaskId: string, url: string) => {
+    setDeletingAttachmentUrl(url);
+    try {
+      const server = await projectApi.deleteProjectSubTaskImage(projectId, task.id, subTaskId, url);
+      onProjectChange(server);
+      toast.success('Sub-task image deleted.');
+    } catch {
+      // The API layer displays the error.
+    } finally {
+      setDeletingAttachmentUrl(null);
+    }
+  };
+
   if (subtasks.length === 0 && !adding) {
     return (
       <div className="border border-dashed border-slate-200 rounded-xl py-6 text-center">
@@ -140,6 +172,24 @@ export default function SubTaskSection({ task, projectId, employees, onProjectCh
               </span>
 
               <div className="flex items-center gap-1 shrink-0">
+                <label
+                  aria-label="Upload sub-task image"
+                  className={`inline-flex items-center gap-1 p-1 rounded transition cursor-pointer ${
+                    uploadingSubTaskId === sub.id ? 'text-teal-700' : 'text-slate-400 hover:text-teal-700'
+                  }`}
+                  title="Upload image"
+                >
+                  {uploadingSubTaskId === sub.id
+                    ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    : <ImagePlus className="w-3.5 h-3.5" />}
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
+                    disabled={uploadingSubTaskId !== null}
+                    onChange={(e) => void handleImageUpload(e, sub.id)}
+                    className="sr-only"
+                  />
+                </label>
                 <button
                   onClick={() => toggleComments(sub.id)}
                   className="inline-flex items-center gap-1 p-1 text-slate-400 hover:text-teal-700 rounded transition cursor-pointer"
@@ -174,6 +224,39 @@ export default function SubTaskSection({ task, projectId, employees, onProjectCh
                 </span>
               )}
             </div>
+
+            {(sub.attachments ?? []).length > 0 && (
+              <div className="pl-6.5 flex flex-wrap gap-2">
+                {sub.attachments.map((attachment, index) => (
+                  <div key={`${attachment.url}-${index}`} className="relative h-16 w-16 overflow-hidden rounded-lg border border-slate-200">
+                    <a
+                      href={projectAttachmentUrl(attachment.url)}
+                      target="_blank"
+                      rel="noreferrer"
+                      title={attachment.name}
+                    >
+                      <img
+                        src={projectAttachmentUrl(attachment.url)}
+                        alt={attachment.name}
+                        className="h-16 w-16 object-cover"
+                      />
+                    </a>
+                    <button
+                      type="button"
+                      aria-label={`Delete ${attachment.name}`}
+                      title="Delete image"
+                      disabled={deletingAttachmentUrl !== null}
+                      onClick={() => void handleImageDelete(sub.id, attachment.url)}
+                      className="absolute right-0.5 top-0.5 inline-flex h-5 w-5 items-center justify-center rounded-full bg-white/95 text-rose-600 shadow hover:bg-rose-50 disabled:opacity-50"
+                    >
+                      {deletingAttachmentUrl === attachment.url
+                        ? <Loader2 className="h-3 w-3 animate-spin" />
+                        : <X className="h-3 w-3" />}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
 
             {!isCollapsed && (
               <div className="pl-6.5 space-y-2">

@@ -44,6 +44,7 @@ function mapTask(doc: Record<string, any>): Task {
       assignedByName: st.assignedByName ?? '',
       status: st.status ?? 'Assigned',
       completedAt: st.completedAt ?? null,
+      attachments: st.attachments ?? [],
       comments: (st.comments ?? []).map((c: Record<string, any>) => ({
         id: c._id ?? c.id ?? `${c.authorId}-${c.createdAt ?? Date.now()}`,
         authorName: c.authorName ?? '',
