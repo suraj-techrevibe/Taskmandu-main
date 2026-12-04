@@ -15,7 +15,7 @@ router.get('/policy', requirePermission('leaves:approve'), leaveController.getLe
 router.patch('/policy', requirePermission('leaves:approve'), validate(leaveValidation.updateLeavePolicySchema), leaveController.updateLeavePolicy);
 
 router.get('/balances/:employeeId', requirePermission('leaves:view'), validate(leaveValidation.getLeaveBalanceSchema), leaveController.getLeaveBalance);
-router.patch('/balances/:employeeId', requirePermission('leaves:approve'), validate(leaveValidation.updateLeaveBalanceSchema), leaveController.updateLeaveBalance);
+router.patch('/balances/:employeeId', requirePermission('leaves:balance:manage', 'leaves:approve'), validate(leaveValidation.updateLeaveBalanceSchema), leaveController.updateLeaveBalance);
 
 router.post('/', validate(leaveValidation.createLeaveSchema), leaveController.createLeave);
 router.get('/my', validate(leaveValidation.getMyLeavesSchema), leaveController.getMyLeaves);
