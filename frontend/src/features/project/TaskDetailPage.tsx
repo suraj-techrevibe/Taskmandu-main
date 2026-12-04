@@ -68,6 +68,7 @@ export default function TaskDetailPage({
 
   const [commentText, setCommentText] = useState('');
   const [commentFiles, setCommentFiles] = useState<File[]>([]);
+  const [deletingCommentImageUrl, setDeletingCommentImageUrl] = useState<string | null>(null);
   const [uploadingTaskImage, setUploadingTaskImage] = useState(false);
   const [deletingTaskImageUrl, setDeletingTaskImageUrl] = useState<string | null>(null);
   const [editingDesc, setEditingDesc] = useState(false);
@@ -205,6 +206,19 @@ export default function TaskDetailPage({
       toast.error('You can attach up to five images per comment.');
     }
     setCommentFiles((current) => [...current, ...files].slice(0, 5));
+  };
+
+  const handleCommentImageDelete = async (commentId: string, url: string) => {
+    setDeletingCommentImageUrl(url);
+    try {
+      const server = await projectApi.deleteTaskCommentImage(project._id, task.id, commentId, url);
+      replaceProject(server);
+      toast.success('Comment image deleted.');
+    } catch {
+      // The API layer displays the error.
+    } finally {
+      setDeletingCommentImageUrl(null);
+    }
   };
 
   const handleSaveDesc = (e: React.FormEvent) => {
@@ -527,20 +541,32 @@ export default function TaskDetailPage({
                     {(com.attachments ?? []).length > 0 && (
                       <div className="mt-2 flex flex-wrap gap-2">
                         {com.attachments.map((attachment, index) => (
-                          <a
-                            key={`${attachment.url}-${index}`}
-                            href={projectApi.projectAttachmentUrl(attachment.url)}
-                            target="_blank"
-                            rel="noreferrer"
-                            title={attachment.name}
-                            className="block h-20 w-20 overflow-hidden rounded-lg border border-slate-200"
-                          >
-                            <img
-                              src={projectApi.projectAttachmentUrl(attachment.url)}
-                              alt={attachment.name}
-                              className="h-full w-full object-cover"
-                            />
-                          </a>
+                          <div key={`${attachment.url}-${index}`} className="relative h-20 w-20 overflow-hidden rounded-lg border border-slate-200">
+                            <a
+                              href={projectApi.projectAttachmentUrl(attachment.url)}
+                              target="_blank"
+                              rel="noreferrer"
+                              title={attachment.name}
+                            >
+                              <img
+                                src={projectApi.projectAttachmentUrl(attachment.url)}
+                                alt={attachment.name}
+                                className="h-20 w-20 object-cover"
+                              />
+                            </a>
+                            <button
+                              type="button"
+                              aria-label={`Remove ${attachment.name} from comment`}
+                              title="Remove image from comment"
+                              disabled={deletingCommentImageUrl !== null}
+                              onClick={() => void handleCommentImageDelete(com.id, attachment.url)}
+                              className="absolute right-0.5 top-0.5 inline-flex h-5 w-5 items-center justify-center rounded-full bg-white/95 text-rose-600 shadow hover:bg-rose-50 disabled:opacity-50"
+                            >
+                              {deletingCommentImageUrl === attachment.url
+                                ? <Loader2 className="h-3 w-3 animate-spin" />
+                                : <X className="h-3 w-3" />}
+                            </button>
+                          </div>
                         ))}
                       </div>
                     )}

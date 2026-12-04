@@ -673,6 +673,44 @@ export async function addComment(
   }
 }
 
+export async function deleteTaskCommentAttachment(
+  id: string,
+  taskId: string,
+  commentId: string,
+  url: string,
+): Promise<Lean<Project>> {
+  const current = await Project.findById(id).lean();
+  if (!current) throw ApiError.notFound('Project not found');
+  const task = current.tasks.find((item) => item._id.toString() === taskId);
+  if (!task) throw ApiError.notFound('Task not found');
+  const comment = task.comments.find((item) => item._id.toString() === commentId);
+  if (!comment) throw ApiError.notFound('Comment not found');
+  const target = comment.attachments?.find((attachment) => attachment.url === url);
+  if (!target) throw ApiError.notFound('Comment image not found');
+
+  const updated = await Project.findOneAndUpdate(
+    { _id: id, 'tasks._id': taskId, 'tasks.comments._id': commentId },
+    { $pull: { 'tasks.$[task].comments.$[comment].attachments': { url } } },
+    {
+      new: true,
+      arrayFilters: [{ 'task._id': taskId }, { 'comment._id': commentId }],
+    },
+  ).lean();
+  if (!updated) throw ApiError.notFound('Project, task, or comment not found');
+
+  try {
+    await removeTaskAttachmentFile(url, `projects/${id}/tasks/${taskId}/comments/`);
+  } catch (error) {
+    await Project.findOneAndUpdate(
+      { _id: id, 'tasks._id': taskId, 'tasks.comments._id': commentId },
+      { $addToSet: { 'tasks.$[task].comments.$[comment].attachments': target } },
+      { new: true, arrayFilters: [{ 'task._id': taskId }, { 'comment._id': commentId }] },
+    );
+    throw error;
+  }
+  return updated;
+}
+
 export async function addTaskAttachment(
   id: string,
   taskId: string,
@@ -872,6 +910,71 @@ export async function addSubTaskComment(
     attachments.forEach((attachment) => removeUploadedFile(attachment.url));
     throw error;
   }
+}
+
+export async function deleteSubTaskCommentAttachment(
+  id: string,
+  taskId: string,
+  subTaskId: string,
+  commentId: string,
+  url: string,
+): Promise<Lean<Project>> {
+  const current = await Project.findById(id).lean();
+  if (!current) throw ApiError.notFound('Project not found');
+  const task = current.tasks.find((item) => item._id.toString() === taskId);
+  if (!task) throw ApiError.notFound('Task not found');
+  const subTask = task.subTasks.find((item) => item._id.toString() === subTaskId);
+  if (!subTask) throw ApiError.notFound('Sub-task not found');
+  const comment = subTask.comments.find((item) => item._id.toString() === commentId);
+  if (!comment) throw ApiError.notFound('Comment not found');
+  const target = comment.attachments?.find((attachment) => attachment.url === url);
+  if (!target) throw ApiError.notFound('Comment image not found');
+
+  const updated = await Project.findOneAndUpdate(
+    {
+      _id: id,
+      'tasks._id': taskId,
+      'tasks.subTasks._id': subTaskId,
+      'tasks.subTasks.comments._id': commentId,
+    },
+    { $pull: { 'tasks.$[task].subTasks.$[subTask].comments.$[comment].attachments': { url } } },
+    {
+      new: true,
+      arrayFilters: [
+        { 'task._id': taskId },
+        { 'subTask._id': subTaskId },
+        { 'comment._id': commentId },
+      ],
+    },
+  ).lean();
+  if (!updated) throw ApiError.notFound('Project, task, sub-task, or comment not found');
+
+  try {
+    await removeTaskAttachmentFile(
+      url,
+      `projects/${id}/tasks/${taskId}/subtasks/${subTaskId}/comments/`,
+    );
+  } catch (error) {
+    await Project.findOneAndUpdate(
+      {
+        _id: id,
+        'tasks._id': taskId,
+        'tasks.subTasks._id': subTaskId,
+        'tasks.subTasks.comments._id': commentId,
+      },
+      { $addToSet: { 'tasks.$[task].subTasks.$[subTask].comments.$[comment].attachments': target } },
+      {
+        new: true,
+        arrayFilters: [
+          { 'task._id': taskId },
+          { 'subTask._id': subTaskId },
+          { 'comment._id': commentId },
+        ],
+      },
+    );
+    throw error;
+  }
+  return updated;
 }
 
 export async function addMember(

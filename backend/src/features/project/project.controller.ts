@@ -157,6 +157,16 @@ export const addComment = catchAsync(async (req: Request, res: Response) => {
   res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Comment added', project));
 });
 
+export const deleteTaskCommentAttachment = catchAsync(async (req: Request, res: Response) => {
+  const project = await projectService.deleteTaskCommentAttachment(
+    req.params.id,
+    req.params.subId,
+    req.params.commentId,
+    req.body.url,
+  );
+  res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Comment image deleted', project));
+});
+
 export const addTaskAttachment = catchAsync(async (req: Request, res: Response) => {
   const file = req.file;
   if (!file) throw ApiError.badRequest('No image uploaded');
@@ -242,6 +252,17 @@ export const addSubTaskComment = catchAsync(async (req: Request, res: Response) 
     })),
   );
   res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Comment added', project));
+});
+
+export const deleteSubTaskCommentAttachment = catchAsync(async (req: Request, res: Response) => {
+  const project = await projectService.deleteSubTaskCommentAttachment(
+    req.params.id,
+    req.params.subId,
+    req.params.subSubId,
+    req.params.commentId,
+    req.body.url,
+  );
+  res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Sub-task comment image deleted', project));
 });
 
 export const addMember = catchAsync(async (req: Request, res: Response) => {

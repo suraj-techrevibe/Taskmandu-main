@@ -26,6 +26,7 @@ export default function SubTaskSection({ task, projectId, employees, onProjectCh
   const [deleting, setDeleting] = useState(false);
   const [uploadingSubTaskId, setUploadingSubTaskId] = useState<string | null>(null);
   const [deletingAttachmentUrl, setDeletingAttachmentUrl] = useState<string | null>(null);
+  const [deletingCommentImageUrl, setDeletingCommentImageUrl] = useState<string | null>(null);
 
   const subtasks = task.subTasks ?? [];
 
@@ -116,6 +117,19 @@ export default function SubTaskSection({ task, projectId, employees, onProjectCh
       ...current,
       [subTaskId]: [...(current[subTaskId] ?? []), ...files].slice(0, 5),
     }));
+  };
+
+  const handleCommentImageDelete = async (subTaskId: string, commentId: string, url: string) => {
+    setDeletingCommentImageUrl(url);
+    try {
+      const server = await projectApi.deleteSubTaskCommentImage(projectId, task.id, subTaskId, commentId, url);
+      onProjectChange(server);
+      toast.success('Comment image deleted.');
+    } catch {
+      // The API layer displays the error.
+    } finally {
+      setDeletingCommentImageUrl(null);
+    }
   };
 
   const handleCommentPaste = (e: React.ClipboardEvent<HTMLInputElement>, subTaskId: string) => {
@@ -300,20 +314,32 @@ export default function SubTaskSection({ task, projectId, employees, onProjectCh
                     {(c.attachments ?? []).length > 0 && (
                       <div className="mt-2 flex flex-wrap gap-2">
                         {c.attachments.map((attachment, index) => (
-                          <a
-                            key={`${attachment.url}-${index}`}
-                            href={projectAttachmentUrl(attachment.url)}
-                            target="_blank"
-                            rel="noreferrer"
-                            title={attachment.name}
-                            className="block h-16 w-16 overflow-hidden rounded-lg border border-slate-200"
-                          >
-                            <img
-                              src={projectAttachmentUrl(attachment.url)}
-                              alt={attachment.name}
-                              className="h-full w-full object-cover"
-                            />
-                          </a>
+                          <div key={`${attachment.url}-${index}`} className="relative h-16 w-16 overflow-hidden rounded-lg border border-slate-200">
+                            <a
+                              href={projectAttachmentUrl(attachment.url)}
+                              target="_blank"
+                              rel="noreferrer"
+                              title={attachment.name}
+                            >
+                              <img
+                                src={projectAttachmentUrl(attachment.url)}
+                                alt={attachment.name}
+                                className="h-16 w-16 object-cover"
+                              />
+                            </a>
+                            <button
+                              type="button"
+                              aria-label={`Remove ${attachment.name} from comment`}
+                              title="Remove image from comment"
+                              disabled={deletingCommentImageUrl !== null}
+                              onClick={() => void handleCommentImageDelete(sub.id, c.id, attachment.url)}
+                              className="absolute right-0.5 top-0.5 inline-flex h-5 w-5 items-center justify-center rounded-full bg-white/95 text-rose-600 shadow hover:bg-rose-50 disabled:opacity-50"
+                            >
+                              {deletingCommentImageUrl === attachment.url
+                                ? <Loader2 className="h-3 w-3 animate-spin" />
+                                : <X className="h-3 w-3" />}
+                            </button>
+                          </div>
                         ))}
                       </div>
                     )}

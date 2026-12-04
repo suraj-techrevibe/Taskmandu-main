@@ -265,6 +265,19 @@ export async function addTaskComment(id: string, taskId: string, text: string, f
   return mapProject(data);
 }
 
+export async function deleteTaskCommentImage(
+  projectId: string,
+  taskId: string,
+  commentId: string,
+  url: string,
+): Promise<ProjectDoc> {
+  const data = await apiDelete<Record<string, any>>(
+    `/projects/${projectId}/tasks/${taskId}/comments/${commentId}/attachments`,
+    { body: { url } },
+  );
+  return mapProject(data);
+}
+
 export async function uploadProjectTaskImage(id: string, taskId: string, file: File): Promise<ProjectDoc> {
   const form = new FormData();
   form.append('file', file, file.name);
@@ -309,6 +322,20 @@ export async function addSubTaskComment(
   const data = await apiPost<Record<string, any>>(
     `/projects/${projectId}/tasks/${taskId}/subtasks/${subTaskId}/comments`,
     commentRequestBody(text, files),
+  );
+  return mapProject(data);
+}
+
+export async function deleteSubTaskCommentImage(
+  projectId: string,
+  taskId: string,
+  subTaskId: string,
+  commentId: string,
+  url: string,
+): Promise<ProjectDoc> {
+  const data = await apiDelete<Record<string, any>>(
+    `/projects/${projectId}/tasks/${taskId}/subtasks/${subTaskId}/comments/${commentId}/attachments`,
+    { body: { url } },
   );
   return mapProject(data);
 }

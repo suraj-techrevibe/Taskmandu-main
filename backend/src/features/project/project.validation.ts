@@ -21,6 +21,14 @@ const subSubIdParamsSchema = z.object({
   subSubId: z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid sub-task id format'),
 });
 
+const taskCommentIdParamsSchema = subIdParamsSchema.extend({
+  commentId: z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid comment id format'),
+});
+
+const subTaskCommentIdParamsSchema = subSubIdParamsSchema.extend({
+  commentId: z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid comment id format'),
+});
+
 const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must be in YYYY-MM-DD format');
 
 const projectBaseSchema = z.object({
@@ -261,6 +269,18 @@ export const deleteTaskAttachmentSchema = {
 export const deleteSubTaskAttachmentSchema = {
   body: deleteAttachmentSchema,
   params: subSubIdParamsSchema,
+  headers: commonHeadersSchema,
+};
+
+export const deleteTaskCommentAttachmentSchema = {
+  body: deleteAttachmentSchema,
+  params: taskCommentIdParamsSchema,
+  headers: commonHeadersSchema,
+};
+
+export const deleteSubTaskCommentAttachmentSchema = {
+  body: deleteAttachmentSchema,
+  params: subTaskCommentIdParamsSchema,
   headers: commonHeadersSchema,
 };
 

@@ -31,6 +31,7 @@ router.patch('/:id/tasks/:subId', requirePermission('projects:update'), validate
 router.post('/:id/tasks/:subId/submit-review', requirePermission('projects:view'), validate(projectValidation.submitTaskReviewSchema), projectController.submitTaskReview);
 router.patch('/:id/tasks/:subId/review', requirePermission('projects:view'), validate(projectValidation.reviewTaskSchema), projectController.reviewTask);
 router.post('/:id/tasks/:subId/comments', requirePermission('projects:update'), validate(projectValidation.uploadTaskAttachmentSchema), taskCommentImageUpload.array('files', 5), validate(projectValidation.addCommentSchema), projectController.addComment);
+router.delete('/:id/tasks/:subId/comments/:commentId/attachments', requirePermission('projects:update'), validate(projectValidation.deleteTaskCommentAttachmentSchema), projectController.deleteTaskCommentAttachment);
 router.post('/:id/tasks/:subId/attachments', requirePermission('projects:update'), validate(projectValidation.uploadTaskAttachmentSchema), taskImageUpload.single('file'), projectController.addTaskAttachment);
 router.delete('/:id/tasks/:subId/attachments', requirePermission('projects:update'), validate(projectValidation.deleteTaskAttachmentSchema), projectController.deleteTaskAttachment);
 router.delete('/:id/tasks/:subId', requirePermission('projects:update'), validate(projectValidation.deleteTaskSchema), projectController.deleteTask);
@@ -38,6 +39,7 @@ router.delete('/:id/tasks/:subId', requirePermission('projects:update'), validat
 router.post('/:id/tasks/:subId/subtasks', requirePermission('projects:update'), validate(projectValidation.addSubTaskSchema), projectController.addSubTask);
 router.patch('/:id/tasks/:subId/subtasks/:subSubId', requirePermission('projects:update'), validate(projectValidation.updateSubTaskSchema), projectController.updateSubTask);
 router.post('/:id/tasks/:subId/subtasks/:subSubId/comments', requirePermission('projects:update'), validate(projectValidation.uploadSubTaskAttachmentSchema), taskCommentImageUpload.array('files', 5), validate(projectValidation.addSubTaskCommentSchema), projectController.addSubTaskComment);
+router.delete('/:id/tasks/:subId/subtasks/:subSubId/comments/:commentId/attachments', requirePermission('projects:update'), validate(projectValidation.deleteSubTaskCommentAttachmentSchema), projectController.deleteSubTaskCommentAttachment);
 router.post('/:id/tasks/:subId/subtasks/:subSubId/attachments', requirePermission('projects:update'), validate(projectValidation.uploadSubTaskAttachmentSchema), taskImageUpload.single('file'), projectController.addSubTaskAttachment);
 router.delete('/:id/tasks/:subId/subtasks/:subSubId/attachments', requirePermission('projects:update'), validate(projectValidation.deleteSubTaskAttachmentSchema), projectController.deleteSubTaskAttachment);
 router.delete('/:id/tasks/:subId/subtasks/:subSubId', requirePermission('projects:update'), validate(projectValidation.deleteSubTaskSchema), projectController.deleteSubTask);
