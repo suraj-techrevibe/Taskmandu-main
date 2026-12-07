@@ -19,6 +19,7 @@ router.post('/:id/leave', validate(chatValidation.leaveGroupSchema), chatControl
 router.patch('/:id/read', validate(chatValidation.markReadSchema), chatController.markGroupRead);
 router.patch('/messages/:messageId', validate(chatValidation.editMessageSchema), chatController.editMessage);
 router.delete('/messages/:messageId', validate(chatValidation.deleteMessageSchema), chatController.deleteMessage);
+router.post('/messages/:messageId/reactions', validate(chatValidation.toggleReactionSchema), chatController.toggleReaction);
 
 router.delete('/:id', requirePermission('chat:manage'), validate(chatValidation.deleteGroupSchema), chatController.deleteGroup);
 router.post('/', requirePermission('chat:manage'), validate(chatValidation.createGroupSchema), chatController.createGroup);

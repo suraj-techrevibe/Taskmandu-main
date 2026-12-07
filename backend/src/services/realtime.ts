@@ -83,14 +83,8 @@ function sendToUser(userId: string, event: string, data: unknown): void {
   }
 }
 
-/**
- * Broadcast a newly created chat message to every connected member of the group.
- * Public groups (memberIds includes 'all') reach every connected user.
- */
-export function broadcastNewMessage(group: BroadcastGroup, message: ChatMessage): void {
+function broadcastToGroup(group: BroadcastGroup, event: string, data: unknown): void {
   const memberIds = group.memberIds ?? [];
-  const event = 'message:new';
-  const data = { groupId: group._id?.toString() ?? group.id, message };
 
   if (memberIds.includes('all')) {
     for (const userId of clientsByUser.keys()) {
@@ -102,6 +96,32 @@ export function broadcastNewMessage(group: BroadcastGroup, message: ChatMessage)
   for (const memberId of memberIds) {
     sendToUser(memberId, event, data);
   }
+}
+
+/**
+ * Broadcast a newly created chat message to every connected member of the group.
+ * Public groups (memberIds includes 'all') reach every connected user.
+ */
+export function broadcastNewMessage(group: BroadcastGroup, message: ChatMessage): void {
+  broadcastToGroup(group, 'message:new', {
+    groupId: group._id?.toString() ?? group.id,
+    message,
+  });
+}
+
+/**
+ * Broadcast updated message reactions to every connected member of the group.
+ */
+export function broadcastMessageReaction(
+  group: BroadcastGroup,
+  messageId: string,
+  reactions: unknown,
+): void {
+  broadcastToGroup(group, 'message:reaction', {
+    groupId: group._id?.toString() ?? group.id,
+    messageId,
+    reactions,
+  });
 }
 
 /**

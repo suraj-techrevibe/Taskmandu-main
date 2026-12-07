@@ -45,6 +45,7 @@ const listMessagesQuerySchema = z.object({
 const messageBodySchema = z.object({
   text: z.string().trim().min(1, 'Message cannot be empty').max(5000),
   isNotice: z.boolean().optional().default(false),
+  replyToMessageId: z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid reply message id format').optional(),
 });
 
 export const createGroupSchema = {
@@ -114,6 +115,15 @@ export const editMessageSchema = {
 
 export const deleteMessageSchema = {
   body: z.object({}),
+  query: z.object({}),
+  params: messageIdParamsSchema,
+  headers: commonHeadersSchema,
+};
+
+export const toggleReactionSchema = {
+  body: z.object({
+    emoji: z.string().trim().min(1, 'Emoji is required').max(32),
+  }),
   query: z.object({}),
   params: messageIdParamsSchema,
   headers: commonHeadersSchema,
