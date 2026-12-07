@@ -13,6 +13,23 @@ export interface ChatGroupDoc {
   updatedAt?: string;
 }
 
+export interface ChatReactionUser {
+  userId: string;
+  name: string;
+}
+
+export interface ChatReactionGroup {
+  emoji: string;
+  users: ChatReactionUser[];
+}
+
+export interface ChatReplyPreview {
+  messageId: string;
+  senderId: string;
+  senderName: string;
+  textPreview: string;
+}
+
 export interface ChatMessageDoc {
   id: string;
   groupId: string;
@@ -20,6 +37,8 @@ export interface ChatMessageDoc {
   senderName: string;
   senderRole: string;
   text: string;
+  replyTo?: ChatReplyPreview | null;
+  reactions?: ChatReactionGroup[];
   isNotice?: boolean;
   isEdited?: boolean;
   editedAt?: string | null;
@@ -57,6 +76,25 @@ export function mapMessage(doc: Record<string, any>): ChatMessageDoc {
     senderName: doc.senderName ?? '',
     senderRole: doc.senderRole ?? '',
     text: doc.text ?? '',
+    replyTo: doc.replyTo
+      ? {
+          messageId: String(doc.replyTo.messageId ?? ''),
+          senderId: String(doc.replyTo.senderId ?? ''),
+          senderName: String(doc.replyTo.senderName ?? ''),
+          textPreview: String(doc.replyTo.textPreview ?? ''),
+        }
+      : null,
+    reactions: Array.isArray(doc.reactions)
+      ? doc.reactions.map((reaction: Record<string, any>) => ({
+          emoji: String(reaction.emoji ?? ''),
+          users: Array.isArray(reaction.users)
+            ? reaction.users.map((user: Record<string, any>) => ({
+                userId: String(user.userId ?? ''),
+                name: String(user.name ?? ''),
+              }))
+            : [],
+        }))
+      : [],
     isNotice: doc.isNotice ?? false,
     isEdited: doc.isEdited ?? false,
     editedAt: doc.editedAt ?? null,
@@ -92,8 +130,21 @@ export async function updateGroup(id: string, patch: Partial<CreateChatGroupInpu
   return mapGroup(data);
 }
 
-export async function sendMessage(groupId: string, text: string): Promise<ChatMessageDoc> {
-  const data = await apiPost<Record<string, any>>(`/chat/${groupId}/messages`, { text });
+export async function sendMessage(
+  groupId: string,
+  text: string,
+  replyToMessageId?: string,
+): Promise<ChatMessageDoc> {
+  const payload = replyToMessageId ? { text, replyToMessageId } : { text };
+  const data = await apiPost<Record<string, any>>(`/chat/${groupId}/messages`, payload);
+  return mapMessage(data);
+}
+
+export async function toggleMessageReaction(
+  messageId: string,
+  emoji: string,
+): Promise<ChatMessageDoc> {
+  const data = await apiPost<Record<string, any>>(`/chat/messages/${messageId}/reactions`, { emoji });
   return mapMessage(data);
 }
 

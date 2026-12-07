@@ -339,6 +339,7 @@ export default function App() {
     (r) => location.pathname === r.path || location.pathname.startsWith(`${r.path}/`),
   )?.id ?? 'dashboard';
   const activeTabLabel = routeByTab[activeTab]?.label ?? 'Dashboard';
+  const isFullBleedChat = activeTab === 'chat';
   return (
     <ProductionProvider user={currentUserNonNull} canManage={effectivePermissions.includes('production:manage')} enabled={effectivePermissions.includes('production:view')} active={activeTab === 'production'}>
     <div className="min-h-screen bg-[#FDFDFD] flex flex-col font-sans">
@@ -362,7 +363,13 @@ export default function App() {
         />
 
         {/* Content Panel Area - Pristine Light Theme Style */}
-        <div className="min-w-0 flex-1 bg-[#F9F9FB] overflow-y-auto">
+        <div
+          className={
+            isFullBleedChat
+              ? 'flex h-dvh min-w-0 flex-1 flex-col overflow-hidden bg-white'
+              : 'min-w-0 flex-1 bg-[#F9F9FB] overflow-y-auto'
+          }
+        >
           <Topbar
             title={activeTabLabel}
             notifications={workspace.notifications}
@@ -378,7 +385,7 @@ export default function App() {
           />
 
           {/* Module Router View */}
-          <div className="px-4 py-4 lg:px-5 lg:py-5">
+          <div className={isFullBleedChat ? 'min-h-0 flex-1 overflow-hidden p-0 m-0' : 'px-4 py-4 lg:px-5 lg:py-5'}>
             <Routes>
               <Route
                 path="/notifications/preferences"

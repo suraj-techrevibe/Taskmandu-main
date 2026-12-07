@@ -17,6 +17,32 @@ const chatGroupSchema = new Schema(
   },
 );
 
+const replySnapshotSchema = new Schema(
+  {
+    messageId: { type: String, required: true },
+    senderId: { type: String, default: '' },
+    senderName: { type: String, required: true, trim: true },
+    textPreview: { type: String, trim: true, maxlength: 240, default: '' },
+  },
+  { _id: false },
+);
+
+const reactionUserSchema = new Schema(
+  {
+    userId: { type: String, required: true },
+    name: { type: String, required: true, trim: true },
+  },
+  { _id: false },
+);
+
+const messageReactionSchema = new Schema(
+  {
+    emoji: { type: String, required: true, trim: true, maxlength: 32 },
+    users: { type: [reactionUserSchema], default: [] },
+  },
+  { _id: false },
+);
+
 const chatMessageSchema = new Schema(
   {
     groupId: { type: Schema.Types.ObjectId, ref: 'ChatGroup', required: true, index: true },
@@ -24,6 +50,8 @@ const chatMessageSchema = new Schema(
     senderName: { type: String, required: true, trim: true },
     senderRole: { type: String, trim: true, default: '' },
     text: { type: String, required: true, trim: true, maxlength: 5000 },
+    replyTo: { type: replySnapshotSchema, default: null },
+    reactions: { type: [messageReactionSchema], default: [] },
     isNotice: { type: Boolean, default: false },
     isEdited: { type: Boolean, default: false },
     editedAt: { type: Date, default: null },

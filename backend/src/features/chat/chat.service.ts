@@ -4,7 +4,21 @@ import { ChatRead } from './chat-read.model';
 import { ApiError } from '../../utils/ApiError';
 import { parsePagination, type PaginatedResult } from '../../types/pagination';
 import type { Lean } from '../../types/lean';
-import { broadcastNewMessage, broadcastEditedMessage, broadcastDeletedMessage } from '../../services/realtime';
+import {
+  broadcastNewMessage,
+  broadcastEditedMessage,
+  broadcastDeletedMessage,
+  broadcastMessageReaction,
+} from '../../services/realtime';
+
+function toPlainPreview(htmlOrText: string): string {
+  const stripped = htmlOrText
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return stripped.length > 200 ? `${stripped.slice(0, 197)}...` : stripped;
+}
 
 export interface ListGroupsOptions {
   page: number;
@@ -173,7 +187,7 @@ export async function markGroupRead(groupId: string, userId: string): Promise<vo
 
 export async function sendMessage(
   groupId: string,
-  data: { text: string; isNotice?: boolean },
+  data: { text: string; isNotice?: boolean; replyToMessageId?: string },
   actor: { id: string; name: string; role: string },
 ): Promise<Lean<ChatMessage>> {
   const group = await ChatGroup.findById(groupId);
@@ -186,12 +200,26 @@ export async function sendMessage(
     throw ApiError.forbidden('This group is locked. Only administrators can post messages.');
   }
 
+  let replyTo: { messageId: string; senderId: string; senderName: string; textPreview: string } | null = null;
+  if (data.replyToMessageId) {
+    const target = await ChatMessage.findOne({ _id: data.replyToMessageId, groupId }).lean();
+    if (target) {
+      replyTo = {
+        messageId: String(target._id),
+        senderId: target.senderId ?? '',
+        senderName: target.senderName,
+        textPreview: toPlainPreview(target.text) || '(message)',
+      };
+    }
+  }
+
   const message = await ChatMessage.create({
     groupId,
     senderId: actor.id,
     senderName: actor.name,
     senderRole: actor.role,
     text: data.text,
+    replyTo,
     isNotice: data.isNotice && isAdmin,
   });
 
@@ -246,6 +274,57 @@ export async function deleteMessage(
   broadcastDeletedMessage(groupId, id);
 
   return { groupId };
+}
+
+export async function toggleReaction(
+  messageId: string,
+  emoji: string,
+  actor: { id: string; name: string },
+): Promise<Lean<ChatMessage>> {
+  const message = await ChatMessage.findById(messageId);
+  if (!message) {
+    throw ApiError.notFound('Message not found');
+  }
+
+  const group = await ChatGroup.findById(message.groupId).lean();
+  if (!group) {
+    throw ApiError.notFound('Chat group not found');
+  }
+
+  if (!group.memberIds.includes('all') && !group.memberIds.includes(actor.id)) {
+    throw ApiError.forbidden('You do not have access to react in this channel');
+  }
+
+  const cleanEmoji = emoji.trim();
+  const existingIdx = message.reactions.findIndex((r) => r.emoji === cleanEmoji);
+
+  if (existingIdx >= 0) {
+    const entry = message.reactions[existingIdx];
+    const hasReacted = entry.users.some((u) => u.userId === actor.id);
+    if (hasReacted) {
+      const remaining = entry.users
+        .filter((u) => u.userId !== actor.id)
+        .map((u) => ({ userId: u.userId, name: u.name }));
+      if (remaining.length === 0) {
+        message.reactions.splice(existingIdx, 1);
+      } else {
+        entry.users.splice(0, entry.users.length, ...remaining);
+      }
+    } else {
+      entry.users.push({ userId: actor.id, name: actor.name });
+    }
+  } else {
+    message.reactions.push({
+      emoji: cleanEmoji,
+      users: [{ userId: actor.id, name: actor.name }],
+    });
+  }
+
+  await message.save();
+  const updated = message.toObject();
+  broadcastMessageReaction(group, messageId, updated.reactions);
+
+  return updated;
 }
 
 export function buildListOptions(query: Record<string, unknown>): ListGroupsOptions {

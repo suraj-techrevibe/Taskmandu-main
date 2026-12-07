@@ -59,7 +59,7 @@ export const getMessages = catchAsync(async (req: Request, res: Response) => {
 export const sendMessage = catchAsync(async (req: Request, res: Response) => {
   const message = await chatService.sendMessage(
     req.params.id,
-    req.body as { text: string; isNotice?: boolean },
+    req.body as { text: string; isNotice?: boolean; replyToMessageId?: string },
     { id: req.user!.id, name: req.user!.name, role: req.user!.role },
   );
   res.status(StatusCodes.CREATED).json(new ApiResponse(StatusCodes.CREATED, 'Message sent', message));
@@ -77,4 +77,13 @@ export const editMessage = catchAsync(async (req: Request, res: Response) => {
 export const deleteMessage = catchAsync(async (req: Request, res: Response) => {
   await chatService.deleteMessage(req.params.messageId, { id: req.user!.id, role: req.user!.role });
   res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Message deleted'));
+});
+
+export const toggleReaction = catchAsync(async (req: Request, res: Response) => {
+  const message = await chatService.toggleReaction(
+    req.params.messageId,
+    req.body.emoji,
+    { id: req.user!.id, name: req.user!.name },
+  );
+  res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Reaction updated', message));
 });
