@@ -248,7 +248,7 @@ export default function ProjectListPage({
           {filtered.map((project) => {
             const progress = projectProgress(project);
             const tasksDue = project.tasks.filter((t) => t.status !== 'Completed' && isOverdue(t.dueDate)).length;
-            const tasksInReview = project.tasks.filter((task) => task.reviewStatus === 'PENDING').length;
+            const tasksInReview = project.tasks.filter((task) => task.status === 'Awaiting Review').length;
             return (
               <div
                 key={project._id}

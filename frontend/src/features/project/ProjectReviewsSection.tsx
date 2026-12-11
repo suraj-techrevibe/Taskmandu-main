@@ -29,15 +29,15 @@ export default function ProjectReviewsSection({
   const statusLabel: Record<NonNullable<Task['reviewStatus']>, string> = {
     NONE: 'Not submitted',
     PENDING: 'Awaiting review',
-    APPROVED: 'Approved',
-    CHANGES_REQUESTED: 'Changes requested',
+    APPROVED: 'QA passed',
+    CHANGES_REQUESTED: 'QA failed',
   };
 
   return (
     <div className="space-y-4 animate-fadeIn text-left">
       <div className="border-b border-slate-100 pb-3">
         <h4 className="font-extrabold text-xs text-slate-900 uppercase">Task Reviews</h4>
-        <p className="text-[10px] text-slate-400 font-bold">Review completed work and track feedback for this project.</p>
+        <p className="text-[10px] text-slate-400 font-bold">Submitting moves work to Awaiting Review. Only QA pass completes it.</p>
       </div>
 
       {reviewTasks.length === 0 ? (
@@ -65,19 +65,32 @@ export default function ProjectReviewsSection({
                   </p>
                 )}
 
+                {!!task.reviewHistory?.length && (
+                  <div className="space-y-1 rounded-lg border border-slate-100 bg-white p-2">
+                    <p className="text-[9px] font-black uppercase tracking-wide text-slate-400">Submission history</p>
+                    {task.reviewHistory.map((entry) => (
+                      <div key={entry.id} className="text-[9px] font-semibold text-slate-600">
+                        <span className="font-black">{entry.action === 'SUBMITTED' ? 'Submitted' : entry.action === 'QA_PASS' ? 'QA passed' : 'QA failed'}</span>
+                        {' · '}{entry.actorName || 'Unknown'}{' · '}{new Date(entry.createdAt).toLocaleString()}
+                        {entry.feedback && <div className="text-rose-700">{entry.feedback}</div>}
+                      </div>
+                    ))}
+                  </div>
+                )}
+
                 <div className="flex flex-wrap gap-1.5">
                   {canSubmit && (
                     <button type="button" onClick={() => onSubmitReview(task.id)} className="inline-flex items-center gap-1 rounded-lg border border-teal-200 bg-teal-50 px-2 py-1 text-[9px] font-black text-teal-800 hover:bg-teal-100">
-                      <ClipboardCheck className="h-3 w-3" /> Submit completed work
+                      <ClipboardCheck className="h-3 w-3" /> Submit work for QA
                     </button>
                   )}
                   {canReviewTasks && task.reviewStatus === 'PENDING' && (
                     <>
                       <button type="button" onClick={() => onReviewTask(task.id, 'APPROVED')} className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-1 text-[9px] font-black text-emerald-800 hover:bg-emerald-100">
-                        <ClipboardCheck className="h-3 w-3" /> Approve
+                        <ClipboardCheck className="h-3 w-3" /> QA Pass
                       </button>
                       <button type="button" onClick={() => onReviewTask(task.id, 'CHANGES_REQUESTED')} className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2 py-1 text-[9px] font-black text-rose-800 hover:bg-rose-100">
-                        <RotateCcw className="h-3 w-3" /> Return
+                        <RotateCcw className="h-3 w-3" /> QA Fail
                       </button>
                     </>
                   )}

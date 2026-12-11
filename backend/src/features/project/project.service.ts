@@ -427,8 +427,8 @@ export async function deleteVariable(id: string, varId: string): Promise<Lean<Pr
 }
 
 export async function addTask(id: string, data: Record<string, unknown>): Promise<Lean<Project>> {
-  if (data.status === 'Completed') {
-    throw ApiError.badRequest('New tasks cannot start as completed; completed work must pass review');
+  if (data.status === 'Completed' || data.status === 'Awaiting Review') {
+    throw ApiError.badRequest('New tasks must start in an actionable status');
   }
   const createdAt = new Date().toISOString();
   const project = await Project.findByIdAndUpdate(
@@ -462,27 +462,17 @@ export async function updateTask(
   }
   const nextData = { ...data };
   if (typeof nextData.status === 'string' && nextData.status !== target.status) {
-    if (target.reviewStatus === 'PENDING') {
+    if (target.status === 'Awaiting Review' || target.reviewStatus === 'PENDING') {
       throw ApiError.conflict('Task status cannot change while review is pending');
     }
-    const allowedTransition =
-      (target.status === 'Assigned' && nextData.status === 'In Progress')
-      || (target.status === 'Pending' && nextData.status === 'In Progress')
-      || (target.status === 'In Progress' && nextData.status === 'In Review')
-      || (target.status === 'In Review' && nextData.status === 'Completed')
-      || (target.status === 'In Progress' && nextData.status === 'Completed');
-    if (!allowedTransition) {
-      throw ApiError.conflict('Tasks must move from backlog to in progress, then through review before completion');
+    if (nextData.status === 'Completed') {
+      throw ApiError.forbidden('A task becomes completed only after an Admin or Super Admin passes QA');
     }
-    if (target.reviewStatus === 'APPROVED' && nextData.status !== 'Completed') {
-      Object.assign(nextData, {
-        reviewStatus: 'NONE',
-        completionSubmittedAt: null,
-        completionSubmittedBy: '',
-        reviewFeedback: '',
-        reviewedAt: null,
-        reviewedBy: '',
-      });
+    if (nextData.status === 'Awaiting Review') {
+      throw ApiError.conflict('Use Submit for review to move a task to Awaiting Review');
+    }
+    if (target.status === 'Completed') {
+      throw ApiError.conflict('Completed tasks cannot be reopened by a status update');
     }
   }
   const updated = await Project.findOneAndUpdate(
@@ -517,18 +507,7 @@ interface TaskReviewActor {
   permissions: string[];
 }
 
-const TASK_REVIEWER_ROLES = new Set([
-  'Super Admin',
-  'Admin',
-  'HR',
-  'Manager',
-  'Project Manager',
-  'PM',
-  'Team Lead',
-  'QA',
-  'QA Lead',
-  'QA Analyst',
-]);
+const TASK_REVIEWER_ROLES = new Set(['Super Admin', 'Admin']);
 
 const ALL_PROJECT_TASK_VIEWER_ROLES = new Set([
   'Super Admin', 'Admin', 'HR', 'Manager', 'Project Manager', 'PM',
@@ -542,8 +521,8 @@ function canViewAllProjectTasks(role = '', permissions: string[] = []): boolean 
 }
 
 function canReviewTask(actor: TaskReviewActor, projectManager: string): boolean {
-  const isNamedProjectManager = projectManager.trim().toLowerCase() === actor.name.trim().toLowerCase();
-  return TASK_REVIEWER_ROLES.has(actor.role) || actor.permissions.includes('projects:manage') || isNamedProjectManager;
+  void projectManager;
+  return TASK_REVIEWER_ROLES.has(actor.role);
 }
 
 export async function submitTaskForReview(
@@ -562,8 +541,8 @@ export async function submitTaskForReview(
   if (!assignees.some((assigneeId) => actorIds.has(assigneeId)) && !canReviewTask(actor, project.manager)) {
     throw ApiError.forbidden('Only an assigned team member or authorized reviewer can submit this task for review');
   }
-  if (!['Completed', 'Cancelled'].includes(target.status)) {
-    throw ApiError.conflict('Only completed or cancelled tasks can be submitted for review');
+  if (['Awaiting Review', 'Completed', 'Cancelled'].includes(target.status)) {
+    throw ApiError.conflict('This task cannot be submitted from its current status');
   }
   if (target.reviewStatus === 'PENDING') {
     throw ApiError.conflict('This task is already awaiting review');
@@ -573,13 +552,20 @@ export async function submitTaskForReview(
     { _id: id, 'tasks._id': taskId },
     {
       $set: {
-        'tasks.$.status': target.status,
+        'tasks.$.status': 'Awaiting Review',
         'tasks.$.reviewStatus': 'PENDING',
         'tasks.$.completionSubmittedAt': new Date(),
         'tasks.$.completionSubmittedBy': actor.employeeId || actor.id,
         'tasks.$.reviewFeedback': '',
         'tasks.$.reviewedAt': null,
-        'tasks.$.reviewedBy': '',
+      },
+      $push: {
+        'tasks.$.reviewHistory': {
+          action: 'SUBMITTED',
+          actorId: actor.employeeId || actor.id,
+          actorName: actor.name,
+          createdAt: new Date(),
+        },
       },
     },
     { new: true, runValidators: true },
@@ -593,7 +579,6 @@ export async function reviewTask(
   taskId: string,
   decision: 'APPROVED' | 'CHANGES_REQUESTED',
   feedback: string,
-  nextStatus: 'Assigned' | 'In Progress' | undefined,
   actor: TaskReviewActor,
 ): Promise<Lean<Project>> {
   const project = await Project.findById(id).lean();
@@ -606,24 +591,34 @@ export async function reviewTask(
   if (target.reviewStatus !== 'PENDING') {
     throw ApiError.conflict('This task has no pending review');
   }
+  if (!['Awaiting Review', 'In Review'].includes(String(target.status))) {
+    throw ApiError.conflict('The task status is out of sync with its pending review');
+  }
 
   const approved = decision === 'APPROVED';
   const normalizedFeedback = feedback.trim();
   if (!approved && !normalizedFeedback) {
     throw ApiError.badRequest('Feedback is required when returning work for changes');
   }
-  if (!approved && nextStatus && !['Assigned', 'In Progress'].includes(nextStatus)) {
-    throw ApiError.badRequest('Returned tasks can only move to backlog or in progress');
-  }
+  const reviewedAt = new Date();
   const updated = await Project.findOneAndUpdate(
     { _id: id, 'tasks._id': taskId },
     {
       $set: {
         'tasks.$.reviewStatus': approved ? 'APPROVED' : 'CHANGES_REQUESTED',
-        'tasks.$.status': approved ? 'Completed' : nextStatus ?? 'In Progress',
+        'tasks.$.status': approved ? 'Completed' : 'Assigned',
         'tasks.$.reviewFeedback': normalizedFeedback,
-        'tasks.$.reviewedAt': new Date(),
+        'tasks.$.reviewedAt': reviewedAt,
         'tasks.$.reviewedBy': actor.id,
+      },
+      $push: {
+        'tasks.$.reviewHistory': {
+          action: approved ? 'QA_PASS' : 'QA_FAIL',
+          actorId: actor.id,
+          actorName: actor.name,
+          feedback: normalizedFeedback,
+          createdAt: reviewedAt,
+        },
       },
     },
     { new: true, runValidators: true },

@@ -69,6 +69,17 @@ const subTaskSchema = new Schema(
   { _id: true, timestamps: { createdAt: true, updatedAt: false } },
 );
 
+const taskReviewHistorySchema = new Schema(
+  {
+    action: { type: String, enum: ['SUBMITTED', 'QA_PASS', 'QA_FAIL'], required: true },
+    actorId: { type: String, required: true },
+    actorName: { type: String, trim: true, default: '' },
+    feedback: { type: String, trim: true, maxlength: 2000, default: '' },
+    createdAt: { type: Date, default: Date.now },
+  },
+  { _id: true },
+);
+
 const projectTaskSchema = new Schema(
   {
     title: { type: String, required: true, trim: true, maxlength: 200 },
@@ -90,6 +101,7 @@ const projectTaskSchema = new Schema(
     reviewFeedback: { type: String, trim: true, maxlength: 2000, default: '' },
     reviewedAt: { type: Date, default: null },
     reviewedBy: { type: String, trim: true, default: '' },
+    reviewHistory: { type: [taskReviewHistorySchema], default: [] },
     attachments: { type: [attachmentSchema], default: [] },
     tags: { type: [String], default: [] },
     comments: { type: [commentSchema], default: [] },

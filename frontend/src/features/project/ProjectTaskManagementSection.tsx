@@ -81,12 +81,12 @@ export default function ProjectTaskManagementSection({ context }: { context: Rec
                               <select
                                 value={task.status}
                                 onChange={(e) => handleUpdateTaskStatus(task.id, e.target.value as any)}
-                                disabled={task.reviewStatus === 'PENDING'}
+                                disabled={task.status === 'Awaiting Review' || task.status === 'Completed'}
                                 className="text-[9px] font-extrabold bg-white border border-slate-200 px-1.5 py-0.5 rounded focus:outline-none"
                               >
                                 <option value="Assigned">Assigned</option>
                                 <option value="In Progress">In Progress</option>
-                                <option value="In Review">In Review</option>
+                                {task.status === 'Awaiting Review' && <option value="Awaiting Review">Awaiting Review</option>}
                                 <option value="Blocked">Blocked</option>
                                 <option value="Cancelled">Cancelled</option>
                                 {task.status === 'Completed' && <option value="Completed">Completed</option>}
@@ -124,7 +124,7 @@ export default function ProjectTaskManagementSection({ context }: { context: Rec
                           </div>
 
                           <div className="flex flex-wrap items-center gap-1.5">
-                            {task.reviewStatus === 'PENDING' && (
+                            {task.status === 'Awaiting Review' && (
                               <span className="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2 py-1 text-[9px] font-black text-amber-800">
                                 <ClipboardCheck className="h-3 w-3" /> Awaiting review
                               </span>
@@ -140,24 +140,24 @@ export default function ProjectTaskManagementSection({ context }: { context: Rec
                                 onClick={() => void handleSubmitTaskReview(task.id)}
                                 className="inline-flex items-center gap-1 rounded-lg border border-teal-200 bg-teal-50 px-2 py-1 text-[9px] font-black text-teal-800 hover:bg-teal-100"
                               >
-                                <ClipboardCheck className="h-3 w-3" /> Submit completed work
+                                <ClipboardCheck className="h-3 w-3" /> Submit work for QA
                               </button>
                             )}
-                            {canReviewTasks && task.reviewStatus === 'PENDING' && (
+                            {canReviewTasks && task.status === 'Awaiting Review' && task.reviewStatus === 'PENDING' && (
                               <>
                                 <button
                                   type="button"
                                   onClick={() => void handleReviewTask(task.id, 'APPROVED')}
                                   className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-1 text-[9px] font-black text-emerald-800 hover:bg-emerald-100"
                                 >
-                                  <ClipboardCheck className="h-3 w-3" /> Approve
+                                  <ClipboardCheck className="h-3 w-3" /> QA Pass
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => void handleReviewTask(task.id, 'CHANGES_REQUESTED')}
                                   className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2 py-1 text-[9px] font-black text-rose-800 hover:bg-rose-100"
                                 >
-                                  <RotateCcw className="h-3 w-3" /> Return
+                                  <RotateCcw className="h-3 w-3" /> QA Fail
                                 </button>
                               </>
                             )}

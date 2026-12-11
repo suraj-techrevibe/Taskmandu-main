@@ -118,7 +118,7 @@ export default function useProjectTaskActions({ context }: { context: TaskAction
     try {
       const server = await projectApi.submitProjectTaskForReview(activeProject?.id, taskId);
       replaceProject(server);
-      toast.success('Completed work submitted for review.');
+      toast.success('Task is now Awaiting Review.');
     } catch {
       // The API layer displays the error.
     }
@@ -138,7 +138,7 @@ export default function useProjectTaskActions({ context }: { context: TaskAction
     try {
       const server = await projectApi.reviewProjectTask(activeProject?.id, taskId, decision, normalizedFeedback);
       replaceProject(server);
-      toast.success(decision === 'APPROVED' ? 'Task approved and completed.' : 'Task returned to In Progress.');
+      toast.success(decision === 'APPROVED' ? 'QA passed. Task completed.' : 'QA failed. Task returned to Assigned.');
     } catch {
       // The API layer displays the error.
     }
