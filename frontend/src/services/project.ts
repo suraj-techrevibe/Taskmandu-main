@@ -82,6 +82,7 @@ function mapProject(doc: Record<string, any>): ProjectDoc {
     reviewFeedback: t.reviewFeedback ?? '',
     reviewedAt: t.reviewedAt ?? null,
     reviewedBy: t.reviewedBy ?? '',
+    completedAt: t.completedAt ?? (t.reviewStatus === 'APPROVED' ? t.reviewedAt ?? null : null),
     reviewHistory: (t.reviewHistory ?? []).map((entry: Record<string, any>) => ({
       id: entry._id ?? entry.id,
       action: entry.action,

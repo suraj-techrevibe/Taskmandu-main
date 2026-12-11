@@ -101,6 +101,7 @@ const projectTaskSchema = new Schema(
     reviewFeedback: { type: String, trim: true, maxlength: 2000, default: '' },
     reviewedAt: { type: Date, default: null },
     reviewedBy: { type: String, trim: true, default: '' },
+    completedAt: { type: Date, default: null },
     reviewHistory: { type: [taskReviewHistorySchema], default: [] },
     attachments: { type: [attachmentSchema], default: [] },
     tags: { type: [String], default: [] },

@@ -610,6 +610,7 @@ export async function reviewTask(
         'tasks.$.reviewFeedback': normalizedFeedback,
         'tasks.$.reviewedAt': reviewedAt,
         'tasks.$.reviewedBy': actor.id,
+        'tasks.$.completedAt': approved ? reviewedAt : null,
       },
       $push: {
         'tasks.$.reviewHistory': {
@@ -844,9 +845,17 @@ export async function updateSubTask(
   if (!subTask) {
     throw ApiError.notFound('Sub-task not found');
   }
+  const nextData = { ...data };
+  if (data.status === 'Completed') {
+    // Completion time is server-owned so every client and list receives the
+    // same durable timestamp. Preserve the first completion time on re-saves.
+    nextData.completedAt = subTask.completedAt ?? new Date();
+  } else if (typeof data.status === 'string' && subTask.status === 'Completed') {
+    nextData.completedAt = null;
+  }
   const updated = await Project.findOneAndUpdate(
     { _id: id, 'tasks._id': taskId, 'tasks.subTasks._id': subTaskId },
-    { $set: { 'tasks.$[task].subTasks.$[subTask]': { ...subTask, ...data } } },
+    { $set: { 'tasks.$[task].subTasks.$[subTask]': { ...subTask, ...nextData } } },
     { new: true, runValidators: true, arrayFilters: [
       { 'task._id': taskId },
       { 'subTask._id': subTaskId },

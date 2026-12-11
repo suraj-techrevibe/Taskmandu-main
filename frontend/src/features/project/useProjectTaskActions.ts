@@ -287,7 +287,6 @@ export default function useProjectTaskActions({ context }: { context: TaskAction
 
     projectApi.updateSubTask(activeProject?.id, taskId, subTaskId, {
       status: newStatus,
-      completedAt: newStatus === 'Completed' ? new Date().toISOString() : null,
     }).then(replaceProject).catch(() => {});
   };
 
