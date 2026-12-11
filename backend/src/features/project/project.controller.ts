@@ -124,7 +124,6 @@ export const reviewTask = catchAsync(async (req: Request, res: Response) => {
     req.params.subId,
     req.body.decision,
     req.body.feedback,
-    req.body.nextStatus,
     {
       id: req.user!.id,
       name: req.user!.name,

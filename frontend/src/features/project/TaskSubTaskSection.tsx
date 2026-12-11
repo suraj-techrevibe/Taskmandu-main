@@ -69,7 +69,6 @@ export default function SubTaskSection({ task, projectId, employees, onProjectCh
     projectApi
       .updateSubTask(projectId, task.id, sub.id, {
         status: next,
-        completedAt: next === 'Completed' ? new Date().toISOString() : null,
       })
       .then(onProjectChange)
       .catch(() => {});

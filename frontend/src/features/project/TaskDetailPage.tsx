@@ -146,14 +146,14 @@ export default function TaskDetailPage({
       .catch(() => load());
   };
 
-  const canReviewTasks = ['Super Admin', 'Admin', 'HR', 'Manager', 'Project Manager', 'PM', 'Team Lead', 'QA', 'QA Lead', 'QA Analyst'].includes(currentRole) || project.manager.trim().toLowerCase() === currentUserName.trim().toLowerCase();
+  const canReviewTasks = ['Super Admin', 'Admin'].includes(currentRole);
   const canSubmitForReview = (task.assignedToId || []).some((id) => [currentUserId, currentEmployeeId].filter(Boolean).includes(id));
 
   const submitForReview = async () => {
     try {
       const server = await projectApi.submitProjectTaskForReview(project._id, task.id);
       replaceProject(server);
-      toast.success('Task submitted for review.');
+      toast.success('Task is now Awaiting Review.');
     } catch {
       // The API layer displays the error.
     }
@@ -169,7 +169,7 @@ export default function TaskDetailPage({
     try {
       const server = await projectApi.reviewProjectTask(project._id, task.id, decision, normalizedFeedback);
       replaceProject(server);
-      toast.success(decision === 'APPROVED' ? 'Task approved and completed.' : 'Task returned with feedback.');
+      toast.success(decision === 'APPROVED' ? 'QA passed. Task completed.' : 'QA failed. Task returned to Assigned.');
     } catch {
       // The API layer displays the error.
     }
@@ -307,7 +307,7 @@ export default function TaskDetailPage({
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            {task.reviewStatus === 'PENDING' && (
+            {task.status === 'Awaiting Review' && (
               <span className="inline-flex items-center gap-1 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[10px] font-black text-amber-800">
                 <ClipboardCheck className="h-3.5 w-3.5" /> Awaiting review
               </span>
@@ -318,28 +318,28 @@ export default function TaskDetailPage({
                 onClick={() => void submitForReview()}
                 className="inline-flex items-center gap-1.5 rounded-xl border border-teal-200 bg-teal-50 px-3 py-2 text-xs font-black text-teal-800 hover:bg-teal-100"
               >
-                <ClipboardCheck className="h-3.5 w-3.5" /> Submit completed work
+                <ClipboardCheck className="h-3.5 w-3.5" /> Submit work for QA
               </button>
             )}
-            {canReviewTasks && task.reviewStatus === 'PENDING' && (
+            {canReviewTasks && task.status === 'Awaiting Review' && task.reviewStatus === 'PENDING' && (
               <>
                 <button
                   type="button"
                   onClick={() => void saveReview('APPROVED')}
                   className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-black text-emerald-800 hover:bg-emerald-100"
                 >
-                  <ClipboardCheck className="h-3.5 w-3.5" /> Approve
+                  <ClipboardCheck className="h-3.5 w-3.5" /> QA Pass
                 </button>
                 <button
                   type="button"
                   onClick={() => void saveReview('CHANGES_REQUESTED')}
                   className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-black text-rose-800 hover:bg-rose-100"
                 >
-                  <RotateCcw className="h-3.5 w-3.5" /> Return
+                  <RotateCcw className="h-3.5 w-3.5" /> QA Fail
                 </button>
               </>
             )}
-            {task.status !== 'Cancelled' && task.reviewStatus !== 'PENDING' && (
+            {task.status !== 'Cancelled' && !['Awaiting Review', 'Completed'].includes(task.status) && (
               <button
                 type="button"
                 onClick={() => {
@@ -644,13 +644,13 @@ export default function TaskDetailPage({
                   />
                   <select
                     value={task.status}
-                    disabled={task.reviewStatus === 'PENDING'}
+                    disabled={task.status === 'Awaiting Review' || task.status === 'Completed'}
                     onChange={(e) => {
                       updateTask({ status: e.target.value as Task['status'] }); toast.success(`Status changed to ${e.target.value}`);
                     }}
                     className="flex-1 bg-transparent border-none text-xs font-extrabold text-slate-700 focus:outline-none"
                   >
-                    {TASK_STATUSES.filter((status) => status !== 'Completed' || task.status === 'Completed').map((s) => (
+                    {TASK_STATUSES.filter((status) => !['Awaiting Review', 'Completed'].includes(status) || status === task.status).map((s) => (
                       <option key={s} value={s}>
                         {s}
                       </option>
@@ -664,7 +664,7 @@ export default function TaskDetailPage({
                     <span>This task is blocked — resolve blockers to move forward.</span>
                   </p>
                 )}
-                {task.reviewStatus === 'PENDING' && (
+                {task.status === 'Awaiting Review' && (
                   <p className="text-[10px] font-bold text-amber-700">Status is locked until the reviewer approves or returns this work.</p>
                 )}
               </div>

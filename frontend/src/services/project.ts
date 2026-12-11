@@ -71,13 +71,26 @@ function mapProject(doc: Record<string, any>): ProjectDoc {
     priority: t.priority ?? 'Medium',
     dueDate: t.dueDate,
     estimatedHours: t.estimatedHours ?? 0,
-    status: t.status ?? 'Assigned',
+    status: t.reviewStatus === 'APPROVED'
+      ? 'Completed'
+      : t.reviewStatus === 'PENDING' || t.status === 'In Review'
+        ? 'Awaiting Review'
+        : (t.status ?? 'Assigned'),
     reviewStatus: t.reviewStatus ?? 'NONE',
     completionSubmittedAt: t.completionSubmittedAt ?? null,
     completionSubmittedBy: t.completionSubmittedBy ?? '',
     reviewFeedback: t.reviewFeedback ?? '',
     reviewedAt: t.reviewedAt ?? null,
     reviewedBy: t.reviewedBy ?? '',
+    completedAt: t.completedAt ?? (t.reviewStatus === 'APPROVED' ? t.reviewedAt ?? null : null),
+    reviewHistory: (t.reviewHistory ?? []).map((entry: Record<string, any>) => ({
+      id: entry._id ?? entry.id,
+      action: entry.action,
+      actorId: entry.actorId ?? '',
+      actorName: entry.actorName ?? '',
+      feedback: entry.feedback ?? '',
+      createdAt: entry.createdAt,
+    })),
     createdAt: t.createdAt,
     attachments: t.attachments ?? [],
     tags: t.tags ?? [],
@@ -251,9 +264,8 @@ export async function reviewProjectTask(
   taskId: string,
   decision: 'APPROVED' | 'CHANGES_REQUESTED',
   feedback = '',
-  nextStatus?: 'Assigned' | 'In Progress',
 ): Promise<ProjectDoc> {
-  const data = await apiPatch<Record<string, any>>(`/projects/${id}/tasks/${taskId}/review`, { decision, feedback, nextStatus });
+  const data = await apiPatch<Record<string, any>>(`/projects/${id}/tasks/${taskId}/review`, { decision, feedback });
   return mapProject(data);
 }
 

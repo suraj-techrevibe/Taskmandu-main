@@ -203,7 +203,7 @@ export interface SubTask {
   title: string;
   assignedToId: string[];
   assignedByName: string;
-  status: 'Assigned' | 'Pending' | 'In Progress' | 'In Review' | 'Blocked' | 'Completed' | 'Cancelled';
+  status: 'Assigned' | 'Pending' | 'In Progress' | 'Awaiting Review' | 'Blocked' | 'Completed' | 'Cancelled';
   attachments: TaskAttachment[];
   createdAt?: string; // ISO string
   completedAt?: string | null;
@@ -233,13 +233,21 @@ export interface Task {
   priority: 'Low' | 'Medium' | 'High' | 'Critical';
   dueDate: string; // YYYY-MM-DD
   estimatedHours: number;
-  status: 'Assigned' | 'Pending' | 'In Progress' | 'In Review' | 'Blocked' | 'Completed' | 'Cancelled';
+  status: 'Assigned' | 'Pending' | 'In Progress' | 'Awaiting Review' | 'Blocked' | 'Completed' | 'Cancelled';
   reviewStatus?: 'NONE' | 'PENDING' | 'APPROVED' | 'CHANGES_REQUESTED';
   completionSubmittedAt?: string | null;
   completionSubmittedBy?: string;
   reviewFeedback?: string;
   reviewedAt?: string | null;
   reviewedBy?: string;
+  reviewHistory?: Array<{
+    id: string;
+    action: 'SUBMITTED' | 'QA_PASS' | 'QA_FAIL';
+    actorId: string;
+    actorName: string;
+    feedback: string;
+    createdAt: string;
+  }>;
   attachments: TaskAttachment[];
   tags: string[];
   createdAt?: string; // ISO string

@@ -5,7 +5,7 @@ export const TASK_STATUSES: Task['status'][] = [
   'Assigned',
   'Pending',
   'In Progress',
-  'In Review',
+  'Awaiting Review',
   'Blocked',
   'Completed',
   'Cancelled',
@@ -61,7 +61,7 @@ export function getTaskMemberOptions(tasks: Task[], employees: Employee[]) {
 }
 
 export function isTaskReadyForReview(task: Task) {
-  return ['Completed', 'Cancelled'].includes(task.status)
+  return !['Awaiting Review', 'Completed', 'Cancelled'].includes(task.status)
     && task.reviewStatus !== 'PENDING'
     && task.reviewStatus !== 'APPROVED';
 }
@@ -120,8 +120,8 @@ export const TASK_STATUS_META: Record<Task['status'], { label: string; badge: st
     chip: 'bg-blue-500',
     soft: 'bg-blue-50 text-blue-700 border-blue-200',
   },
-  'In Review': {
-    label: 'In Review',
+  'Awaiting Review': {
+    label: 'Awaiting Review',
     badge: 'bg-amber-500 text-white border-amber-500 shadow-md shadow-amber-500/30',
     chip: 'bg-amber-500',
     soft: 'bg-amber-50 text-amber-700 border-amber-200',

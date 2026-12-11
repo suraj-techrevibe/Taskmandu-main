@@ -169,6 +169,7 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<A
       method,
       headers: finalHeaders,
       body: body instanceof FormData ? body : body !== undefined ? JSON.stringify(body) : undefined,
+      cache: method === 'GET' ? 'no-store' : undefined,
     });
   };
 

@@ -62,16 +62,8 @@ const BOARD_COLUMNS: {
     border: 'border-t-rose-500',
   },
   {
-    title: 'Completed / Cancelled',
-    statuses: ['Completed', 'Cancelled'],
-    accent: 'bg-emerald-500',
-    count: 'bg-emerald-500 text-white',
-    header: 'bg-emerald-50 text-emerald-800 border-emerald-200',
-    border: 'border-t-emerald-500',
-  },
-  {
-    title: 'In Review',
-    statuses: ['Completed'],
+    title: 'Awaiting Review',
+    statuses: ['Awaiting Review'],
     reviewStatus: 'PENDING',
     readOnly: true,
     accent: 'bg-amber-500',
@@ -80,14 +72,13 @@ const BOARD_COLUMNS: {
     border: 'border-t-amber-500',
   },
   {
-    title: 'Done',
-    statuses: ['Completed'],
-    reviewStatus: 'APPROVED',
+    title: 'Completed / Cancelled',
+    statuses: ['Completed', 'Cancelled'],
     readOnly: true,
-    accent: 'bg-teal-600',
-    count: 'bg-teal-600 text-white',
-    header: 'bg-teal-50 text-teal-800 border-teal-200',
-    border: 'border-t-teal-600',
+    accent: 'bg-emerald-500',
+    count: 'bg-emerald-500 text-white',
+    header: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+    border: 'border-t-emerald-500',
   },
 ];
 
@@ -193,9 +184,7 @@ export default function ProjectBoardPage({
     updateTaskFilterUrl(nextMyTasksOnly ? 'mine' : 'all');
   };
 
-  const isNamedProjectManager = project?.manager.trim().toLowerCase() === currentUserName.trim().toLowerCase();
-  const canReviewTasks = ['Super Admin', 'Admin', 'HR', 'Manager', 'Project Manager', 'PM', 'Team Lead', 'QA', 'QA Lead', 'QA Analyst'].includes(currentRole)
-    || isNamedProjectManager;
+  const canReviewTasks = ['Super Admin', 'Admin'].includes(currentRole);
   const canFilterByTeamMember = canViewAllTasks;
   const taskCounts = new Map<string, number>();
   (project?.tasks ?? []).forEach((task) => {
@@ -221,7 +210,7 @@ export default function ProjectBoardPage({
     try {
       const server = await projectApi.submitProjectTaskForReview(project._id, taskId);
       replaceProject(server);
-      toast.success('Task submitted for review.');
+      toast.success('Task is now Awaiting Review.');
     } catch {
       // The API layer displays the error.
     }
@@ -230,7 +219,6 @@ export default function ProjectBoardPage({
   const handleReview = async (
     taskId: string,
     decision: 'APPROVED' | 'CHANGES_REQUESTED',
-    nextStatus?: 'Assigned' | 'In Progress',
     feedbackOverride?: string,
   ) => {
     if (!project) return;
@@ -244,9 +232,9 @@ export default function ProjectBoardPage({
       return;
     }
     try {
-      const server = await projectApi.reviewProjectTask(project._id, taskId, decision, normalizedFeedback, nextStatus);
+      const server = await projectApi.reviewProjectTask(project._id, taskId, decision, normalizedFeedback);
       replaceProject(server);
-      toast.success(decision === 'APPROVED' ? 'Task approved and completed.' : 'Task returned with feedback.');
+      toast.success(decision === 'APPROVED' ? 'QA passed. Task completed.' : 'QA failed. Task returned to Assigned.');
     } catch {
       // The API layer displays the error.
     }
@@ -264,20 +252,14 @@ export default function ProjectBoardPage({
   };
 
   const canDropTask = (task: Task, targetColumn: string) => {
-    if (targetColumn === 'In Review') {
-      return ['Completed', 'Cancelled'].includes(task.status)
-        && task.reviewStatus !== 'PENDING'
-        && task.reviewStatus !== 'APPROVED'
-        && canReviewTasks;
+    if (targetColumn === 'Awaiting Review') {
+      return isAssignedToCurrentUser(task)
+        && !['Awaiting Review', 'Completed', 'Cancelled'].includes(task.status)
+        && task.reviewStatus !== 'PENDING';
     }
-    if (task.reviewStatus === 'PENDING') {
-      return canReviewTasks && ['Backlog', 'In Progress', 'Done'].includes(targetColumn);
-    }
+    if (task.status === 'Awaiting Review' || task.status === 'Completed') return false;
     if (targetColumn === 'In Progress') {
       return ['Assigned', 'Pending'].includes(task.status);
-    }
-    if (targetColumn === 'Completed / Cancelled') {
-      return task.status === 'In Progress';
     }
     return false;
   };
@@ -292,33 +274,14 @@ export default function ProjectBoardPage({
       return;
     }
 
-    if (targetColumn.title === 'In Review') {
+    if (targetColumn.title === 'Awaiting Review') {
       void handleSubmitForReview(task.id);
       setDragTaskId(null);
       setDragOverCol(null);
       return;
     }
 
-    if (task.reviewStatus === 'PENDING') {
-      if (targetColumn.title === 'Done') {
-        void handleReview(task.id, 'APPROVED');
-      } else {
-        const feedback = window.prompt('Add feedback before returning this task:');
-        if (feedback?.trim()) {
-          void handleReview(
-            task.id,
-            'CHANGES_REQUESTED',
-            targetColumn.title === 'Backlog' ? 'Assigned' : 'In Progress',
-            feedback.trim(),
-          );
-        }
-      }
-      setDragTaskId(null);
-      setDragOverCol(null);
-      return;
-    }
-
-    const target = targetColumn.title === 'Completed / Cancelled' ? 'Completed' : 'In Progress';
+    const target = 'In Progress';
     handleUpdateStatus(dragTaskId, target);
     setDragTaskId(null);
     setDragOverCol(null);
@@ -551,6 +514,12 @@ export default function ProjectBoardPage({
           </div>
         </div>
 
+        <div className="mt-4 flex items-center justify-center rounded-xl border border-teal-100 bg-teal-50/70 px-4 py-2.5 text-center">
+          <p className="text-[11px] font-black tracking-wide text-teal-900">
+            Assigned <span className="px-1.5 text-teal-500">→</span> In Progress <span className="px-1.5 text-teal-500">→</span> Awaiting Review <span className="px-1.5 text-teal-500">→</span> Completed
+          </p>
+        </div>
+
         {/* Progress bar */}
         {project && project.tasks.length > 0 && (
           <div className="mt-4">
@@ -589,11 +558,9 @@ export default function ProjectBoardPage({
             const colTasks = visibleTasks.filter((task) => (
               col.title === 'Completed / Cancelled'
                 ? task.status === (completedBoardView === 'cancelled' ? 'Cancelled' : 'Completed')
-                  && task.reviewStatus !== 'PENDING'
-                  && task.reviewStatus !== 'APPROVED'
                 : col.reviewStatus
-                  ? task.reviewStatus === col.reviewStatus
-                  : task.reviewStatus !== 'PENDING' && col.statuses.includes(task.status)
+                  ? task.status === 'Awaiting Review' && task.reviewStatus === col.reviewStatus
+                  : col.statuses.includes(task.status)
             ));
             const isDragOver = dragOverCol === col.title && dragTaskId;
 

@@ -79,6 +79,18 @@ export default function ProjectListPage({
     load();
   }, [load]);
 
+  useEffect(() => {
+    const refreshVisibleList = () => {
+      if (document.visibilityState === 'visible') load();
+    };
+    window.addEventListener('focus', refreshVisibleList);
+    document.addEventListener('visibilitychange', refreshVisibleList);
+    return () => {
+      window.removeEventListener('focus', refreshVisibleList);
+      document.removeEventListener('visibilitychange', refreshVisibleList);
+    };
+  }, [load]);
+
   const filtered = projects.filter((p) => {
     const q = search.toLowerCase();
     const matchesSearch =
@@ -248,7 +260,7 @@ export default function ProjectListPage({
           {filtered.map((project) => {
             const progress = projectProgress(project);
             const tasksDue = project.tasks.filter((t) => t.status !== 'Completed' && isOverdue(t.dueDate)).length;
-            const tasksInReview = project.tasks.filter((task) => task.reviewStatus === 'PENDING').length;
+            const tasksInReview = project.tasks.filter((task) => task.status === 'Awaiting Review').length;
             return (
               <div
                 key={project._id}

@@ -125,7 +125,7 @@ export default function TaskCard({
         </div>
       </div>
 
-      {task.reviewStatus === 'PENDING' && (
+      {task.status === 'Awaiting Review' && (
         <div className="flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-2 py-1.5 text-[9px] font-black text-amber-800">
           <ClipboardCheck className="h-3 w-3" /> Awaiting review
         </div>
@@ -137,7 +137,7 @@ export default function TaskCard({
       )}
       {task.reviewStatus === 'APPROVED' && (
         <div className="flex items-center gap-1.5 text-[9px] font-black text-emerald-700">
-          <ClipboardCheck className="h-3 w-3" /> Approved by reviewer
+          <ClipboardCheck className="h-3 w-3" /> QA passed
         </div>
       )}
       <div className="flex flex-wrap items-center gap-1.5 pt-1">
@@ -147,24 +147,24 @@ export default function TaskCard({
             onClick={(event) => { event.stopPropagation(); onSubmitReview(); }}
             className="inline-flex items-center gap-1 rounded-lg border border-teal-200 bg-teal-50 px-2 py-1 text-[9px] font-black text-teal-800 hover:bg-teal-100"
           >
-            <ClipboardCheck className="h-3 w-3" /> Submit completed work
+            <ClipboardCheck className="h-3 w-3" /> Submit work for QA
           </button>
         )}
-        {canReview && task.reviewStatus === 'PENDING' && (
+        {canReview && task.status === 'Awaiting Review' && task.reviewStatus === 'PENDING' && (
           <>
             <button
               type="button"
               onClick={(event) => { event.stopPropagation(); onReview('APPROVED'); }}
               className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-1 text-[9px] font-black text-emerald-800 hover:bg-emerald-100"
             >
-              <ClipboardCheck className="h-3 w-3" /> Approve
+              <ClipboardCheck className="h-3 w-3" /> QA Pass
             </button>
             <button
               type="button"
               onClick={(event) => { event.stopPropagation(); onReview('CHANGES_REQUESTED'); }}
               className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2 py-1 text-[9px] font-black text-rose-800 hover:bg-rose-100"
             >
-              <RotateCcw className="h-3 w-3" /> Return
+              <RotateCcw className="h-3 w-3" /> QA Fail
             </button>
           </>
         )}
