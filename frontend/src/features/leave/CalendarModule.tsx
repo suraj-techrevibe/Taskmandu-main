@@ -33,11 +33,14 @@ import {
   type LeaveCalculation,
 } from '../../services/calendar';
 import { toast } from '../../services/toast';
+import type { Employee } from '../../types';
 
 interface CalendarModuleProps {
   onRequestLeave?: (startDate: string, endDate: string) => void;
   enableLeaveSelection?: boolean;
   canManageHolidayStatus?: boolean;
+  canFilterByStaff?: boolean;
+  employees?: Employee[];
   compact?: boolean;
   onOpenFullCalendar?: () => void;
 }
@@ -248,6 +251,8 @@ export default function CalendarModule({
   onRequestLeave,
   enableLeaveSelection = true,
   canManageHolidayStatus = false,
+  canFilterByStaff = false,
+  employees = [],
   compact = false,
   onOpenFullCalendar,
 }: CalendarModuleProps) {
@@ -255,6 +260,7 @@ export default function CalendarModule({
   const [month, setMonth] = useState(
     () => new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), 1)),
   );
+  const [selectedStaffId, setSelectedStaffId] = useState('');
   const [activeTab, setActiveTab] = useState<'events' | 'leave'>(
     enableLeaveSelection ? 'leave' : 'events',
   );
@@ -321,7 +327,7 @@ export default function CalendarModule({
   const loadEvents = async () => {
     setLoading(true);
     try {
-      setEvents(await getCalendarEvents(startAd, endAd));
+      setEvents(await getCalendarEvents(startAd, endAd, selectedStaffId || undefined));
     } catch {
       setEvents([]);
     } finally {
@@ -390,7 +396,7 @@ export default function CalendarModule({
 
   useEffect(() => {
     void loadEvents();
-  }, [startAd, endAd]);
+  }, [startAd, endAd, selectedStaffId]);
 
   useEffect(() => {
     if (!enableLeaveSelection || !selectedStart || !selectedEnd) {
@@ -520,7 +526,40 @@ export default function CalendarModule({
         </div>
 
         {/* Navigation & Controls */}
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {canFilterByStaff && employees.length > 0 && (
+            <div className="flex items-center gap-1.5">
+              <select
+                value={selectedStaffId}
+                onChange={(e) => setSelectedStaffId(e.target.value)}
+                aria-label="Filter calendar by staff"
+                className="h-8 max-w-[200px] rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-semibold text-slate-700 outline-none focus:border-teal-600"
+              >
+                <option value="">All Staff Calendar</option>
+                {[...employees]
+                  .sort((a, b) =>
+                    `${a.firstName} ${a.lastName}`.localeCompare(`${b.firstName} ${b.lastName}`),
+                  )
+                  .map((emp) => (
+                    <option key={emp.id} value={emp.id}>
+                      {emp.firstName} {emp.lastName}
+                    </option>
+                  ))}
+              </select>
+              {selectedStaffId && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedStaffId('')}
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-slate-500 hover:bg-slate-100 hover:text-slate-800"
+                  title="Clear staff filter"
+                  aria-label="Clear staff filter"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
+          )}
+
           <button
             type="button"
             onClick={() =>

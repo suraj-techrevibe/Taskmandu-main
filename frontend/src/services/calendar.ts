@@ -40,8 +40,14 @@ export interface HolidayRecord {
   isApplicable?: boolean;
 }
 
-export async function getCalendarEvents(from: string, to: string): Promise<CalendarEvent[]> {
-  return apiGet<CalendarEvent[]>(`/calendar/events?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`);
+export async function getCalendarEvents(
+  from: string,
+  to: string,
+  employeeId?: string,
+): Promise<CalendarEvent[]> {
+  const query = new URLSearchParams({ from, to });
+  if (employeeId) query.set('employeeId', employeeId);
+  return apiGet<CalendarEvent[]>(`/calendar/events?${query.toString()}`);
 }
 
 export async function listHolidays(from: string, to: string): Promise<HolidayRecord[]> {

@@ -11,7 +11,31 @@ export async function listCalendarEvents(options: {
   to: string;
   employeeId?: string;
   department?: string;
+  strictEmployeeLeaves?: boolean;
 }) {
+  const leaveFilter =
+    options.employeeId && options.strictEmployeeLeaves
+      ? {
+          employeeId: options.employeeId,
+          status: { $in: [...PENDING_LEAVE_STATUSES, 'Approved'] },
+          startDate: { $lte: options.to },
+          endDate: { $gte: options.from },
+        }
+      : options.employeeId
+        ? {
+            $or: [
+              { employeeId: options.employeeId, status: { $in: [...PENDING_LEAVE_STATUSES, 'Approved'] } },
+              { status: 'Approved' },
+            ],
+            startDate: { $lte: options.to },
+            endDate: { $gte: options.from },
+          }
+        : {
+            status: 'Approved',
+            startDate: { $lte: options.to },
+            endDate: { $gte: options.from },
+          };
+
   const [holidays, companyEvents, leaves, attendance] = await Promise.all([
     listApplicableHolidays(options.from, options.to, options.employeeId),
     CalendarEvent.find({
@@ -24,20 +48,7 @@ export async function listCalendarEvents(options: {
         ...(options.department ? [{ visibility: 'DEPARTMENT', applicableDepartments: options.department }] : []),
       ],
     }).sort({ startDateAd: 1 }).lean(),
-    options.employeeId
-      ? Leave.find({
-          $or: [
-            { employeeId: options.employeeId, status: { $in: [...PENDING_LEAVE_STATUSES, 'Approved'] } },
-            { status: 'Approved' },
-          ],
-          startDate: { $lte: options.to },
-          endDate: { $gte: options.from },
-        }).sort({ startDate: 1 }).lean()
-      : Leave.find({
-          status: 'Approved',
-          startDate: { $lte: options.to },
-          endDate: { $gte: options.from },
-        }).sort({ startDate: 1 }).lean(),
+    Leave.find(leaveFilter).sort({ startDate: 1 }).lean(),
     options.employeeId
       ? Attendance.find({
           employeeId: options.employeeId,
