@@ -79,6 +79,18 @@ export default function ProjectListPage({
     load();
   }, [load]);
 
+  useEffect(() => {
+    const refreshVisibleList = () => {
+      if (document.visibilityState === 'visible') load();
+    };
+    window.addEventListener('focus', refreshVisibleList);
+    document.addEventListener('visibilitychange', refreshVisibleList);
+    return () => {
+      window.removeEventListener('focus', refreshVisibleList);
+      document.removeEventListener('visibilitychange', refreshVisibleList);
+    };
+  }, [load]);
+
   const filtered = projects.filter((p) => {
     const q = search.toLowerCase();
     const matchesSearch =

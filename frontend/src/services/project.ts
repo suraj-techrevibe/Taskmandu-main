@@ -71,7 +71,11 @@ function mapProject(doc: Record<string, any>): ProjectDoc {
     priority: t.priority ?? 'Medium',
     dueDate: t.dueDate,
     estimatedHours: t.estimatedHours ?? 0,
-    status: t.status === 'In Review' ? 'Awaiting Review' : (t.status ?? 'Assigned'),
+    status: t.reviewStatus === 'APPROVED'
+      ? 'Completed'
+      : t.reviewStatus === 'PENDING' || t.status === 'In Review'
+        ? 'Awaiting Review'
+        : (t.status ?? 'Assigned'),
     reviewStatus: t.reviewStatus ?? 'NONE',
     completionSubmittedAt: t.completionSubmittedAt ?? null,
     completionSubmittedBy: t.completionSubmittedBy ?? '',

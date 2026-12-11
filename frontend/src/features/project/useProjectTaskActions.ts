@@ -110,7 +110,12 @@ export default function useProjectTaskActions({ context }: { context: TaskAction
       return p;
     }));
 
-    activeProject && projectApi.updateProjectTask(activeProject?.id, taskId, { status: newStatus }).then(replaceProject).catch(() => {});
+    activeProject && projectApi
+      .updateProjectTask(activeProject.id, taskId, { status: newStatus })
+      .then(replaceProject)
+      .catch(() => {
+        projectApi.getProject(activeProject.id).then(replaceProject).catch(() => {});
+      });
   };
 
   const handleSubmitTaskReview = async (taskId: string) => {

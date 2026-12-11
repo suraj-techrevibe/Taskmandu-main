@@ -454,7 +454,9 @@ export function useWorkspaceData(enabled: boolean, permissions: string[]) {
       const saved = await taskApi.updateTask(id, patch);
       setTasks((cur) => cur.map((t) => (t.id === id ? saved : t)));
     } catch {
-      // Error toast is surfaced by the HTTP layer — local optimistic state stands in
+      if (prev) {
+        setTasks((cur) => cur.map((task) => (task.id === id ? prev : task)));
+      }
     }
   };
 
