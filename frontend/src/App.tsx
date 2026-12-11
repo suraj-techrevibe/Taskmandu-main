@@ -546,6 +546,13 @@ export default function App() {
                 element={
                   <CalendarModule
                     enableLeaveSelection={false}
+                    employees={workspace.employees}
+                    canFilterByStaff={
+                      effectivePermissions.includes('leaves:approve') ||
+                      effectivePermissions.includes('holiday:manage') ||
+                      effectivePermissions.includes('holiday:office-toggle') ||
+                      ['Super Admin', 'HR', 'Manager'].includes(currentUserNonNull.role)
+                    }
                     canManageHolidayStatus={
                       effectivePermissions.includes('holiday:office-toggle') ||
                       effectivePermissions.includes('holiday:manage')

@@ -63,6 +63,7 @@ export interface LeaveDoc {
   managerNotes?: string;
   requestedDays?: number;
   netDeductibleDays?: number;
+  excludedDays?: Array<{ adDate: string; reason: 'WEEKLY_OFF' | 'HOLIDAY'; holidayId?: string }>;
   correctionStatus?: 'NONE' | 'PENDING' | 'APPROVED' | 'REJECTED';
   correctionReason?: string;
   correctionRequestedAt?: string;
@@ -89,6 +90,7 @@ function mapLeave(doc: LeaveDoc): LeaveRequest {
     managerNotes: doc.managerNotes,
     requestedDays: doc.requestedDays,
     netDeductibleDays: doc.netDeductibleDays,
+    excludedDays: Array.isArray(doc.excludedDays) ? doc.excludedDays : [],
     correctionStatus: doc.correctionStatus,
     correctionReason: doc.correctionReason,
     correctionRequestedAt: doc.correctionRequestedAt,
