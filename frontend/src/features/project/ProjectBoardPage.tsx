@@ -514,6 +514,12 @@ export default function ProjectBoardPage({
           </div>
         </div>
 
+        <div className="mt-4 flex items-center justify-center rounded-xl border border-teal-100 bg-teal-50/70 px-4 py-2.5 text-center">
+          <p className="text-[11px] font-black tracking-wide text-teal-900">
+            Assigned <span className="px-1.5 text-teal-500">→</span> In Progress <span className="px-1.5 text-teal-500">→</span> Awaiting Review <span className="px-1.5 text-teal-500">→</span> Completed
+          </p>
+        </div>
+
         {/* Progress bar */}
         {project && project.tasks.length > 0 && (
           <div className="mt-4">
