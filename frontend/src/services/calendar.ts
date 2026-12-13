@@ -19,6 +19,11 @@ export interface CalendarEvent {
   color: string;
   source: string;
   status?: string;
+  leaveId?: string;
+  employeeId?: string;
+  employeeName?: string;
+  leaveType?: string;
+  excludedDates?: string[];
 }
 
 export interface HolidayRecord {

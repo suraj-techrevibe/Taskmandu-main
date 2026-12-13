@@ -104,6 +104,13 @@ export async function listCalendarEvents(options: {
         : `${leave.employeeName ? `${leave.employeeName} · ` : ''}${leave.leaveType}`;
       return {
         id: `leave-${leave._id}`,
+        leaveId: String(leave._id),
+        employeeId: String(leave.employeeId),
+        employeeName: leave.employeeName || '',
+        leaveType: leave.leaveType,
+        excludedDates: Array.isArray(leave.excludedDays)
+          ? leave.excludedDays.map((day) => day.adDate).filter((d): d is string => Boolean(d))
+          : [],
         title: label,
         description: leave.reason ? `Reason: ${leave.reason}` : undefined,
         category: isPending ? 'PENDING_LEAVE' : 'APPROVED_LEAVE',
