@@ -20,6 +20,7 @@ import {
   Info,
   Loader2,
   RefreshCw,
+  Search,
   ShieldCheck,
   Users,
   X,
@@ -266,6 +267,11 @@ export default function CalendarModule({
   );
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [loading, setLoading] = useState(true);
+  const [leaveStaffFilter, setLeaveStaffFilter] = useState('ALL');
+  const [leaveTimeScope, setLeaveTimeScope] = useState<'upcoming' | 'all' | 'past'>('upcoming');
+  const [leaveSearchInput, setLeaveSearchInput] = useState('');
+  const [debouncedLeaveSearch, setDebouncedLeaveSearch] = useState('');
+  const [focusedCalendarDate, setFocusedCalendarDate] = useState<string | null>(null);
   const [selectedStart, setSelectedStart] = useState<string | null>(null);
   const [selectedEnd, setSelectedEnd] = useState<string | null>(null);
   const [hoveredDate, setHoveredDate] = useState<string | null>(null);
@@ -398,6 +404,19 @@ export default function CalendarModule({
     void loadEvents();
   }, [startAd, endAd, selectedStaffId]);
 
+  // Throttle/debounce search input in Leaves panel
+  useEffect(() => {
+    const trimmed = leaveSearchInput.trim().toLowerCase();
+    if (!trimmed) {
+      setDebouncedLeaveSearch('');
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setDebouncedLeaveSearch(trimmed);
+    }, 220);
+    return () => window.clearTimeout(timer);
+  }, [leaveSearchInput]);
+
   useEffect(() => {
     if (!enableLeaveSelection || !selectedStart || !selectedEnd) {
       setCalculation(null);
@@ -420,20 +439,91 @@ export default function CalendarModule({
     };
   }, [enableLeaveSelection, selectedStart, selectedEnd]);
 
+  // Unfiltered-by-staff map of all events/leaves for this period
   const eventsByDate = useMemo(() => {
     const map = new Map<string, CalendarEvent[]>();
+    const closedHolidayDates = new Set<string>();
+
     events.forEach((event) => {
+      if (event.source === 'LEAVE') return;
       for (
         let cursor = new Date(`${event.startDateAd}T00:00:00.000Z`);
         cursor <= new Date(`${event.endDateAd}T00:00:00.000Z`);
         cursor = addDays(cursor, 1)
       ) {
         const key = iso(cursor);
+        if (event.source === 'HOLIDAY' && event.isOfficeClosed !== false) {
+          closedHolidayDates.add(key);
+        }
         map.set(key, [...(map.get(key) ?? []), event]);
       }
     });
+
+    events.forEach((event) => {
+      if (event.source !== 'LEAVE') return;
+      const excluded = new Set(event.excludedDates ?? []);
+      const staffKey = event.employeeId || event.employeeName || event.title;
+      const staffLabel = event.employeeName?.trim() || '';
+      const rawLeaveType = event.leaveType?.trim() || event.title;
+
+      for (
+        let cursor = new Date(`${event.startDateAd}T00:00:00.000Z`);
+        cursor <= new Date(`${event.endDateAd}T00:00:00.000Z`);
+        cursor = addDays(cursor, 1)
+      ) {
+        if (cursor.getUTCDay() === 6) continue;
+        const key = iso(cursor);
+        if (closedHolidayDates.has(key) || excluded.has(key)) continue;
+
+        const dayList = map.get(key) ?? [];
+        const existingIdx = dayList.findIndex(
+          (item) =>
+            item.source === 'LEAVE' &&
+            (item.employeeId || item.employeeName || item.title) === staffKey,
+        );
+
+        if (existingIdx >= 0) {
+          const existing = dayList[existingIdx];
+          const mergedType = Array.from(
+            new Set([existing.leaveType, rawLeaveType].filter((v): v is string => Boolean(v))),
+          ).join(' + ');
+          const nextList = [...dayList];
+          nextList[existingIdx] = {
+            ...existing,
+            category:
+              existing.category === 'APPROVED_LEAVE' || event.category === 'APPROVED_LEAVE'
+                ? 'APPROVED_LEAVE'
+                : 'PENDING_LEAVE',
+            leaveType: mergedType,
+            title: staffLabel ? `${staffLabel} · ${mergedType}` : mergedType,
+          };
+          map.set(key, nextList);
+        } else {
+          map.set(key, [...dayList, event]);
+        }
+      }
+    });
+
     return map;
   }, [events]);
+
+  // Staff-scoped map used by the grid & detail modal when a staff filter is active
+  const visibleEventsByDate = useMemo(() => {
+    const activeStaffKey = selectedStaffId || (leaveStaffFilter !== 'ALL' ? leaveStaffFilter : '');
+    if (!activeStaffKey) return eventsByDate;
+    const scoped = new Map<string, CalendarEvent[]>();
+    eventsByDate.forEach((list, dateKey) => {
+      scoped.set(
+        dateKey,
+        list.filter((ev) => {
+          if (ev.source !== 'LEAVE') return true;
+          const staffKey = ev.employeeId || ev.employeeName || ev.title;
+          return staffKey === activeStaffKey;
+        }),
+      );
+    });
+    return scoped;
+  }, [eventsByDate, selectedStaffId, leaveStaffFilter]);
 
   const selectDate = (adDate: string) => {
     if (!enableLeaveSelection) return;
@@ -454,7 +544,7 @@ export default function CalendarModule({
   const isSelected = (adDate: string) =>
     Boolean(selectedStart && adDate >= selectedStart && (!selectedEnd || adDate <= selectedEnd));
 
-  // Chronological events within the active AD month for sidebar feed
+  // Chronological events & holidays ONLY (no leaves) for This Month's Events
   const currentMonthEvents = useMemo(() => {
     const activeMonth = month.getUTCMonth();
     const activeYear = month.getUTCFullYear();
@@ -473,7 +563,7 @@ export default function CalendarModule({
       if (dayEvs.length === 0) return;
       const bs = adToBs(adDate);
       dayEvs.forEach((ev) => {
-        if (ev.category === 'ATTENDANCE') return;
+        if (ev.category === 'ATTENDANCE' || ev.source === 'LEAVE') return;
         const key = `${adDate}-${ev.id}`;
         if (!seen.has(key)) {
           seen.add(key);
@@ -484,6 +574,91 @@ export default function CalendarModule({
 
     return list;
   }, [days, month, eventsByDate]);
+
+  // Leaves this month grouped cleanly by staff with time scope + search throttle
+  const currentMonthStaffLeaves = useMemo(() => {
+    const activeMonth = month.getUTCMonth();
+    const activeYear = month.getUTCFullYear();
+    const byStaff = new Map<
+      string,
+      {
+        staffKey: string;
+        employeeId?: string;
+        staffName: string;
+        allDays: Array<{
+          adDate: string;
+          dayObj: Date;
+          leaveLabel: string;
+          isPending: boolean;
+        }>;
+      }
+    >();
+
+    days.forEach((d) => {
+      if (d.getUTCMonth() !== activeMonth || d.getUTCFullYear() !== activeYear) return;
+      const adDate = iso(d);
+      const dayEvs = eventsByDate.get(adDate) ?? [];
+      dayEvs.forEach((ev) => {
+        if (ev.source !== 'LEAVE') return;
+        const staffKey = ev.employeeId || ev.employeeName || ev.title;
+        const staffName =
+          ev.employeeName?.trim() || ev.title.split(' · ')[0]?.trim() || 'Staff Member';
+        const leaveLabel = ev.leaveType?.trim() || ev.title;
+        const isPending = ev.category === 'PENDING_LEAVE';
+        const bucket = byStaff.get(staffKey) ?? {
+          staffKey,
+          employeeId: ev.employeeId,
+          staffName,
+          allDays: [],
+        };
+        if (!bucket.allDays.some((item) => item.adDate === adDate)) {
+          bucket.allDays.push({ adDate, dayObj: d, leaveLabel, isPending });
+        }
+        byStaff.set(staffKey, bucket);
+      });
+    });
+
+    return Array.from(byStaff.values()).sort((a, b) => a.staffName.localeCompare(b.staffName));
+  }, [days, month, eventsByDate]);
+
+  const leaveCountsByScope = useMemo(() => {
+    let upcomingStaff = 0;
+    let pastStaff = 0;
+    let upcomingDays = 0;
+    let pastDays = 0;
+    for (const s of currentMonthStaffLeaves) {
+      const u = s.allDays.filter((d) => d.adDate >= today).length;
+      const p = s.allDays.filter((d) => d.adDate < today).length;
+      if (u > 0) upcomingStaff += 1;
+      if (p > 0) pastStaff += 1;
+      upcomingDays += u;
+      pastDays += p;
+    }
+    return { upcomingStaff, pastStaff, upcomingDays, pastDays, allStaff: currentMonthStaffLeaves.length };
+  }, [currentMonthStaffLeaves, today]);
+
+  const filteredMonthStaffLeaves = useMemo(() => {
+    return currentMonthStaffLeaves
+      .filter((s) => leaveStaffFilter === 'ALL' || s.staffKey === leaveStaffFilter)
+      .map((s) => {
+        const scopedDays = s.allDays.filter((d) => {
+          if (leaveTimeScope === 'upcoming') return d.adDate >= today;
+          if (leaveTimeScope === 'past') return d.adDate < today;
+          return true;
+        });
+        return { ...s, days: scopedDays };
+      })
+      .filter((s) => s.days.length > 0)
+      .filter((s) => {
+        if (!debouncedLeaveSearch) return true;
+        if (s.staffName.toLowerCase().includes(debouncedLeaveSearch)) return true;
+        return s.days.some(
+          (d) =>
+            d.leaveLabel.toLowerCase().includes(debouncedLeaveSearch) ||
+            d.adDate.includes(debouncedLeaveSearch),
+        );
+      });
+  }, [currentMonthStaffLeaves, leaveStaffFilter, leaveTimeScope, today, debouncedLeaveSearch]);
 
   // Today card data (AD primary, BS secondary)
   const todayInfo = useMemo(() => {
@@ -500,11 +675,13 @@ export default function CalendarModule({
         timeZone: 'UTC',
       }),
       bsFormatted: `${bsDual.en} (${bsDual.ne})`,
-      events: eventsByDate.get(today) ?? [],
+      events: (visibleEventsByDate.get(today) ?? []).filter(
+        (ev) => ev.category !== 'ATTENDANCE' && ev.source !== 'LEAVE',
+      ),
     };
-  }, [today, eventsByDate]);
+  }, [today, visibleEventsByDate]);
 
-  const detailEvents = detailDate ? eventsByDate.get(detailDate) ?? [] : [];
+  const detailEvents = detailDate ? visibleEventsByDate.get(detailDate) ?? [] : [];
   const detailBs = detailDate ? adToBs(detailDate) : null;
   const detailBsDual = detailBs ? formatBsDual(detailBs) : null;
   const detailDateObj = detailDate ? new Date(`${detailDate}T00:00:00.000Z`) : null;
@@ -666,12 +843,13 @@ export default function CalendarModule({
             {days.map((day, index) => {
               const adDate = iso(day);
               const bs = adToBs(adDate);
-              const dayEvents = eventsByDate.get(adDate) ?? [];
+              const dayEvents = visibleEventsByDate.get(adDate) ?? [];
               const holidayEvents = dayEvents.filter(
                 (e) => e.category === 'PUBLIC_HOLIDAY' || e.category === 'NATIONAL_FESTIVAL',
               );
               const isOutside = day.getUTCMonth() !== month.getUTCMonth();
               const isTodayCell = adDate === today;
+              const isFocusedLeaveCell = focusedCalendarDate === adDate;
               const isSaturday = day.getUTCDay() === 6;
               const hasClosedHoliday = holidayEvents.some((e) => e.isOfficeClosed !== false);
               const hasBsHoliday = holidayEvents.some((e) => e.isGovernmentHoliday !== false);
@@ -709,6 +887,8 @@ export default function CalendarModule({
                   className={`group relative flex flex-col text-left transition-colors border-b border-r border-slate-200 p-2 ${compact ? 'min-h-[104px]' : 'min-h-[124px]'
                     } ${isTodayCell
                       ? 'bg-[#15803d] hover:bg-[#166534] text-white shadow-inner z-10'
+                      : isFocusedLeaveCell
+                        ? 'z-20 bg-emerald-50 ring-2 ring-inset ring-emerald-600'
                       : isRangeStart || isRangeEnd
                         ? 'z-20 bg-indigo-100 ring-2 ring-inset ring-indigo-600'
                         : isDateSelected
@@ -925,19 +1105,20 @@ export default function CalendarModule({
             )}
           </div>
 
-          {/* Tab 1: Chronological Events List for Active AD Month */}
+          {/* Tab 1: Chronological Events Only + Separate Leaves Section */}
           {activeTab === 'events' && (
-            <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs">
-              <h3 className="text-xs font-black uppercase tracking-wider text-slate-800">
-                This Month&apos;s Events
-              </h3>
+            <div className="space-y-4">
+              <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs">
+                <h3 className="text-xs font-black uppercase tracking-wider text-slate-800">
+                  This Month&apos;s Events
+                </h3>
 
-              {currentMonthEvents.length === 0 ? (
-                <p className="mt-3 text-xs text-slate-400">
-                  No public holidays or events scheduled for {adMonthLabel}.
-                </p>
-              ) : (
-                <div className="mt-3 space-y-2.5 max-h-[460px] overflow-y-auto pr-1">
+                {currentMonthEvents.length === 0 ? (
+                  <p className="mt-3 text-xs text-slate-400">
+                    No public holidays or events scheduled for {adMonthLabel}.
+                  </p>
+                ) : (
+                  <div className="mt-3 space-y-2.5 max-h-[340px] overflow-y-auto pr-1">
                   {currentMonthEvents.map(({ event, adDate, dayObj, bs }) => {
                     const cat = getCategoryConfig(event.category);
                     const bsNeMonth = BS_MONTHS_NE[bs.month - 1] ?? bsMonthName(bs.month);
@@ -1033,8 +1214,198 @@ export default function CalendarModule({
                       </div>
                     );
                   })}
+                  </div>
+                )}
+              </div>
+
+              {/* Production Leaves This Month card with Upcoming/Past/All tabs, throttled search, and staff filter */}
+              <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-xs font-black uppercase tracking-wider text-slate-800">
+                      Leaves ({filteredMonthStaffLeaves.length})
+                    </h3>
+                    <p className="text-[10px] font-medium text-slate-400">
+                      Click a staff member to filter grid · click a day to inspect
+                    </p>
+                  </div>
+                  {(leaveStaffFilter !== 'ALL' || leaveSearchInput || focusedCalendarDate) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setLeaveStaffFilter('ALL');
+                        setLeaveSearchInput('');
+                        setDebouncedLeaveSearch('');
+                        setFocusedCalendarDate(null);
+                      }}
+                      className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-[10px] font-bold text-slate-600 hover:bg-slate-100"
+                    >
+                      <X className="h-3 w-3" />
+                      Reset
+                    </button>
+                  )}
                 </div>
-              )}
+
+                {/* Upcoming / All / Past filter tabs */}
+                <div className="grid grid-cols-3 gap-1 rounded-lg border border-slate-200 bg-slate-100 p-0.5 text-[11px] font-bold">
+                  {(
+                    [
+                      { id: 'upcoming', label: `Upcoming (${leaveCountsByScope.upcomingDays})` },
+                      { id: 'all', label: `All (${leaveCountsByScope.upcomingDays + leaveCountsByScope.pastDays})` },
+                      { id: 'past', label: `Past (${leaveCountsByScope.pastDays})` },
+                    ] as const
+                  ).map((tab) => (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setLeaveTimeScope(tab.id)}
+                      className={`cursor-pointer rounded-md py-1 text-center transition ${
+                        leaveTimeScope === tab.id
+                          ? 'bg-white text-slate-900 shadow-2xs'
+                          : 'text-slate-500 hover:text-slate-800'
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
+                </div>
+
+                {/* Throttled search + Staff dropdown */}
+                {currentMonthStaffLeaves.length > 0 && (
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_130px]">
+                    <div className="relative">
+                      <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                      <input
+                        type="text"
+                        value={leaveSearchInput}
+                        onChange={(e) => setLeaveSearchInput(e.target.value)}
+                        placeholder="Search staff or leave type..."
+                        aria-label="Search staff leave"
+                        className="h-8 w-full rounded-lg border border-slate-200 bg-slate-50 pl-8 pr-7 text-[11px] font-medium text-slate-800 outline-none transition focus:border-teal-600 focus:bg-white"
+                      />
+                      {leaveSearchInput && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setLeaveSearchInput('');
+                            setDebouncedLeaveSearch('');
+                          }}
+                          className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-slate-400 hover:text-slate-700"
+                          aria-label="Clear leave search"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      )}
+                    </div>
+
+                    <select
+                      value={leaveStaffFilter}
+                      onChange={(e) => {
+                        setLeaveStaffFilter(e.target.value);
+                        setFocusedCalendarDate(null);
+                      }}
+                      aria-label="Filter leaves by staff"
+                      className="h-8 rounded-lg border border-slate-200 bg-slate-50 px-2 text-[11px] font-semibold text-slate-700 outline-none focus:border-teal-600 focus:bg-white"
+                    >
+                      <option value="ALL">All Staff ({currentMonthStaffLeaves.length})</option>
+                      {currentMonthStaffLeaves.map((s) => (
+                        <option key={s.staffKey} value={s.staffKey}>
+                          {s.staffName}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+
+                {filteredMonthStaffLeaves.length === 0 ? (
+                  <div className="rounded-lg border border-dashed border-slate-200 py-5 px-3 text-center">
+                    <p className="text-xs font-medium text-slate-500">
+                      {leaveTimeScope === 'upcoming' && leaveCountsByScope.pastDays > 0
+                        ? `No upcoming leaves remaining in ${adMonthLabel}.`
+                        : `No matching leaves in ${adMonthLabel}.`}
+                    </p>
+                    {leaveTimeScope === 'upcoming' && leaveCountsByScope.pastDays > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setLeaveTimeScope('all')}
+                        className="mt-1.5 cursor-pointer text-[11px] font-bold text-teal-700 hover:underline"
+                      >
+                        Show all ({leaveCountsByScope.pastDays} past leave days)
+                      </button>
+                    )}
+                  </div>
+                ) : (
+                  <div className="max-h-[320px] space-y-2.5 overflow-y-auto pr-1">
+                    {filteredMonthStaffLeaves.map((staff) => {
+                      const isSelectedStaff = leaveStaffFilter === staff.staffKey;
+                      return (
+                        <div
+                          key={staff.staffKey}
+                          onClick={() => {
+                            setLeaveStaffFilter((prev) =>
+                              prev === staff.staffKey ? 'ALL' : staff.staffKey,
+                            );
+                            setFocusedCalendarDate(null);
+                          }}
+                          className={`cursor-pointer rounded-xl border p-2.5 transition ${
+                            isSelectedStaff
+                              ? 'border-teal-400 bg-teal-50/60 ring-1 ring-teal-200'
+                              : 'border-slate-100 bg-slate-50/70 hover:border-slate-300 hover:bg-slate-100/70'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <p className="truncate text-xs font-bold text-slate-900">
+                              {staff.staffName}
+                            </p>
+                            <span className="shrink-0 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
+                              {staff.days.length} {staff.days.length === 1 ? 'day' : 'days'}
+                            </span>
+                          </div>
+                          <div className="mt-1.5 flex flex-wrap gap-1">
+                            {staff.days.map((item) => {
+                              const isPastDay = item.adDate < today;
+                              const isFocusedChip = focusedCalendarDate === item.adDate;
+                              return (
+                                <button
+                                  key={`${staff.staffKey}-${item.adDate}`}
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setLeaveStaffFilter(staff.staffKey);
+                                    setFocusedCalendarDate(item.adDate);
+                                    setDetailDate(item.adDate);
+                                  }}
+                                  title={`${item.adDate} · ${item.leaveLabel}${isPastDay ? ' (Past)' : ''}`}
+                                  className={`inline-flex cursor-pointer items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] font-semibold transition ${
+                                    isFocusedChip
+                                      ? 'border-teal-600 bg-teal-700 text-white shadow-2xs'
+                                      : item.isPending
+                                      ? 'border-amber-200 border-dashed bg-amber-50 text-amber-800 hover:bg-amber-100'
+                                      : isPastDay
+                                      ? 'border-slate-200 bg-white/80 text-slate-500 hover:bg-slate-100'
+                                      : 'border-emerald-200 bg-white text-emerald-800 hover:bg-emerald-50'
+                                  }`}
+                                >
+                                  <span>
+                                    {item.dayObj.getUTCDate()}{' '}
+                                    {item.dayObj.toLocaleDateString('en-US', {
+                                      month: 'short',
+                                      timeZone: 'UTC',
+                                    })}
+                                  </span>
+                                  <span className={isFocusedChip ? 'opacity-90' : 'opacity-70'}>
+                                    · {item.leaveLabel}
+                                  </span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
             </div>
           )}
 
