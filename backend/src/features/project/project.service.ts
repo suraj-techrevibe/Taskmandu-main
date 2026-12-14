@@ -591,7 +591,8 @@ export async function reviewTask(
   if (target.reviewStatus !== 'PENDING') {
     throw ApiError.conflict('This task has no pending review');
   }
-  if (!['Awaiting Review', 'In Review'].includes(String(target.status))) {
+  // 'Completed' covers tasks submitted before 'Awaiting Review' existed; status is locked while pending.
+  if (!['Awaiting Review', 'In Review', 'Completed'].includes(String(target.status))) {
     throw ApiError.conflict('The task status is out of sync with its pending review');
   }
 
