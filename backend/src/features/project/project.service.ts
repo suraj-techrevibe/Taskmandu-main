@@ -591,7 +591,9 @@ export async function reviewTask(
   if (target.reviewStatus !== 'PENDING') {
     throw ApiError.conflict('This task has no pending review');
   }
-  if (!['Awaiting Review', 'In Review'].includes(String(target.status))) {
+  // 'Completed' + PENDING is a legacy state (tasks submitted before review had its own status). Allow the
+  // reviewer to decide those too, otherwise they can neither be approved nor returned.
+  if (!['Awaiting Review', 'In Review', 'Completed'].includes(String(target.status))) {
     throw ApiError.conflict('The task status is out of sync with its pending review');
   }
 
