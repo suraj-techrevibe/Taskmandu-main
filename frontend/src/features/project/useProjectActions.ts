@@ -16,7 +16,7 @@ type ProjectActionsContext = Record<string, any> & {
 };
 
 export default function useProjectActions({ context }: { context: ProjectActionsContext }) {
-  const { employees, currentRole, currentUserId, currentUserName, onAddNotification, projectId, navigate, projects, setProjects, activeProjectId, setActiveProjectId, setWorkspaceTab, setIsCreateProjOpen, setIsEditProjOpen, setIsAddDocOpen, setIsAddVarOpen, setIsAddTaskOpen, newProjName, setNewProjName, newProjDesc, setNewProjDesc, newProjManager, todayStr, in3Months, newProjStart, setNewProjStart, newProjEnd, setNewProjEnd, newProjStatus, newProjColor, editProjName, editProjDesc, editProjManager, editProjStart, editProjEnd, editProjStatus, editProjColor, newDocName, setNewDocName, setNewDocFileName, newDocSize, setNewDocSize, newDocFile, setNewDocFile, newDocDesc, setNewDocDesc, setIsEditDocOpen, editingDoc, setEditingDoc, editDocName, setEditDocName, editDocDesc, setEditDocDesc, newVarKey, setNewVarKey, newVarVal, setNewVarVal, editingVariable, setEditingVariable, setIsEditVarOpen, editVarKey, editVarVal, editVarSecret, editVarType, editVarDesc, newTaskTitle, setNewTaskTitle, newTaskDesc, setNewTaskDesc, newTaskAssigneeIds, setNewTaskAssigneeIds, newTaskPriority, setNewTaskPriority, newTaskDue, setNewTaskDue, newTaskEst, setNewTaskEst, newTaskTagString, setNewTaskTagString, creatingTask, setCreatingTask, setIsEditTaskOpen, editingTask, setEditingTask, setVisibleSecrets, activeProject, newTaskComment, setNewTaskComment, taskMemberFilter, setActiveSubTaskTaskId, newSubTaskTitle, setNewSubTaskTitle, newSubTaskComment, setNewSubTaskComment, setIsInviteOpen, setInviteSearch, inviteRole, setInviteRole } = context;
+  const { employees, currentRole, currentUserId, currentUserName, onAddNotification, projectId, navigate, projects, setProjects, setIsLoadingProjects, activeProjectId, setActiveProjectId, setWorkspaceTab, setIsCreateProjOpen, setIsEditProjOpen, setIsAddDocOpen, setIsAddVarOpen, setIsAddTaskOpen, newProjName, setNewProjName, newProjDesc, setNewProjDesc, newProjManager, todayStr, in3Months, newProjStart, setNewProjStart, newProjEnd, setNewProjEnd, newProjStatus, newProjColor, editProjName, editProjDesc, editProjManager, editProjStart, editProjEnd, editProjStatus, editProjColor, newDocName, setNewDocName, setNewDocFileName, newDocSize, setNewDocSize, newDocFile, setNewDocFile, newDocDesc, setNewDocDesc, setIsEditDocOpen, editingDoc, setEditingDoc, editDocName, setEditDocName, editDocDesc, setEditDocDesc, newVarKey, setNewVarKey, newVarVal, setNewVarVal, editingVariable, setEditingVariable, setIsEditVarOpen, editVarKey, editVarVal, editVarSecret, editVarType, editVarDesc, newTaskTitle, setNewTaskTitle, newTaskDesc, setNewTaskDesc, newTaskAssigneeIds, setNewTaskAssigneeIds, newTaskPriority, setNewTaskPriority, newTaskDue, setNewTaskDue, newTaskEst, setNewTaskEst, newTaskTagString, setNewTaskTagString, creatingTask, setCreatingTask, setIsEditTaskOpen, editingTask, setEditingTask, setVisibleSecrets, activeProject, newTaskComment, setNewTaskComment, taskMemberFilter, setActiveSubTaskTaskId, newSubTaskTitle, setNewSubTaskTitle, newSubTaskComment, setNewSubTaskComment, setIsInviteOpen, setInviteSearch, inviteRole, setInviteRole } = context;
   // Sync to Storage
   // Load real projects from the backend when reachable
   useEffect(() => {
@@ -29,7 +29,8 @@ export default function useProjectActions({ context }: { context: ProjectActions
           projectId && mapped.some((p) => p.id === projectId) ? projectId : list[0]._id;
         setActiveProjectId(target);
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => setIsLoadingProjects(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -236,7 +237,7 @@ export default function useProjectActions({ context }: { context: ProjectActions
       return p;
     }));
 
-    projectApi.deleteDocument(activeProject?.id, docId).then(replaceProject).catch(() => {});
+    projectApi.deleteDocument(activeProject?.id as string, docId).then(replaceProject).catch(() => {});
   };
 
   const handleOpenEditDoc = (doc: ProjectDocument) => {
@@ -364,7 +365,7 @@ export default function useProjectActions({ context }: { context: ProjectActions
       return p;
     }));
 
-    projectApi.deleteVariable(activeProject?.id, varId).then(replaceProject).catch(() => {});
+    projectApi.deleteVariable(activeProject?.id as string, varId).then(replaceProject).catch(() => {});
   };
 
   const handleToggleSecretMask = (varId: string) => {

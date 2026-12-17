@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Edit2, FolderKanban, FolderOpen, Plus, Trash2 } from 'lucide-react';
+import { Edit2, FolderKanban, FolderOpen, Loader2, Plus, Trash2 } from 'lucide-react';
 import { Task } from '../../types';
 import { API_BASE_URL } from '../../services/http';
 import ProjectWorkspaceTabs from './ProjectWorkspaceTabs';
@@ -30,6 +30,7 @@ export default function ProjectsModule({
   
   // Projects State
   const [projects, setProjects] = useState<Project[]>([]);
+  const [isLoadingProjects, setIsLoadingProjects] = useState(true);
 
   const { projectId } = useParams<{ projectId: string }>();
   const navigate = useNavigate();
@@ -155,6 +156,8 @@ export default function ProjectsModule({
     navigate,
     projects,
     setProjects,
+    isLoadingProjects,
+    setIsLoadingProjects,
     activeProjectId,
     setActiveProjectId,
     setWorkspaceTab,
@@ -476,7 +479,12 @@ export default function ProjectsModule({
       <div className="w-full">
 
         {/* WORKSPACE AREA */}
-        {activeProject ? (
+        {isLoadingProjects ? (
+          <div className="bg-white border border-slate-100 rounded-2xl shadow-xs min-h-[580px] flex flex-col items-center justify-center gap-3 text-slate-500">
+            <Loader2 className="h-7 w-7 animate-spin text-teal-700" />
+            <p className="text-xs font-bold">Loading project…</p>
+          </div>
+        ) : activeProject ? (
           <div className="bg-white border border-slate-100/95 rounded-2xl shadow-xs overflow-hidden flex flex-col min-h-[580px]">
             
             {/* Project Header Bar */}
