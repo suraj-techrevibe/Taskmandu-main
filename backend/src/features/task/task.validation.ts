@@ -84,6 +84,16 @@ export const updateTaskStatusSchema = {
   headers: commonHeadersSchema,
 };
 
+export const reviewTaskSchema = {
+  body: z.object({
+    decision: z.enum(['APPROVED', 'CHANGES_REQUESTED']),
+    feedback: z.string().trim().max(2000).optional().default(''),
+  }),
+  query: z.object({}),
+  params: idParamsSchema,
+  headers: commonHeadersSchema,
+};
+
 export const addCommentSchema = {
   body: commentSchema,
   query: z.object({}),

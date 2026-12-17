@@ -130,6 +130,9 @@ export async function createTask(
   data: Record<string, unknown>,
   actor: { id: string; name: string },
 ): Promise<Lean<Task>> {
+  if (data.status === 'Completed' || data.status === 'Awaiting Review') {
+    throw ApiError.badRequest('New tasks must start in an actionable status');
+  }
   const task = await Task.create({
     ...data,
     assignedByName: data.assignedByName ?? actor.name,
@@ -148,6 +151,16 @@ export async function updateTask(
   const previous = await Task.findById(id).lean();
   if (!previous) {
     throw ApiError.notFound('Task not found');
+  }
+
+  if (data.status === 'Completed' && previous.status !== 'Completed') {
+    throw ApiError.forbidden('Standalone tasks cannot be completed directly; submit them for QA review');
+  }
+  if (data.status === 'Awaiting Review' && previous.status !== 'Awaiting Review') {
+    throw ApiError.conflict('Use Submit for review to move a task to Awaiting Review');
+  }
+  if (previous.reviewStatus === 'PENDING' && typeof data.status === 'string' && data.status !== previous.status) {
+    throw ApiError.conflict('Task status cannot change while review is pending');
   }
 
   const update: Record<string, unknown> = { ...data };
@@ -200,7 +213,99 @@ export async function updateTaskStatus(
     throw ApiError.forbidden('You can only update the status of tasks assigned to you');
   }
 
+  if (task.reviewStatus === 'PENDING' && status !== task.status) {
+    throw ApiError.conflict('Task status cannot change while review is pending');
+  }
+
+  if (status === 'Completed' && task.status !== 'Completed') {
+    throw ApiError.forbidden('Standalone tasks cannot be completed directly; submit them for QA review');
+  }
+  if (status === 'Awaiting Review' && task.status !== 'Awaiting Review') {
+    throw ApiError.conflict('Use Submit for review to move a task to Awaiting Review');
+  }
+  if (task.status === 'Completed' && status !== 'Completed') {
+    throw ApiError.conflict('Completed tasks cannot be reopened by a status update');
+  }
+
   return updateTask(id, { status }, { id: actor.id, name: actor.name ?? 'A team member' });
+}
+
+export interface StandaloneTaskReviewActor {
+  id: string;
+  name: string;
+  employeeId?: string | null;
+  role: string;
+}
+
+const TASK_REVIEWER_ROLES = new Set(['Super Admin', 'Admin']);
+
+export async function submitTaskForReview(id: string, actor: StandaloneTaskReviewActor): Promise<Lean<Task>> {
+  const task = await Task.findById(id).lean();
+  if (!task) throw ApiError.notFound('Task not found');
+  const actorIds = new Set([actor.id, actor.employeeId].filter(Boolean).map(String));
+  const assignees = Array.isArray(task.assignedToId) ? task.assignedToId.map(String) : [];
+  if (!assignees.some((assigneeId) => actorIds.has(assigneeId)) && !TASK_REVIEWER_ROLES.has(actor.role)) {
+    throw ApiError.forbidden('Only an assigned team member or Admin can submit this task for review');
+  }
+  if (['Awaiting Review', 'Completed', 'Cancelled'].includes(task.status)) {
+    throw ApiError.conflict('This task cannot be submitted from its current status');
+  }
+
+  const now = new Date();
+  const updated = await Task.findByIdAndUpdate(id, {
+    $set: {
+      status: 'Awaiting Review',
+      reviewStatus: 'PENDING',
+      completionSubmittedAt: now,
+      completionSubmittedBy: actor.employeeId || actor.id,
+      reviewFeedback: '',
+      reviewedAt: null,
+      reviewedBy: '',
+    },
+    $push: { reviewHistory: { action: 'SUBMITTED', actorId: actor.employeeId || actor.id, actorName: actor.name, createdAt: now } },
+  }, { new: true, runValidators: true }).lean();
+  if (!updated) throw ApiError.notFound('Task not found');
+  return updated;
+}
+
+export async function reviewTask(
+  id: string,
+  decision: 'APPROVED' | 'CHANGES_REQUESTED',
+  feedback: string,
+  actor: StandaloneTaskReviewActor,
+): Promise<Lean<Task>> {
+  if (!TASK_REVIEWER_ROLES.has(actor.role)) throw ApiError.forbidden('Only Admin or Super Admin can review tasks');
+  const task = await Task.findById(id).lean();
+  if (!task) throw ApiError.notFound('Task not found');
+  if (task.reviewStatus !== 'PENDING') throw ApiError.conflict('This task has no pending review');
+  if (!['Awaiting Review', 'In Review', 'Completed'].includes(task.status)) {
+    throw ApiError.conflict('The task status is out of sync with its pending review');
+  }
+  const normalizedFeedback = feedback.trim();
+  if (decision === 'CHANGES_REQUESTED' && !normalizedFeedback) {
+    throw ApiError.badRequest('Feedback is required when returning work for changes');
+  }
+  const reviewedAt = new Date();
+  const approved = decision === 'APPROVED';
+  const updated = await Task.findByIdAndUpdate(id, {
+    $set: {
+      reviewStatus: approved ? 'APPROVED' : 'CHANGES_REQUESTED',
+      status: approved ? 'Completed' : 'Assigned',
+      reviewFeedback: normalizedFeedback,
+      reviewedAt,
+      reviewedBy: actor.id,
+      completedAt: approved ? reviewedAt : null,
+    },
+    $push: { reviewHistory: {
+      action: approved ? 'QA_PASS' : 'QA_FAIL',
+      actorId: actor.id,
+      actorName: actor.name,
+      feedback: normalizedFeedback,
+      createdAt: reviewedAt,
+    } },
+  }, { new: true, runValidators: true }).lean();
+  if (!updated) throw ApiError.notFound('Task not found');
+  return updated;
 }
 
 export async function addTaskComment(

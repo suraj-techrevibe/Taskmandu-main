@@ -14,7 +14,7 @@ export default function ProjectWorkspaceTabs({ project, activeTab, onChange }: P
     { id: 'secrets', label: 'Shared variables', count: project.sharedVariables.length, icon: Key },
     { id: 'tasks', label: 'Task Management', count: project.tasks.length, icon: ListTodo },
     { id: 'task-list', label: 'Task List', count: project.tasks.length, icon: ListChecks },
-    { id: 'reviews', label: 'Reviews', count: project.tasks.filter((task) => task.status === 'Awaiting Review').length, icon: ClipboardCheck },
+    { id: 'reviews', label: 'Reviews', count: project.tasks.filter((task) => task.status === 'Awaiting Review' || task.reviewStatus === 'PENDING').length, icon: ClipboardCheck },
     { id: 'members', label: 'Members', count: project.members?.length || 0, icon: Users },
   ];
 

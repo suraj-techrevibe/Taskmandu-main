@@ -556,10 +556,12 @@ export default function ProjectBoardPage({
           <div className="grid grid-flow-col auto-cols-[minmax(290px,320px)] gap-4 items-start min-w-max">
             {BOARD_COLUMNS.map((col) => {
             const colTasks = visibleTasks.filter((task) => (
-              col.title === 'Completed / Cancelled'
-                ? task.status === (completedBoardView === 'cancelled' ? 'Cancelled' : 'Completed')
+                col.title === 'Completed / Cancelled'
+                ? completedBoardView === 'cancelled'
+                  ? task.status === 'Cancelled'
+                  : task.status === 'Completed' && task.reviewStatus !== 'PENDING'
                 : col.reviewStatus
-                  ? task.status === 'Awaiting Review' && task.reviewStatus === col.reviewStatus
+                  ? task.reviewStatus === col.reviewStatus && ['Awaiting Review', 'In Review', 'Completed'].includes(task.status)
                   : col.statuses.includes(task.status)
             ));
             const isDragOver = dragOverCol === col.title && dragTaskId;

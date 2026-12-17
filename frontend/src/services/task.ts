@@ -37,6 +37,20 @@ function mapTask(doc: Record<string, any>): Task {
     tags: doc.tags ?? [],
     createdAt: doc.createdAt,
     completedAt: doc.completedAt ?? null,
+    reviewStatus: doc.reviewStatus ?? 'NONE',
+    completionSubmittedAt: doc.completionSubmittedAt ?? null,
+    completionSubmittedBy: doc.completionSubmittedBy ?? '',
+    reviewFeedback: doc.reviewFeedback ?? '',
+    reviewedAt: doc.reviewedAt ?? null,
+    reviewedBy: doc.reviewedBy ?? '',
+    reviewHistory: (doc.reviewHistory ?? []).map((entry: Record<string, any>) => ({
+      id: entry._id ?? entry.id,
+      action: entry.action,
+      actorId: entry.actorId ?? '',
+      actorName: entry.actorName ?? '',
+      feedback: entry.feedback ?? '',
+      createdAt: entry.createdAt,
+    })),
     comments: (doc.comments ?? []).map(mapComment),
     subTasks: (doc.subTasks ?? []).map((st: Record<string, any>) => ({
       id: st._id ?? st.id,
@@ -75,6 +89,16 @@ export async function updateTask(id: string, patch: Partial<Task>): Promise<Task
 
 export async function updateTaskStatus(id: string, status: Task['status']): Promise<Task> {
   const data = await apiPatch<Record<string, any>>(`/tasks/${id}/status`, { status });
+  return mapTask(data);
+}
+
+export async function submitTaskForReview(id: string): Promise<Task> {
+  const data = await apiPost<Record<string, any>>(`/tasks/${id}/submit-review`, {});
+  return mapTask(data);
+}
+
+export async function reviewTask(id: string, decision: 'APPROVED' | 'CHANGES_REQUESTED', feedback = ''): Promise<Task> {
+  const data = await apiPatch<Record<string, any>>(`/tasks/${id}/review`, { decision, feedback });
   return mapTask(data);
 }
 

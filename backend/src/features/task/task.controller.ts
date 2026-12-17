@@ -47,6 +47,27 @@ export const updateTaskStatus = catchAsync(async (req: Request, res: Response) =
   res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Task status updated', task));
 });
 
+export const submitTaskForReview = catchAsync(async (req: Request, res: Response) => {
+  const task = await taskService.submitTaskForReview(req.params.id, {
+    id: req.user!.id,
+    name: req.user!.name,
+    employeeId: req.user!.employeeId,
+    role: req.user!.role,
+  });
+  res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Task submitted for review', task));
+});
+
+export const reviewTask = catchAsync(async (req: Request, res: Response) => {
+  const body = req.body as { decision: 'APPROVED' | 'CHANGES_REQUESTED'; feedback?: string };
+  const task = await taskService.reviewTask(req.params.id, body.decision, body.feedback ?? '', {
+    id: req.user!.id,
+    name: req.user!.name,
+    employeeId: req.user!.employeeId,
+    role: req.user!.role,
+  });
+  res.status(StatusCodes.OK).json(new ApiResponse(StatusCodes.OK, 'Task review saved', task));
+});
+
 export const addComment = catchAsync(async (req: Request, res: Response) => {
   const task = await taskService.addTaskComment(
     req.params.id,

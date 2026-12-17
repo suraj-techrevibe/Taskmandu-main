@@ -321,7 +321,7 @@ export default function TaskDetailPage({
                 <ClipboardCheck className="h-3.5 w-3.5" /> Submit work for QA
               </button>
             )}
-            {canReviewTasks && task.status === 'Awaiting Review' && task.reviewStatus === 'PENDING' && (
+            {canReviewTasks && task.reviewStatus === 'PENDING' && (
               <>
                 <button
                   type="button"
