@@ -142,7 +142,16 @@ export default function NotificationCenter({
     if (!notification.read) onMarkRead?.(notification.id);
     if (notification.link) {
       onClose?.();
-      navigate(notification.link);
+      // Backend notifications may contain FRONTEND_URL + a route. React Router
+      // expects an in-app location, so discard the origin before routing.
+      let path = notification.link;
+      try {
+        const url = new URL(notification.link, window.location.origin);
+        path = `${url.pathname}${url.search}${url.hash}`;
+      } catch {
+        // Keep malformed links as-is so existing router behavior is preserved.
+      }
+      navigate(path);
     }
   };
 
