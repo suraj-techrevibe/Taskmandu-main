@@ -9,6 +9,13 @@ import {
   type InventoryCategory,
   type ItemCondition,
 } from '../features/inventory/inventory.model';
+import {
+  Subscription,
+  type BillingCycle,
+  type SubscriptionCategory,
+  type SubscriptionCurrency,
+  type SubscriptionStatus,
+} from '../features/inventory/subscription.model';
 
 /**
  * Non-destructive inventory seed.
@@ -590,6 +597,143 @@ const seededInventory: SeedInventoryItem[] = [
   },
 ];
 
+interface SeedSubscriptionItem {
+  name: string;
+  vendor: string;
+  plan: string;
+  category: SubscriptionCategory;
+  cost: number;
+  currency: SubscriptionCurrency;
+  billingCycle: BillingCycle;
+  seats: number;
+  startDate: string;
+  renewalDate: string | null;
+  expiryDate: string | null;
+  renewalAlertDays: number;
+  autoRenew: boolean;
+  status: SubscriptionStatus;
+  assignedTo: string;
+  billingEmail: string;
+  notes: string;
+}
+
+const seededSubscriptions: SeedSubscriptionItem[] = [
+  {
+    name: 'Figma Organization',
+    vendor: 'Figma Inc.',
+    plan: 'Organization Annual',
+    category: 'Design & Creative',
+    cost: 54000,
+    currency: 'NPR',
+    billingCycle: 'Yearly',
+    seats: 12,
+    startDate: dateStr(-360),
+    renewalDate: dateStr(5),
+    expiryDate: dateStr(5),
+    renewalAlertDays: 14,
+    autoRenew: true,
+    status: 'Active',
+    assignedTo: 'Product & UI/UX Design Team',
+    billingEmail: 'finance@techmandu.dev',
+    notes: 'Includes design systems, FigJam seats, and organization library analytics.',
+  },
+  {
+    name: 'GitHub Enterprise Cloud',
+    vendor: 'GitHub',
+    plan: 'Enterprise Team',
+    category: 'Developer Tools',
+    cost: 28000,
+    currency: 'NPR',
+    billingCycle: 'Monthly',
+    seats: 25,
+    startDate: dateStr(-180),
+    renewalDate: dateStr(19),
+    expiryDate: null,
+    renewalAlertDays: 14,
+    autoRenew: true,
+    status: 'Active',
+    assignedTo: 'Engineering & DevOps',
+    billingEmail: 'devops@techmandu.dev',
+    notes: 'Source control, Actions CI runners, and SAML SSO.',
+  },
+  {
+    name: 'Google Workspace Business',
+    vendor: 'Google Cloud',
+    plan: 'Business Standard',
+    category: 'Productivity',
+    cost: 36000,
+    currency: 'NPR',
+    billingCycle: 'Monthly',
+    seats: 40,
+    startDate: dateStr(-400),
+    renewalDate: dateStr(11),
+    expiryDate: null,
+    renewalAlertDays: 15,
+    autoRenew: true,
+    status: 'Active',
+    assignedTo: 'All Staff',
+    billingEmail: 'admin@techmandu.dev',
+    notes: 'Corporate Gmail, Drive shared workspaces, and Meet.',
+  },
+  {
+    name: 'Amazon Web Services',
+    vendor: 'AWS',
+    plan: 'Production + Staging Usage',
+    category: 'Cloud Infrastructure',
+    cost: 450,
+    currency: 'USD',
+    billingCycle: 'Monthly',
+    seats: 8,
+    startDate: dateStr(-300),
+    renewalDate: dateStr(24),
+    expiryDate: null,
+    renewalAlertDays: 7,
+    autoRenew: true,
+    status: 'Active',
+    assignedTo: 'Platform Infrastructure',
+    billingEmail: 'infra@techmandu.dev',
+    notes: 'EC2, S3 media buckets, CloudFront CDN, and Route53.',
+  },
+  {
+    name: 'Zoom Workplace Pro',
+    vendor: 'Zoom Communications',
+    plan: 'Pro Host License',
+    category: 'Communication',
+    cost: 19500,
+    currency: 'NPR',
+    billingCycle: 'Yearly',
+    seats: 5,
+    startDate: dateStr(-370),
+    renewalDate: dateStr(-4),
+    expiryDate: dateStr(-4),
+    renewalAlertDays: 14,
+    autoRenew: false,
+    status: 'Active',
+    assignedTo: 'HR & Client Success',
+    billingEmail: 'operations@techmandu.dev',
+    notes: 'Needs renewal review before next candidate interviews.',
+  },
+  {
+    name: 'Sentry Team Monitoring',
+    vendor: 'Functional Software (Sentry)',
+    plan: 'Team Trial',
+    category: 'Security & Compliance',
+    cost: 29,
+    currency: 'USD',
+    billingCycle: 'Monthly',
+    seats: 10,
+    startDate: dateStr(-5),
+    renewalDate: dateStr(9),
+    expiryDate: dateStr(9),
+    renewalAlertDays: 14,
+    autoRenew: false,
+    status: 'Trial',
+    assignedTo: 'Backend & QA',
+    billingEmail: 'engineering@techmandu.dev',
+    notes: 'Evaluating error tracking and release health alerts.',
+  },
+];
+
 async function seedInventory(): Promise<void> {
   logger.info('🌱 Seeding inventory (non-destructive upsert by SKU)...');
 
@@ -659,14 +803,25 @@ async function seedInventory(): Promise<void> {
 
     const result = await Inventory.bulkWrite(operations, { ordered: false });
 
+    const subscriptionOps = seededSubscriptions.map((sub) => ({
+      updateOne: {
+        filter: { name: sub.name, vendor: sub.vendor },
+        update: { $set: { ...sub, createdBy } },
+        upsert: true,
+      },
+    }));
+    const subResult = await Subscription.bulkWrite(subscriptionOps, { ordered: false });
+
     logger.info(
       {
-        total: seededInventory.length,
-        inserted: result.upsertedCount,
-        updated: result.modifiedCount,
-        matched: result.matchedCount,
+        inventoryTotal: seededInventory.length,
+        inventoryInserted: result.upsertedCount,
+        inventoryUpdated: result.modifiedCount,
+        subscriptionsTotal: seededSubscriptions.length,
+        subscriptionsInserted: subResult.upsertedCount,
+        subscriptionsUpdated: subResult.modifiedCount,
       },
-      '✅ Inventory seed complete',
+      '✅ Inventory & subscriptions seed complete',
     );
   } finally {
     await mongoose.disconnect();

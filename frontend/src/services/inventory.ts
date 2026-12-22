@@ -1,5 +1,10 @@
 import { apiDelete, apiGet, apiPatch, apiPost, type PaginationMeta } from './http';
-import type { InventoryItem, InventoryStats } from '../types';
+import type {
+  InventoryItem,
+  InventoryStats,
+  SubscriptionItem,
+  SubscriptionStats,
+} from '../types';
 
 export interface InventoryQueryParams {
   search?: string;
@@ -65,4 +70,71 @@ export async function adjustStock(
 
 export async function deleteInventoryItem(id: string): Promise<void> {
   await apiDelete(`/inventory/${id}`);
+}
+
+export interface SubscriptionQueryParams {
+  search?: string;
+  category?: string;
+  billingCycle?: string;
+  status?: string;
+  alertFilter?: 'ALL' | 'DUE_SOON' | 'EXPIRED' | 'ATTENTION';
+  sortBy?: string;
+  sortOrder?: 'asc' | 'desc';
+  page?: number;
+  limit?: number;
+}
+
+export interface SubscriptionListResponse {
+  items: SubscriptionItem[];
+  pagination: PaginationMeta;
+}
+
+export async function getSubscriptions(
+  params?: SubscriptionQueryParams,
+): Promise<SubscriptionListResponse> {
+  const searchParams = new URLSearchParams();
+  if (params?.search) searchParams.set('search', params.search);
+  if (params?.category && params.category !== 'ALL') searchParams.set('category', params.category);
+  if (params?.billingCycle && params.billingCycle !== 'ALL') {
+    searchParams.set('billingCycle', params.billingCycle);
+  }
+  if (params?.status && params.status !== 'ALL') searchParams.set('status', params.status);
+  if (params?.alertFilter && params.alertFilter !== 'ALL') {
+    searchParams.set('alertFilter', params.alertFilter);
+  }
+  if (params?.sortBy) searchParams.set('sortBy', params.sortBy);
+  if (params?.sortOrder) searchParams.set('sortOrder', params.sortOrder);
+  if (params?.page) searchParams.set('page', String(params.page));
+  if (params?.limit) searchParams.set('limit', String(params.limit));
+
+  const query = searchParams.toString();
+  const url = query ? `/inventory/subscriptions?${query}` : '/inventory/subscriptions';
+  return apiGet<SubscriptionListResponse>(url);
+}
+
+export async function getSubscriptionStats(): Promise<SubscriptionStats> {
+  const res = await apiGet<{ stats: SubscriptionStats }>('/inventory/subscriptions/stats');
+  return res.stats;
+}
+
+export async function createSubscription(
+  data: Partial<SubscriptionItem>,
+): Promise<SubscriptionItem> {
+  const res = await apiPost<{ subscription: SubscriptionItem }>('/inventory/subscriptions', data);
+  return res.subscription;
+}
+
+export async function updateSubscription(
+  id: string,
+  data: Partial<SubscriptionItem>,
+): Promise<SubscriptionItem> {
+  const res = await apiPatch<{ subscription: SubscriptionItem }>(
+    `/inventory/subscriptions/${id}`,
+    data,
+  );
+  return res.subscription;
+}
+
+export async function deleteSubscription(id: string): Promise<void> {
+  await apiDelete(`/inventory/subscriptions/${id}`);
 }

@@ -4,10 +4,53 @@ import { requirePermission } from '../../middlewares/requirePermission';
 import { validate } from '../../middlewares/validate';
 import * as inventoryController from './inventory.controller';
 import * as inventoryValidation from './inventory.validation';
+import * as subscriptionValidation from './subscription.validation';
 
 const router = Router();
 
 router.use(authenticate);
+
+// Subscription routes (mounted before /:id to avoid route collisions)
+router.get(
+  '/subscriptions',
+  requirePermission('inventory:view'),
+  validate(subscriptionValidation.getSubscriptionsSchema),
+  inventoryController.getSubscriptions,
+);
+
+router.get(
+  '/subscriptions/stats',
+  requirePermission('inventory:view'),
+  inventoryController.getSubscriptionStats,
+);
+
+router.get(
+  '/subscriptions/:id',
+  requirePermission('inventory:view'),
+  validate(subscriptionValidation.getSubscriptionByIdSchema),
+  inventoryController.getSubscriptionById,
+);
+
+router.post(
+  '/subscriptions',
+  requirePermission('inventory:create'),
+  validate(subscriptionValidation.createSubscriptionSchema),
+  inventoryController.createSubscription,
+);
+
+router.patch(
+  '/subscriptions/:id',
+  requirePermission('inventory:update'),
+  validate(subscriptionValidation.updateSubscriptionSchema),
+  inventoryController.updateSubscription,
+);
+
+router.delete(
+  '/subscriptions/:id',
+  requirePermission('inventory:delete'),
+  validate(subscriptionValidation.deleteSubscriptionSchema),
+  inventoryController.deleteSubscription,
+);
 
 // View routes (accessible with inventory:view)
 router.get(

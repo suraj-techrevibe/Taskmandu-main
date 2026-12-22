@@ -430,3 +430,74 @@ export interface InventoryStats {
   }>;
 }
 
+export type SubscriptionCategory =
+  | 'SaaS'
+  | 'Cloud Infrastructure'
+  | 'Design & Creative'
+  | 'Productivity'
+  | 'Developer Tools'
+  | 'Security & Compliance'
+  | 'Communication'
+  | 'Domain & SSL'
+  | 'Other';
+
+export type BillingCycle = 'Monthly' | 'Quarterly' | 'Yearly' | 'One-Time';
+
+export type SubscriptionStatus = 'Active' | 'Trial' | 'Paused' | 'Cancelled';
+
+export type SubscriptionCurrency = 'NPR' | 'USD';
+
+export type RenewalAlertState = 'healthy' | 'expiring_soon' | 'expired' | 'inactive';
+
+export interface SubscriptionItem {
+  id: string;
+  name: string;
+  vendor: string;
+  plan: string;
+  category: SubscriptionCategory;
+  cost: number;
+  currency: SubscriptionCurrency;
+  billingCycle: BillingCycle;
+  seats: number;
+  startDate?: string | null;
+  renewalDate?: string | null;
+  expiryDate?: string | null;
+  effectiveRenewalDate?: string | null;
+  renewalAlertDays: number;
+  autoRenew: boolean;
+  status: SubscriptionStatus;
+  assignedTo?: string;
+  billingEmail?: string;
+  notes?: string;
+  daysUntilRenewal?: number | null;
+  renewalAlertState?: RenewalAlertState;
+  createdBy?: string | null;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface SubscriptionAlertPreview {
+  id: string;
+  name: string;
+  vendor: string;
+  plan: string;
+  effectiveRenewalDate: string | null;
+  daysUntilRenewal: number | null;
+  renewalAlertState: RenewalAlertState;
+  autoRenew: boolean;
+}
+
+export interface SubscriptionStats {
+  totalSubscriptions: number;
+  activeCount: number;
+  trialCount: number;
+  pausedCount: number;
+  cancelledCount: number;
+  expiringSoonCount: number;
+  expiredCount: number;
+  attentionCount: number;
+  totalSeats: number;
+  monthlySpendByCurrency: Record<SubscriptionCurrency, number>;
+  upcomingAlerts: SubscriptionAlertPreview[];
+}
+
